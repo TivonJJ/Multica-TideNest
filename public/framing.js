@@ -1,8 +1,18 @@
-export function arrange(agents) {
-  const sorted = [...agents].sort(
+function ordered(agents) {
+  return [...agents].sort(
     (a, b) =>
       (a.squad ?? "").localeCompare(b.squad ?? "") || a.id.localeCompare(b.id),
   );
+}
+export function floors(agents) {
+  const sorted = ordered(agents);
+  return Array.from(
+    { length: Math.max(1, Math.ceil(sorted.length / 30)) },
+    (_, i) => sorted.slice(i * 30, i * 30 + 30),
+  );
+}
+export function arrange(agents) {
+  const sorted = ordered(agents);
   const count = Math.max(1, Math.ceil(sorted.length / 6));
   const cols = Math.ceil(Math.sqrt(count)),
     rows = Math.ceil(count / cols);
