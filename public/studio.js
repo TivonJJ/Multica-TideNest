@@ -197,6 +197,7 @@ export function createOffice(host, { onSelect }) {
   window.addEventListener("keydown", (e) => {
     if (
       paused ||
+      document.getElementById("sounds")?.open ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey ||
@@ -251,7 +252,7 @@ export function createOffice(host, { onSelect }) {
     if (!manual) shot(mode, !flight);
   }
   new ResizeObserver(resize).observe(host);
-  function update(data) {
+  function update(data, events = []) {
     dirty = true;
     const all = data.agents.filter(
       (a) =>
@@ -332,8 +333,7 @@ export function createOffice(host, { onSelect }) {
       if (snap || a.work.some((w) => w.status === "running")) v.reaction = null;
       else
         v.reaction =
-          reaction(v.agent, a, data.recent ?? [], performance.now() / 1000) ??
-          v.reaction;
+          reaction(events, a, performance.now() / 1000) ?? v.reaction;
       v.agent = a;
       const guest = rehearsing ? null : guests.get(a.id);
       const prev = v.motion.goal;

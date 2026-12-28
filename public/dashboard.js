@@ -1,3 +1,5 @@
+import { alerts } from "./alerts.js";
+const notifyEvents = alerts();
 import { dashboard, success, failure } from "./metrics.js";
 const $ = (id) => document.getElementById(id);
 const esc = (x) =>
@@ -295,7 +297,7 @@ async function studio() {
     console.error(e);
   }
 }
-function render(route = false) {
+function render(route = false, events = []) {
   if (!data) return;
   m = dashboard(data, $("zone").value);
   for (const r of m.runs) r.type = "run";
@@ -319,7 +321,7 @@ function render(route = false) {
     q = params();
   $("scope").textContent =
     (data.demo ? "演示" : "当前工作区") +
-    " · 只读 · 静音" +
+    " · 只读" +
     (data.partial ? " · 部分记录" : "");
   $("board").hidden = scene;
   $("studio").hidden = !scene;
@@ -354,7 +356,7 @@ function render(route = false) {
   if (scene) {
     if (route || !office) studio();
     else {
-      office.update(data);
+      office.update(data, events);
     }
     return;
   }
@@ -414,7 +416,7 @@ window.onhashchange = () => {
   }
 };
 window.onkeydown = (e) => {
-  if (e.key !== "Escape") return;
+  if ($("sounds").open || e.key !== "Escape") return;
   if (tab() === "3d") location.hash = previous || "v=work";
   else closeDetail();
 };
@@ -434,10 +436,23 @@ function sync() {
 function accept(next) {
   if (data && next.updatedAt < data.updatedAt) return;
   const first = !data;
+  const events = notifyEvents(next, !online);
+  const focus = document.activeElement;
   data = next;
   online = true;
   sync();
-  render(first);
+  render(first, events);
+  if (!focus.isConnected) {
+    const attr = ["data-key", "data-filter"].find((a) => focus.hasAttribute(a));
+    const replacement = focus.id
+      ? $(focus.id)
+      : attr
+        ? [...document.querySelectorAll("button[" + attr + "]")].find(
+            (b) => b.getAttribute(attr) === focus.getAttribute(attr),
+          )
+        : null;
+    replacement?.focus({ preventScroll: true });
+  }
 }
 let source;
 async function refresh() {

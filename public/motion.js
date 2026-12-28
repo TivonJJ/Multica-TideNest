@@ -1,4 +1,3 @@
-import { success, failure } from "./metrics.js";
 // Positions are in metres, relative to the rooftop. Keep the meeting strip
 // even when empty so a changing guest list never moves somebody else's desk.
 export function studioLayout(layout) {
@@ -198,22 +197,16 @@ export function legPose(stride, index) {
   return { hip: Math.atan2(reach, height) + half, knee: -2 * half };
 }
 
-// Compare against the previous live set. Historical backfill and repeated
-// terminal snapshots must never start a gesture.
-export function reaction(previous, agent, recent, now) {
+// Audio and gestures consume the same deduplicated snapshot events.
+export function reaction(events, agent, now) {
   if (
-    !previous ||
     agent.state === "offline" ||
     agent.work.some((w) => w.status === "running")
   )
     return null;
-  const live = new Set(
-    previous.work.filter((w) => w.status === "running").map((w) => w.id),
+  const event = events.find(
+    (e) =>
+      e.agentId === agent.id && (e.kind === "failure" || e.kind === "success"),
   );
-  const ended = recent.filter((r) => r.agentId === agent.id && live.has(r.id));
-  if (ended.some((r) => failure.has(r.status)))
-    return { kind: "failure", start: now };
-  if (ended.some((r) => success.has(r.status)))
-    return { kind: "success", start: now };
-  return null;
+  return event ? { kind: event.kind, start: now } : null;
 }
