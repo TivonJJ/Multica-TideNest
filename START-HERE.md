@@ -1,9 +1,12 @@
 # ATM 重装后从这里继续
 
-**2026-12-28 · 第一阶段进展**　中文只读看板已接入本地演示，使用 `npm ci` 安装锁定的 Three.js，然后运行 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start`。入口为 public/dashboard.js，指标在 public/metrics.js。旧 app.js 仅作参考，不再加载。办公室暂用上游人物和镜头，部分场景文案仍为葡萄牙语。下一步按 docs/atm/02-studio.md 验证一个六人工作岛、四种镜头和返回路径。不要接入真实派单。
+**2026-12-28 · 第二阶段样片**　中文只读看板已接入本地演示，使用 `npm ci` 安装锁定的 Three.js，然后运行 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start`。入口为 public/dashboard.js，指标在 public/metrics.js。旧 app.js 仅作参考，不再加载。办公室使用 public/studio.js、island.js 和 framing.js。按 1–4 切换[全景](docs/atm/previews/overview.png)、[小组](docs/atm/previews/group.png)、[工位](docs/atm/previews/desk.png)和[跟随](docs/atm/previews/follow.png)。3、4 需先选人。不要接入真实派单。
 
-- 本轮 `npm test` 通过 26 项，含 28 人模拟快照、并发去重、跨日统计和业务写请求拦截。在演示服务运行时，使用全局 Playwright 和 Chromium 执行 `NODE_PATH="$(npm root -g)" node scripts/check-dashboard.cjs`，验证旧链接、指标过滤、定位与返回、各页签、390px 窄屏、部分记录提示、断线保留及无外部页面请求。
-- 尚未验证真实工作区。真实模式按人读取最近 30 条历史，标注部分记录，历史与产出要求启用登录保护。活动来自快照可见的时间记录，未接入完整事件流和交付链接。演示不加载本地外观、会议和确认记录。声音、角色及新版镜头待实现。
+- 本轮 `npm test` 通过 28 项，含 28 人模拟快照、并发去重、跨日统计和业务写请求拦截。在演示服务运行时，使用全局 Playwright 和 Chromium 执行 `NODE_PATH="$(npm root -g)" node scripts/check-dashboard.cjs`，验证旧链接、指标过滤、定位与返回、各页签、390px 窄屏、部分记录提示、断线保留及无外部页面请求。
+- 尚未验证真实工作区。真实模式按人读取最近 30 条历史，标注部分记录，历史与产出要求启用登录保护。活动来自快照可见的时间记录，未接入完整事件流和交付链接。演示不加载本地外观、会议和确认记录。声音尚未接入。
+
+- 在同一个演示服务上运行 `NODE_PATH="$(npm root -g)" node scripts/check-studio.cjs`。已通过 28 人、六人逐席、抽屉、切岛、连续按键、拖动中断、减少动态和 Esc 返回检查。可选环境变量 SHOTS 指向已存在的截图目录。CI 需 npm ci 安装 three。
+- 下一步做第三阶段骨架、离座行走和会议。当前为固定工位，跟随镜头跟踪工位根节点，人员移动尚未验证。近景按座位隐藏前方邻座，尚无通用遮挡检测。新场景不显示上游会议、日程床位和多楼街区，日程仍在看板可用。未做 30 人以上分层和 60 秒帧率验收。
 
 ## 直接交给下一次 Codex 或 Kiro 的话
 

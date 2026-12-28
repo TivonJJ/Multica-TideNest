@@ -134,7 +134,7 @@ function sailboat(color) {
   return g;
 }
 
-export function createRio(scene, { hemi, sun, ambient }) {
+export function createRio(scene, { hemi, sun, ambient, shoreline = false }) {
   const root = new THREE.Group();
   scene.add(root);
   const cityMats = []; // materiais que acendem à noite: [material, intensidade máxima]
@@ -173,6 +173,21 @@ export function createRio(scene, { hemi, sun, ambient }) {
   const seaGeo = new THREE.PlaneGeometry(3600, 3600, 110, 110);
   seaGeo.rotateX(-Math.PI / 2);
   const seaMat = mat(0x1a86d0, { roughness: 0.22, metalness: 0.2, flatShading: true });
+  if (shoreline) {
+    // Fine wind streaks at desk scale, independent of the large offshore waves.
+    seaMat.map = canvasTexture(1024, 1024, (ctx, w, h) => {
+      ctx.fillStyle = "#e5ffff";
+      ctx.fillRect(0, 0, w, h);
+      let seed = 417;
+      const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 1700; i++) {
+        ctx.fillStyle = i % 4 ? "#36659f29" : "#ffffffaf";
+        ctx.beginPath();
+        ctx.ellipse(random()*w, random()*h, random()*35+4, 1+random()*3, -.09, 0, 2*Math.PI);
+        ctx.fill();
+      }
+    }, [192, 192]);
+  }
   const sea = new THREE.Mesh(seaGeo, seaMat);
   sea.position.y = -1.4;
   sea.receiveShadow = true;

@@ -248,11 +248,17 @@ function detail(r) {
 }
 async function studio() {
   try {
-    loading ??= import("./office3d.js").then(({ createOffice }) =>
+    loading ??= import("./studio.js").then(({ createOffice }) =>
       createOffice($("scene"), {
-        onSelect: (id) => detail(rows.find((r) => r.agentId === id)),
-        onWork: (w) => detail(m.runs.find((r) => r.id === w.runId)),
-        onSelectSchedule: (id) => detail(rows.find((r) => r.id === id)),
+        onSelect: (id) => {
+          const q = params();
+          if (id) q.set("a", id);
+          else q.delete("a");
+          q.delete("item");
+          history.replaceState(null, "", "#" + q);
+          if (!matchMedia("(max-width:760px)").matches)
+            detail(rows.find((r) => r.type === "agent" && r.agentId === id));
+        },
       }),
     );
     office = await loading;
@@ -277,11 +283,12 @@ async function studio() {
         : { mode: "sede", key: null },
     );
     office.setPaused(false);
-    office.setMode("interior");
+
     office.update(data);
-    office.setSchedules(data.schedules);
+
     const id = params().get("a");
     office.setSelected(m.people.has(id) ? id : null);
+    office.overview();
     if (id && m.people.has(id)) office.focus(id);
   } catch (e) {
     $("notice").textContent = "办公室加载失败，请检查 WebGL 和本地依赖。";
@@ -348,7 +355,6 @@ function render(route = false) {
     if (route || !office) studio();
     else {
       office.update(data);
-      office.setSchedules(data.schedules);
     }
     return;
   }
