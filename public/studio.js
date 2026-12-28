@@ -1,7 +1,15 @@
+import {
+  studioLayout,
+  participants,
+  destination,
+  step,
+  reserve,
+  reaction,
+} from "./motion.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createRio } from "./rio.js";
-import { arrange, frame } from "./framing.js";
+import { arrange, frame, floors } from "./framing.js";
 import {
   buildFloor,
   workstation,
@@ -48,6 +56,30 @@ export function createOffice(host, { onSelect }) {
   bar.innerHTML =
     '<button data-mode="1">1 全景</button><button data-mode="2">2 小组</button><button data-mode="3">3 工位</button><button data-mode="4">4 跟随</button><button data-step="-1" aria-label="上一组">‹</button><span></span><button data-step="1" aria-label="下一组">›</button><select aria-label="选择成员"></select><output></output>';
   host.append(bar);
+  const floorPicker = document.createElement("select");
+  floorPicker.setAttribute("aria-label", "楼层");
+  floorPicker.style.width = "76px";
+  bar.append(floorPicker);
+  let floorIndex = 0,
+    rosterKey,
+    levels = [];
+  floorPicker.onchange = () => {
+    floorIndex = Number(floorPicker.value);
+    select(null);
+    onSelect(null);
+    update(snapshot);
+    shot(1, true);
+  };
+  const rehearsal = document.createElement("button");
+  rehearsal.id = "rehearsal";
+  bar.append(rehearsal);
+  let snapshot,
+    rehearsing = false,
+    resume = true;
+  rehearsal.onclick = () => {
+    rehearsing = !rehearsing;
+    update(snapshot);
+  };
   const picker = bar.querySelector("select"),
     note = bar.querySelector("output");
   const actors = new Map(),
@@ -55,6 +87,7 @@ export function createOffice(host, { onSelect }) {
     pointer = new T.Vector2();
   let dirty = true;
   controls.addEventListener("change", () => (dirty = true));
+  let lastAnchor;
   let floor,
     layout,
     signature,
@@ -71,6 +104,12 @@ export function createOffice(host, { onSelect }) {
     picker.value = selected ?? "";
     if (selected) index = actors.get(selected).seat.island;
   }
+  function anchor(v) {
+    const m = v.motion;
+    if (m.phase === "desk") return v.seat;
+    const side = m.phase === "meeting" ? m.trip.guest.side : v.seat.side;
+    return { x: m.x, z: m.z, side, cameraSide: side };
+  }
   function shot(next, instant = false) {
     if (!layout) return;
     const actor = actors.get(selected);
@@ -86,7 +125,8 @@ export function createOffice(host, { onSelect }) {
       "岛 " + (index + 1) + " / " + layout.islands.length;
     for (const b of bar.querySelectorAll("[data-mode]"))
       b.setAttribute("aria-pressed", Number(b.dataset.mode) === mode);
-    const f = frame(mode, camera.aspect, layout, index, actor?.seat);
+    const f = frame(mode, camera.aspect, layout, index, actor && anchor(actor));
+    lastAnchor = actor ? anchor(actor) : null;
     const to = new V(...f.position),
       aim = new V(...f.target);
     to.y += 26;
@@ -116,6 +156,14 @@ export function createOffice(host, { onSelect }) {
     if (f.t === 1) flight = null;
   }
   function focus(id) {
+    if (!actors.has(id)) {
+      const other = levels.findIndex((list) => list.some((a) => a.id === id));
+      if (other >= 0) {
+        floorIndex = other;
+        select(null);
+        update(snapshot);
+      }
+    }
     select(id);
     if (!selected) {
       note.textContent = "当前建筑中未找到成员";
@@ -178,7 +226,7 @@ export function createOffice(host, { onSelect }) {
     );
     ray.setFromCamera(pointer, camera);
     let obj = ray
-      .intersectObjects([...actors.values()].map((v) => v.root))
+      .intersectObjects([...actors.values()].flatMap((v) => [v.root, v.body]))
       .find((h) => {
         for (let p = h.object; p; p = p.parent) if (!p.visible) return false;
         return true;
@@ -205,16 +253,39 @@ export function createOffice(host, { onSelect }) {
   new ResizeObserver(resize).observe(host);
   function update(data) {
     dirty = true;
-    const agents = data.agents.filter(
+    const all = data.agents.filter(
       (a) =>
         grouping?.mode !== "um" ||
         (grouping.groupBy === "machine"
           ? a.machine
           : a.machine + " · " + a.provider) === grouping.key,
     );
-    const next = arrange(agents),
+    snapshot = data;
+    levels = floors(all);
+    const assigned = levels.findIndex((list) =>
+      list.some((a) => a.id === selected),
+    );
+    floorIndex =
+      assigned >= 0 ? assigned : Math.min(floorIndex, levels.length - 1);
+    const agents = levels[floorIndex];
+    const roster = JSON.stringify(all.map((a) => [a.id, a.name, a.squad]));
+    if (roster !== rosterKey) {
+      rosterKey = roster;
+      floorPicker.hidden = levels.length === 1;
+      floorPicker.replaceChildren(
+        ...levels.map((_, i) => new Option(i + 1 + " 楼", i)),
+      );
+      picker.replaceChildren(
+        new Option("选择成员", ""),
+        ...all.map((a) => new Option(a.name, a.id)),
+      );
+      picker.value = selected ?? "";
+    }
+    floorPicker.value = String(floorIndex);
+    const next = studioLayout(arrange(agents)),
       key = JSON.stringify(next.seats);
-    if (signature !== key) {
+    const rebuild = signature !== key;
+    if (rebuild) {
       signature = key;
       layout = next;
       for (const v of actors.values()) v.label.remove();
@@ -232,7 +303,7 @@ export function createOffice(host, { onSelect }) {
         bottom: -extent,
       });
       light.shadow.camera.updateProjectionMatrix();
-      picker.replaceChildren(new Option("选择成员", ""));
+
       for (const seat of layout.seats) {
         const v = workstation(floor, seat);
         v.label = document.createElement("button");
@@ -246,25 +317,76 @@ export function createOffice(host, { onSelect }) {
       if (!selected) mode = 1;
       resize();
     }
+    const guests = participants(layout, data.meetings ?? [], agents);
+    rehearsal.hidden = !data.demo || !guests.size;
+    rehearsal.textContent = rehearsing ? "演示入会" : "演示返岗";
+    let reroute = false;
     for (const a of agents) {
       const v = actors.get(a.id);
+      const snap =
+        rebuild ||
+        resume ||
+        reduce.matches ||
+        a.state === "offline" ||
+        v.agent?.state === "offline";
+      if (snap || a.work.some((w) => w.status === "running")) v.reaction = null;
+      else
+        v.reaction =
+          reaction(v.agent, a, data.recent ?? [], performance.now() / 1000) ??
+          v.reaction;
       v.agent = a;
-      if (!v.option) {
-        v.option = new Option(a.name, a.id);
-        picker.add(v.option);
-      }
+      const guest = rehearsing ? null : guests.get(a.id);
+      const prev = v.motion.goal;
+      reroute ||= !snap && (prev?.x !== guest?.x || prev?.z !== guest?.z);
+      destination(v.motion, layout, guest, snap);
+
       const [state, color] = signal(a);
-      v.label.textContent =
+      v.base =
         (a.blocked.length && state !== "阻塞" ? "◆ 阻塞 / " : "") +
         state +
         " · " +
         a.name;
+      describe(v);
       v.label.classList.toggle("attention", !!a.blocked.length);
       v.body.visible = a.state !== "offline";
       lightStatus(v, color);
     }
+    if (reroute) reserve([...actors.values()].map((v) => v.motion));
+    resume = false;
     if (!manual && selected)
       note.textContent = actors.get(selected).label.textContent;
+  }
+  function describe(v) {
+    const m = v.motion;
+    const status =
+      m.phase === "meeting"
+        ? "会议中"
+        : m.phase === "desk"
+          ? ""
+          : m.goal
+            ? "前往会议"
+            : "返回工位";
+    const text = status ? status + " · " + v.agent.name : v.base;
+    if (v.label.textContent !== text) v.label.textContent = text;
+    v.label.title = m.goal?.title ?? v.base;
+    if (!manual && v.agent.id === selected) note.textContent = text;
+  }
+  // Degrade GPU work only after sustained slow rendering, never in a
+  // background tab or during a reduced-motion still frame.
+  let slow = 0,
+    level = 0;
+  function quality(delta) {
+    if (document.hidden || reduce.matches || level === 3) return;
+    slow = delta > 1 / 40 ? slow + delta : Math.max(0, slow - delta * 2);
+    if (slow < 2) return;
+    slow = 0;
+    level++;
+    if (level === 1) {
+      light.castShadow = false;
+      renderer.shadowMap.enabled = false;
+    }
+    if (level === 3) renderer.setPixelRatio(Math.min(devicePixelRatio, 0.8));
+    host.dataset.quality = String(level);
   }
   function draw(ms) {
     if (paused || !floor || (reduce.matches && !dirty)) return;
@@ -272,21 +394,43 @@ export function createOffice(host, { onSelect }) {
     const dt = Math.min(0.1, (ms - last) / 1000);
     last = ms;
     const t = reduce.matches ? 0 : ms / 1000;
-    if (!reduce.matches) rio.tick(t);
+    quality(dt);
+    if (!reduce.matches && level < 2) rio.tick(t);
     sun.position.copy(sun.userData.dir).multiplyScalar(40);
-    for (const v of actors.values()) animate(v, t);
+    for (const v of actors.values()) {
+      const m = v.motion,
+        previous = m.phase;
+      if (!reduce.matches) step(m, dt);
+      if (previous !== m.phase) describe(v);
+      animate(v, t, reduce.matches ? 0 : dt);
+    }
+    if (selected) host.dataset.motion = actors.get(selected).motion.phase;
+    else delete host.dataset.motion;
     if (flight) move(dt);
-    else if (!manual && mode === 4 && selected) {
+    else if (!manual && mode >= 3 && selected) {
       const v = actors.get(selected);
-      const delta = v.root
-        .getWorldPosition(new V())
-        .add(new V(0, 0.95, -0.36 * v.seat.side))
-        .sub(controls.target)
-        .multiplyScalar(1 - Math.exp(-7 * dt));
-      if (!reduce.matches && delta.lengthSq() > 1e-8) {
-        controls.target.add(delta);
+      const at = anchor(v);
+      if (mode === 3) {
+        const delta = new V(at.x - lastAnchor.x, 0, at.z - lastAnchor.z);
         camera.position.add(delta);
-        controls.update();
+        controls.target.add(delta);
+        if (
+          at.side !== lastAnchor.side ||
+          at.cameraSide !== lastAnchor.cameraSide
+        )
+          shot(3);
+        lastAnchor = at;
+      } else {
+        const delta = v.body
+          .getWorldPosition(new V())
+          .add(new V(0, 0.95, -0.36 * at.side))
+          .sub(controls.target);
+        if (delta.lengthSq() > 1e-7) {
+          delta.multiplyScalar(reduce.matches ? 1 : 1 - Math.exp(-7 * dt));
+          controls.target.add(delta);
+          camera.position.add(delta);
+          controls.update();
+        }
       }
     }
     camera.updateMatrixWorld();
@@ -294,7 +438,8 @@ export function createOffice(host, { onSelect }) {
     const width = canvas.clientWidth,
       height = canvas.clientHeight;
     for (const [id, v] of actors) {
-      const close = !manual && mode === 3;
+      const close =
+        !manual && mode === 3 && actors.get(selected)?.motion.phase === "desk";
       const target = actors.get(selected);
       // Clear only the foreground seat between the lens and the selected face.
       const offset = target
@@ -308,6 +453,9 @@ export function createOffice(host, { onSelect }) {
         offset > 0 &&
         offset < 2
       );
+      v.body.visible =
+        v.agent.state !== "offline" &&
+        (v.root.visible || v.motion.phase !== "desk");
       const show =
         v.root.visible &&
         (mode === 2
@@ -315,7 +463,11 @@ export function createOffice(host, { onSelect }) {
           : mode === 1 && (id === selected || v.agent.blocked.length));
       v.label.hidden = true;
       if (!show || occupied.length >= 6) continue;
-      const pos = new V(v.seat.x, 27.76, v.seat.z).project(camera);
+      const pos = new V(
+        v.motion.x,
+        27.76 + v.motion.stand * 0.29,
+        v.motion.z,
+      ).project(camera);
       const x = ((pos.x + 1) * width) / 2,
         y = ((1 - pos.y) * height) / 2;
       if (
@@ -334,7 +486,14 @@ export function createOffice(host, { onSelect }) {
     renderer.render(scene, camera);
     host.dataset.shot = manual ? "free" : String(mode);
   }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && snapshot && !paused) {
+      resume = true;
+      update(snapshot);
+    }
+  });
   reduce.addEventListener("change", () => {
+    if (snapshot) update(snapshot);
     dirty = true;
   });
   renderer.setAnimationLoop(draw);
@@ -346,6 +505,7 @@ export function createOffice(host, { onSelect }) {
       grouping = next;
     },
     setPaused(value) {
+      if (value) resume = true;
       paused = value;
       if (!value) resize();
     },
