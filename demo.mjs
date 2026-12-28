@@ -44,9 +44,9 @@ const ROSTER = [
   ["🦩", "Events Planner", "Tracks the events calendar and invitations."],
 ];
 const TASKS = [
-  "Weekly newsletter draft", "Instagram carousel: summer campaign", "Google Ads budget review", "Publish news: tourism numbers",
-  "Clean up CRM duplicates", "SEO audit of the homepage", "Monthly occupancy report", "Translate destination guide",
-  "Fix broken links on the blog", "Prepare event invitations", "Daily press clipping", "Review pull request #42",
+  "起草每周简报", "暑期活动轮播图", "广告预算复核", "发布旅游数据新闻",
+  "清理重复客户记录", "首页搜索优化检查", "月度入住率报告", "翻译目的地指南",
+  "修复博客失效链接", "准备活动邀请函", "每日媒体摘要", "审查合并请求 #42",
 ];
 
 /** Reuniões abertas no começo da demonstração (uma de 4 agentes e uma conversa a dois). */
@@ -92,7 +92,7 @@ export function createDemoCli() {
   }));
   const autopilots = Array.from({ length: 10 }, (_, i) => ({
     id: uid(300 + i, "e"),
-    title: ["Morning email digest", "Daily press clipping", "Weekly newsletter", "Ads budget check", "Weather bulletin", "Lead prospecting", "Backup old files", "SEO weekly audit", "Member engagement report", "Events calendar sync"][i],
+    title: ["Morning email digest", "每日媒体摘要", "Weekly newsletter", "Ads budget check", "Weather bulletin", "Lead prospecting", "Backup old files", "SEO weekly audit", "Member engagement report", "Events calendar sync"][i],
     assignee_type: "agent",
     assignee_id: agents[(i * 4 + 6) % agents.length].id,
     status: i === 9 ? "paused" : "active",
@@ -101,10 +101,10 @@ export function createDemoCli() {
   const nextRun = (i) => iso(start + (i + 1) * 47 * 60_000);
   const runsOf = (agentId, n = 4) =>
     Array.from({ length: n }, (_, k) => {
-      const t = NOW() - (k + 1) * 2_700_000 - (parseInt(agentId.slice(-3), 10) % 7) * 600_000;
+      const t = start - (k + 1) * 2_700_000 - (parseInt(agentId.slice(-3), 10) % 7) * 600_000;
       const issue = issues[(parseInt(agentId.slice(-3), 10) + k) % issues.length];
       return {
-        id: `${agentId.slice(0, 20)}${String(k).padStart(4, "0")}${agentId.slice(-12, -4)}`.replace(/^a/, "e"),
+        id: uid(Number(agentId.slice(-3)) * 100 + k, "e"),
         agent_id: agentId,
         kind: k === 2 ? "chat" : "direct",
         status: k === 1 && agentId.endsWith("5") ? "failed" : "completed",
@@ -113,6 +113,7 @@ export function createDemoCli() {
         dispatched_at: iso(t + 2_000),
         completed_at: iso(t + 240_000 + k * 60_000),
         issue_id: k === 2 ? null : issue.id,
+        started_at: iso(t + 3000),
         attribution: { initiator: { name: "Demo User" } },
       };
     });
@@ -124,18 +125,20 @@ export function createDemoCli() {
       return agents.map((ag) => ({ ...ag, status: working.has(ag.id) ? "working" : "idle" }));
     }
     if (a === "runtime" && b === "list") return MACHINES;
-    if (a === "squad") return [];
+    if (a === "squad" && b === "list") return ["内容", "运营", "技术"].map((name, id) => ({ name, id }));
+    if (a === "squad") return agents.filter((_, i) => i % 3 === args[3]).map(x => ({member_id:x.id, member_type:"agent"}));
     if (a === "agent" && b === "tasks") {
       const list = runsOf(c);
+      const slot = start + Math.floor((NOW() - start) / 60000) * 60000;
       if (working.has(c)) {
         const issue = issues[parseInt(c.slice(-3), 10) % issues.length];
-        list.unshift({ id: `${c.slice(0, 30)}aaaa`, agent_id: c, kind: "direct", status: "running", created_at: iso(NOW() - 90_000), dispatched_at: iso(NOW() - 88_000), issue_id: issue.id });
+        list.unshift({ id: uid(Number(c.slice(-3)) * 100 + 10, "e"), agent_id: c, kind: "direct", status: "running", started_at: iso(slot - 90_000), created_at: iso(slot - 90_000), dispatched_at: iso(NOW() - 88_000), issue_id: issue.id });
         // Alguns agentes atendem vários chats e tarefas ao mesmo tempo (e um fica na fila).
         if (parseInt(c.slice(-3), 10) % 3 === 0) {
           list.unshift(
-            { id: `${c.slice(0, 30)}bbbb`, agent_id: c, kind: "chat", status: "running", created_at: iso(NOW() - 60_000), attribution: { initiator: { name: "Ana" } } },
-            { id: `${c.slice(0, 30)}cccc`, agent_id: c, kind: "chat", status: "running", created_at: iso(NOW() - 30_000), attribution: { initiator: { name: "Bruno" } } },
-            { id: `${c.slice(0, 30)}dddd`, agent_id: c, kind: "direct", status: "queued", created_at: iso(NOW() - 10_000), issue_id: issues[(parseInt(c.slice(-3), 10) + 3) % issues.length].id },
+            { id: uid(Number(c.slice(-3)) * 100 + 11, "e"), agent_id: c, kind: "chat", status: "running", started_at: iso(slot - 60_000), created_at: iso(slot - 60_000), attribution: { initiator: { name: "Ana" } } },
+            { id: uid(Number(c.slice(-3)) * 100 + 12, "e"), agent_id: c, kind: "chat", status: "running", started_at: iso(slot - 30_000), created_at: iso(slot - 30_000), attribution: { initiator: { name: "Bruno" } } },
+            { id: uid(Number(c.slice(-3)) * 100 + 13, "e"), agent_id: c, kind: "direct", status: "queued", created_at: iso(NOW() - 10_000), issue_id: issues[(parseInt(c.slice(-3), 10) + 3) % issues.length].id },
           );
         }
       }
@@ -144,7 +147,7 @@ export function createDemoCli() {
     if (a === "issue" && b === "list") {
       const status = args[args.indexOf("--status") + 1];
       if (args.includes("--status") && status === "blocked") {
-        return { issues: [...blockedIds].map((id, k) => ({ id: uid(400 + k, "c"), identifier: `DEMO-9${k}`, title: k ? "Waiting for login approval" : "Missing API key", assignee_type: "agent", assignee_id: id })) };
+        return { has_more: false, issues: [...blockedIds].map((id, k) => ({ id: uid(400 + k, "c"), identifier: `DEMO-9${k}`, status: "blocked", since: iso(start - (k ? 18 : 42) * 60000), title: k ? "等待登录授权" : "缺少接口密钥", assignee_type: "agent", assignee_id: id })) };
       }
       return { issues: args.includes("--status") ? issues.filter((i) => i.status === status) : issues, has_more: false };
     }
@@ -156,10 +159,10 @@ export function createDemoCli() {
     if (a === "issue" && b === "search") return { issues: issues.filter((i) => i.title.toLowerCase().includes(String(c).toLowerCase())) };
     if (a === "issue" && b === "run-messages") {
       return [
-        { type: "text", seq: 1, created_at: iso(NOW() - 60_000), content: "Reading the issue and planning the work." },
+        { type: "text", seq: 1, created_at: iso(NOW() - 60_000), content: "阅读需求并制定计划" },
         { type: "tool_use", seq: 2, created_at: iso(NOW() - 50_000), tool: "Bash", input: { command: "ls reports/" } },
         { type: "tool_result", seq: 3, created_at: iso(NOW() - 49_000), output: "weekly.csv  monthly.csv" },
-        { type: "text", seq: 4, created_at: iso(NOW() - 30_000), content: "Done: report updated and summary posted." },
+        { type: "text", seq: 4, created_at: iso(NOW() - 30_000), content: "正在核对报告和摘要" },
       ];
     }
     if (a === "autopilot" && b === "list") {
