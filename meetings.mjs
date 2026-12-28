@@ -12,7 +12,7 @@ const MAX_AGENTS = 10;
 const OPEN = new Set(["backlog", "todo", "in_progress", "in_review", "blocked"]);
 
 export function createMeetings({ multica, file, onStart = () => {}, onChange = () => {}, initial = [] }) {
-  let list = []; // { id, identifier, title, agents: [ids], coordinator, createdAt, status }
+  let list = initial.map(m => ({ ...m })); // { id, identifier, title, agents: [ids], coordinator, createdAt, status }
 
   async function load() {
     try {

@@ -1,7 +1,7 @@
 // Escritório de Agentes — servidor local.
 // Lê o workspace Multica pela CLI (`multica ... --output json`) a cada
 // POLL_SECONDS e serve um snapshot sanitizado em /api/office, mais o
-// frontend estático de ./public. Sem dependências: só Node 20+.
+// frontend estático de ./public. Three.js local via npm ci.
 //
 // Sem login, só expõe nome, avatar, descrição, status, máquina e a issue
 // atual de cada agente. Histórico e ações ficam em actions.mjs, atrás de
@@ -181,7 +181,8 @@ async function currentWork(agentId) {
       const base = {
         id: r.id,
         kind: r.kind,
-        startedAt: r.started_at ?? r.created_at,
+        status: r.status, issueId: r.issue_id,
+        startedAt: r.started_at ?? null,
         ...(queued ? { queued: true } : {}),
         ...(by ? { by } : {}),
         ...(ctx?.about ? { about: ctx.about } : {}),
@@ -272,42 +273,63 @@ async function buildSchedules() {
 }
 
 /** Todas as issues "Em revisão" (até 5 páginas de 100). */
-async function inReviewIssues() {
+async function issuePage(status) {
   const issues = [];
   for (let page = 0; page < 5; page++) {
-    const res = await multica(["issue", "list", "--status", "in_review", "--limit", "100", "--offset", String(page * 100), "--fields", "assignee_type,assignee_id"]);
-    issues.push(...(res.issues ?? []));
-    if (!res.has_more) break;
+    const res = await multica(["issue", "list", "--status", status, "--limit", "100", "--offset", String(page * 100), "--fields", "id,identifier,title,assignee_type,assignee_id,updated_at"]);
+    for (const i of res.issues ?? []) issues.push({
+      id: i.id, identifier: i.identifier, title: redact(i.title), status,
+      agentId: i.assignee_type === "agent" ? i.assignee_id : null,
+      since: i.since, updatedAt: i.updated_at,
+    });
+    if (!res.has_more) return { issues, partial: res.has_more !== false };
   }
-  return { issues };
+  return { issues, partial: true };
+}
+
+async function recentRuns(agents) {
+  const runs = [];
+  for (let i = 0; i < agents.length; i += 6) {
+    await Promise.all(agents.slice(i, i + 6).map(async ({ id }) => {
+      const res = await multica(["agent", "tasks", id, "--limit", "30"]);
+      for (const r of Array.isArray(res) ? res : res.tasks ?? res.runs ?? []) {
+        if (r.completed_at) runs.push({
+          id: r.id, agentId: id, issueId: r.issue_id, status: r.status,
+          startedAt: r.started_at, completedAt: r.completed_at, kind: r.kind,
+        });
+      }
+    }));
+  }
+  return runs;
 }
 
 async function buildSnapshot() {
-  const [agents, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw] = await Promise.all([
+  const includeHistory = DEMO || handleActions.enabled;
+  const [agents, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw] = await Promise.all([
     multica(["agent", "list"]),
     multica(["runtime", "list"]),
-    multica(["issue", "list", "--status", "blocked", "--limit", "100", "--fields", "id,identifier,title,assignee_type,assignee_id"]),
+    issuePage("blocked"),
     squadsByAgent().catch(() => new Map()),
-    meetings.refresh().catch(() => {}),
+    DEMO ? null : meetings.refresh().catch(() => {}),
     buildSchedules().catch((e) => {
       console.error(`agendadas: ${e.message}`);
       return snapshot?.schedules ?? [];
     }),
     // Issues "Em revisão" por agente: quem já entregou e espera revisão.
-    inReviewIssues().catch(() => ({ issues: [] })),
+    issuePage("in_review"), includeHistory ? issuePage("done") : { issues: [], partial: true },
   ]);
   const inReview = new Map();
-  for (const i of reviewRaw.issues ?? []) if (i.assignee_type === "agent") inReview.set(i.assignee_id, (inReview.get(i.assignee_id) ?? 0) + 1);
+  for (const i of reviewRaw.issues ?? []) if (i.agentId) inReview.set(i.agentId, (inReview.get(i.agentId) ?? 0) + 1);
   const runtimes = Array.isArray(runtimesRaw) ? runtimesRaw : (runtimesRaw.runtimes ?? []);
   const runtimeById = new Map(runtimes.map((r) => [r.id, r]));
-  const blocked = (blockedRaw.issues ?? []).filter((i) => i.assignee_type === "agent");
+  const blocked = blockedRaw.issues;
 
   const active = agents.filter((a) => !a.archived_at);
   const work = new Map(
     await Promise.all(
       active
         .filter((a) => a.status === "working")
-        .map(async (a) => [a.id, await currentWork(a.id).catch(() => [])]),
+        .map(async (a) => [a.id, await currentWork(a.id)]),
     ),
   );
 
@@ -323,7 +345,7 @@ async function buildSnapshot() {
   const out = active.map((a) => {
     const rt = runtimeById.get(a.runtime_id);
     const myBlocked = blocked
-      .filter((i) => i.assignee_id === a.id)
+      .filter((i) => i.agentId === a.id)
       .map(({ id, identifier, title }) => ({ id, identifier, title: redact(title) }));
     const online = rt?.status === "online";
     let state = "idle";
@@ -347,8 +369,16 @@ async function buildSnapshot() {
     };
   });
 
+  const recent = includeHistory ? await recentRuns(active) : [];
+  const observedAt = new Date().toISOString();
   return {
-    updatedAt: new Date().toISOString(),
+    updatedAt: observedAt,
+    demo: DEMO,
+    partial: !DEMO || [blockedRaw, reviewRaw, doneRaw].some(page => page.partial),
+    issues: [...blockedRaw.issues, ...reviewRaw.issues, ...doneRaw.issues],
+    recent,
+    historyAvailable: includeHistory,
+    observedAt,
     pollSeconds: POLL_SECONDS,
     fastSeconds: FAST_SECONDS,
     machines: [...machines.values()].filter((m) => out.some((a) => a.machine === m.name)),
@@ -379,10 +409,8 @@ async function poll() {
       const firstLoad = !snapshot;
       snapshot = next;
       lastError = null;
-      // Primeira leitura pronta: aquece o Histórico para abrir sem espera.
       if (firstLoad) {
         today.refresh(next.agents.map((a) => a.id)).then(broadcast, () => {});
-        setTimeout(() => history.warm(), 5000);
       }
       broadcast();
     } catch (e) {
@@ -532,11 +560,10 @@ function onScheduleStart(scheduleId) {
   if (s?.agentId) markStarting(s.agentId, `⏰ ${s.title}`);
 }
 const meetings = createMeetings({ multica, file: MEETING_FILE, onStart, onChange: refreshNow, initial: DEMO ? demoMeetings() : [] });
-await meetings.load();
+if (!DEMO) await meetings.load();
 const history = createHistory({ multica, redact, getSnapshot: () => snapshot });
 const handleActions = createActions({ multica, redact, onChange: refreshNow, onStart, onScheduleStart, acks, looks, meetings, history, manage: createManage({ multica, redact }), demo: DEMO });
-await looks.load();
-await acks.load();
+if (!DEMO) { await looks.load(); await acks.load(); }
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -553,6 +580,11 @@ createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   // Nada deste site deve aparecer em buscadores.
   res.setHeader("X-Robots-Tag", ROBOTS);
+  const session = ["/api/login", "/api/logout"].includes(url.pathname);
+  if (!["GET", "HEAD"].includes(req.method) && !(session && req.method === "POST")) {
+    res.writeHead(405, { Allow: "GET, HEAD", "content-type": "application/json" });
+    return res.end(JSON.stringify({ error: "只读模式" }));
+  }
   if (url.pathname === "/robots.txt") {
     res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
     return res.end("User-agent: *\nDisallow: /\n");
@@ -601,18 +633,24 @@ createServer(async (req, res) => {
     req.on("close", () => clients.delete(res));
     return;
   }
-  if (await handleActions(req, res, url)) return;
+  if (url.pathname.startsWith("/api/")) {
+    if ((session || url.pathname === "/api/me") && await handleActions(req, res, url)) return;
+    return res.writeHead(403).end();
+  }
   const rel = normalize(url.pathname === "/" ? "index.html" : url.pathname.slice(1));
   if (rel.startsWith("..")) return res.writeHead(400).end();
   try {
-    const body = brand(await readFile(join(PUBLIC_DIR, rel)), rel);
+    const vendor = /^three\/(build|examples\/jsm)\/[\w./-]+\.js$/.test(rel);
+    const body = vendor
+      ? await readFile(join(PUBLIC_DIR, "../node_modules", rel))
+      : brand(await readFile(join(PUBLIC_DIR, rel)), rel);
     const longCache = /^(models|brand)[\\/]/.test(rel);
     res.writeHead(200, { "content-type": TYPES[extname(rel)] ?? "application/octet-stream", "cache-control": longCache ? "private, max-age=604800" : "no-cache" });
     res.end(body);
   } catch {
     res.writeHead(404).end("não encontrado");
   }
-}).listen(PORT, HOST, () => {
-  console.log(`Escritório de Agentes em http://${HOST}:${PORT} (status a cada ${FAST_SECONDS}s, completo a cada ${POLL_SECONDS}s)${DEMO ? " · MODO DEMONSTRAÇÃO" : ""}`);
+}).listen(PORT, HOST, function () {
+  console.log(`Escritório de Agentes em http://${HOST}:${this.address().port} (status a cada ${FAST_SECONDS}s, completo a cada ${POLL_SECONDS}s)${DEMO ? " · MODO DEMONSTRAÇÃO" : ""}`);
   poll().then(() => fastPoll());
 });

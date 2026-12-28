@@ -25,5 +25,8 @@
     "dashboard",
     "claude",
     "agent-office"
-  ]
+  ],
+  "dependencies": {
+    "three": "0.170.0"
+  }
 }

@@ -1,0 +1,298 @@
+body {
+  display: block;
+  overflow: auto;
+  height: auto;
+  font-variant-numeric: tabular-nums;
+  --muted: #a4b6c8;
+  --panel: #101c2d;
+  --accent: #51d1be;
+}
+.mast,
+.tools,
+.mast nav,
+#tabs,
+.need,
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mast {
+  min-height: 60px;
+  padding: 10px 32px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  flex-wrap: wrap;
+}
+.mast strong {
+  font-size: 21px;
+  letter-spacing: 3px;
+  margin-right: 20px;
+  color: var(--accent);
+}
+#scope {
+  margin-left: auto;
+}
+small,
+#sync,
+.meta,
+th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+nav button,
+.item,
+.bars button {
+  background: none;
+  border: 0;
+}
+button[aria-pressed="true"],
+#locate {
+  background: #143c40;
+  color: var(--accent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#board {
+  padding: 20px 32px;
+  max-width: 1800px;
+  margin: auto;
+}
+.metrics,
+.split {
+  display: grid;
+  gap: 20px;
+  margin-bottom: 20px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.metrics button,
+.split section,
+#results,
+#detail {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 20px;
+  text-align: left;
+}
+.metrics button {
+  color: var(--muted);
+  padding: 12px 20px;
+}
+.metrics button:hover,
+.need:hover,
+tr[data-key]:hover {
+  background: #172941;
+  cursor: pointer;
+}
+.metrics strong {
+  display: block;
+  font-size: 30px;
+  color: var(--text);
+  margin-top: 4px;
+}
+.bad,
+.metrics .bad,
+#notice {
+  color: #ff8585;
+}
+.good,
+.metrics .good {
+  color: var(--accent);
+}
+.warn,
+.metrics .warn {
+  color: #f6c469;
+}
+.split {
+  grid-template-columns: 7fr 5fr;
+}
+h2 {
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+.need {
+  min-height: 50px;
+  border-top: 1px solid var(--line);
+}
+.need span {
+  margin-left: auto;
+}
+.need small {
+  width: 72px;
+  text-align: right;
+}
+.item {
+  text-align: left;
+  padding: 6px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.item:hover {
+  color: var(--accent);
+}
+.bars {
+  display: flex;
+  gap: 3px;
+  height: 112px;
+  margin-bottom: 10px;
+}
+.bars button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  padding: 0;
+  gap: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.bars i {
+  width: 64%;
+  background: #ff8585;
+}
+.bars i + i {
+  background: var(--accent);
+}
+.bars small {
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.tools {
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+#search {
+  margin-left: auto;
+}
+#results {
+  padding: 0;
+  overflow: clip;
+}
+.meta {
+  padding: 12px 16px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  height: 52px;
+  overflow-wrap: anywhere;
+}
+th {
+  position: sticky;
+  top: 0;
+  background: #16253a;
+  height: 38px;
+}
+td.extra {
+  max-width: 350px;
+  color: var(--muted);
+}
+#detail {
+  position: fixed;
+  inset: 0 0 0 auto;
+  max-height: none;
+  height: 100dvh;
+  width: min(400px, 100%);
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+  color: var(--text);
+  z-index: 5;
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow);
+  padding: 28px;
+}
+#detail h2 {
+  margin-top: 20px;
+}
+#close {
+  float: right;
+}
+#detail h3 {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+#studio {
+  position: relative;
+  height: calc(100dvh - 62px);
+  overflow: hidden;
+}
+#studio:has(+ dialog[open]) {
+  margin-right: 400px;
+}
+@media (max-width: 1100px) {
+  .extra {
+    display: none;
+  }
+  .split {
+    grid-template-columns: 1fr 1fr;
+  }
+  .metrics strong {
+    font-size: 23px;
+  }
+  .need span {
+    max-width: 100px;
+  }
+}
+@media (max-width: 760px) {
+  #board,
+  .mast {
+    padding: 12px;
+  }
+  .mast strong {
+    margin: 0;
+  }
+  .mast nav,
+  #tabs,
+  .metrics,
+  .tools {
+    gap: 4px;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .metrics button,
+  .split section {
+    padding: 10px;
+  }
+  .metrics strong {
+    font-size: 20px;
+  }
+  .split {
+    grid-template-columns: 100%;
+  }
+  .need {
+    gap: 6px;
+  }
+  .need b {
+    min-width: 44px;
+  }
+  #search {
+    margin: 0;
+    width: 100%;
+  }
+  th,
+  td {
+    padding: 6px;
+    font-size: 12px;
+  }
+  th {
+    white-space: nowrap;
+  }
+  #detail {
+    width: 100%;
+  }
+  #studio:has(+ dialog[open]) {
+    margin: 0;
+  }
+}

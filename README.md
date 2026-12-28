@@ -1,3 +1,5 @@
+> **ATM 中文只读版**　请先看 [当前进度与验证方式](START-HERE.md)。首次运行 `npm ci`，然后用 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start` 启动本地演示。下文保留上游说明，旧管理与派单入口已禁用。
+
 # Agent Office 3D
 
 **A live 3D office for your AI agents.** Every agent in a [Multica](https://multica.ai) workspace becomes a person in a rooftop office on the Rio de Janeiro waterfront: agents walk from the lounge to a shared workstation when they start a task, greet their neighbours, meet in conference rooms, sleep in the dorm while scheduled tasks wait, and sit in the "pending" room when blocked. From the same screen you can start tasks, chat, call meetings, manage issues and read the full execution history.
