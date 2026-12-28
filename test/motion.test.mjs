@@ -92,20 +92,15 @@ test("并发执行优先于阻塞，单独排队不打字", () => {
   a.work.push({ status: "running" });
   assert.equal(activity(a), "work");
 });
-test("完成反馈只处理前一快照的活跃执行，首屏与重复终态不补演", () => {
-  const run = { id: "r", agentId: "a", status: "running" };
-  const live = { id: "a", work: [run] },
-    idle = { id: "a", work: [] };
-  const done = [{ ...run, status: "done" }];
-  assert.equal(reaction(null, idle, done, 1), null);
-  assert.deepEqual(reaction(live, idle, done, 2), {
+test("完成反馈不打断新工作", () => {
+  const event = [{ kind: "success", agentId: "a" }];
+  assert.deepEqual(reaction(event, { id: "a", work: [] }, 2), {
     kind: "success",
     start: 2,
   });
-  assert.equal(reaction(idle, idle, done, 3), null);
-  assert.equal(reaction(live, live, done, 4), null);
   assert.equal(
-    reaction(live, idle, [{ ...run, status: "error" }], 5).kind,
-    "failure",
+    reaction(event, { id: "a", work: [{ status: "running" }] }, 2),
+    null,
   );
+  assert.equal(reaction(event, { id: "b", work: [] }, 2), null);
 });
