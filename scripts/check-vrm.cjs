@@ -32,6 +32,13 @@ const path = require("node:path");
       )
         errors.push(r.url());
     });
+    await p.route("**/cast-stage.js", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body: (await response.text()) + "\nwindow.studioRig=()=>({model,T});",
+      });
+    });
     await p.goto(url + "/cast.html");
     async function shot(tag) {
       await p.mouse.move(1, 1);
@@ -85,6 +92,43 @@ const path = require("node:path");
       }
       assert.equal(replies.size, 3);
       await shot(id + "-happy");
+      // Check visible hair vertices in head space, excluding rigid head
+      // movement, deleted triangles and VRM's spring integration.
+      const travel = await p.evaluate(() => {
+        const { model, T } = window.studioRig();
+        function sample(t) {
+          model.pose("full", t, 0, { x: 0, y: 0 }, 0, 0);
+          const points = [];
+          model.root.traverseVisible((mesh) => {
+            if (
+              !mesh.isSkinnedMesh ||
+              !(mesh.material[0] ?? mesh.material).name.includes("HAIR")
+            )
+              return;
+            const local = model.head.matrixWorld
+              .clone()
+              .invert()
+              .multiply(mesh.matrixWorld);
+            const indices = mesh.geometry.index;
+            for (let i = 0; i < indices.count; i += 33) {
+              if (indices.getX(i) === indices.getX(i + 1)) continue;
+              const v = mesh.getVertexPosition(
+                indices.getX(i),
+                new T.Vector3(),
+              );
+              points.push(v.applyMatrix4(local));
+            }
+          });
+          return points;
+        }
+        const a = sample(1),
+          b = sample(2.5);
+        return Math.max(...a.map((v, i) => v.distanceTo(b[i])));
+      });
+      assert.ok(
+        travel > 0.002 && travel < 0.14,
+        id + " hair displacement " + travel,
+      );
       console.log(id, "ok");
     }
     await p.click("[data-view=team]");

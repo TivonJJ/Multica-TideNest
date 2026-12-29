@@ -1,3 +1,4 @@
+import { hairMotion } from "./cast-hair.js";
 import { autumn } from "./cast-autumn.js";
 import { snow } from "./cast-snow.js";
 import { academy } from "./cast-academy.js";
@@ -15,7 +16,7 @@ export const models = {
     seat: 0.568,
     name: "澜",
     role: "产品负责人",
-    outfit: "晴海 · 蓝白格学院装",
+    outfit: "晴海 · 海军领格裙",
     scale: 1.018,
     turn: -0.24,
     replies: [
@@ -70,7 +71,7 @@ export const models = {
   yuki: {
     name: "雪",
     role: "体验设计师",
-    outfit: "初雪 · 白狐绒绒裙",
+    outfit: "初雪 · 绒绒外套与长裤",
     scale: 1,
     turn: -0.24,
     reach: 1.19,
@@ -154,7 +155,7 @@ export async function loadCast(id) {
   if (id === "aki") autumn(vrm);
   if (id === "jin") director(vrm);
   const tail = id === "yuki" ? snow(vrm) : null;
-  if (["rui", "cha", "yuki", "jin"].includes(id)) {
+  if (["rui", "cha", "jin"].includes(id)) {
     // Tailor the drape on the actual skinned garment. Only touch indices
     // belonging to this primitive, as the source shares position buffers.
     root.traverse((o) => {
@@ -223,6 +224,7 @@ export async function loadCast(id) {
   const wideSleeves = shortSeated || id === "yuki";
   const base = bone("hips").position.clone();
   const face = new T.Vector3();
+  const hair = hairMotion(vrm.humanoid.getRawBoneNode("head"));
   let lastMode;
   function pose(mode, t, dt, look, cue, speech, actor) {
     const motion = actor?.motion;
@@ -355,7 +357,7 @@ export async function loadCast(id) {
     }
     for (const c of cloth)
       c.rotation.x =
-        desk && id !== "jin"
+        desk && id !== "jin" && id !== "yuki"
           ? c.name.endsWith("2")
             ? -0.14
             : c.name.includes("Front")
@@ -376,18 +378,19 @@ export async function loadCast(id) {
     );
     expressions.setValue("aa", speech * 0.31);
     if (actor) {
-      // The office samples one shared rig per model. Leave the hair at
-      // rest so physics history never carries over from another member.
+      // The villa applies motion on each clone after copying this pose.
       vrm.humanoid.update();
       expressions.update();
       return;
     }
+    hair.restore();
     if (change) {
       vrm.humanoid.update();
       root.updateMatrixWorld(true);
       springs?.reset();
     }
     vrm.update(dt);
+    hair.move(t, root.rotation.y + bone("head").rotation.y);
     root.updateMatrixWorld(true);
     bone("head").getWorldPosition(face);
   }
@@ -407,6 +410,11 @@ export async function loadCast(id) {
 function pairRibbons(vrm) {
   const head = vrm.humanoid.getRawBoneNode("head");
   const mirror = new T.Group();
+  const tie = new T.Bone();
+  tie.name = "HairJointMirror";
+  tie.userData.sway = 0.66;
+  tie.position.set(0.096, 1.69, 0);
+  mirror.add(tie);
   vrm.scene.updateMatrixWorld(true);
   vrm.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
@@ -432,7 +440,8 @@ function pairRibbons(vrm) {
     twin.setIndex(indices);
     const copy = new T.Mesh(twin, mat);
     copy.scale.x = -1;
-    mirror.add(copy);
+    copy.position.copy(tie.position).negate();
+    tie.add(copy);
   });
   mirror.applyMatrix4(
     head.matrixWorld.clone().invert().multiply(vrm.scene.matrixWorld),

@@ -105,7 +105,14 @@ function lock(parent, material, points, width, twist = 0) {
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   geo.setIndex(faces);
   geo.computeVertexNormals();
-  parent.add(new T.Mesh(geo, material));
+  const pivot = new T.Bone();
+  pivot.name = "HairJointLock";
+  pivot.userData.sway = 0.48;
+  pivot.position.copy(curve.getPoint(0.32));
+  const strand = new T.Mesh(geo, material);
+  strand.position.copy(pivot.position).negate();
+  pivot.add(strand);
+  parent.add(pivot);
 }
 function glasses(group, gold) {
   const black = new T.MeshStandardMaterial({

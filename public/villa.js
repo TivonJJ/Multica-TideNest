@@ -703,7 +703,10 @@ renderer.setAnimationLoop((ms) => {
     animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
     if (!inVilla()) pose(v);
     else v.body.position.y += ground(v.motion.z, v.motion.x);
-    v.cast?.pose(reduce.matches ? 1 : ms / 1000);
+    // The dialogue lens poses its speaker below. Two different head
+    // directions in the same frame would keep triggering hair inertia.
+    if (!closeUp.active || v.agent.id !== closeUp.memberId)
+      v.cast?.pose(reduce.matches ? 1 : ms / 1000);
   }
   if (closeUp.active) {
     closeUp.draw(ms);

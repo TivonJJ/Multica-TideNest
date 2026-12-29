@@ -211,6 +211,9 @@ export function dialogueView({
       responseAt = performance.now();
       redraw();
     },
+    get memberId() {
+      return id;
+    },
     get remote() {
       return remote;
     },

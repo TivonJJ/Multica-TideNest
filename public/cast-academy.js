@@ -12,7 +12,18 @@ const shirt = `
       if(button<.004 && y<1.25) col=button<.003?vec3(.91,.93,.99):vec3(.42,.48,.63);
     }
   }else col=mix(col,vec3(.965,.98,1.)*cotton,.55);
-  if(x>.237&&x<.239)col*=.78;
+  // Navy sailor collar and paired pinstripes follow the shoulder seams.
+  vec3 navy=vec3(.021,.045,.131)*cotton;
+  float collar=fit.z<0.?y-1.205-x*1.05:y-1.217;
+  if(x<.128 && collar>0. && y<1.359) {
+    col=navy;
+    if((abs(collar-.013)<.002 || abs(collar-.024)<.002) && y<1.335)
+      col=vec3(.92,.94,1.)*cotton;
+  }
+  if(x>.216) {
+    col=navy;
+    if(abs(x-.231)<.002||abs(x-.242)<.002)col=vec3(.95,.97,1.)*cotton;
+  }
   if(y<.973) col=vec3(.026,.062,.152)*(.48+abs(normal.z)*.46);
 `;
 
@@ -20,9 +31,9 @@ const plaid = `
   vec2 f=fract(uv*vec2(13.,9.));
   vec2 crossBand=abs(f-.5);
   vec2 tartan=1.-smoothstep(vec2(.156),vec2(.18),crossBand);
-  vec3 base=mix(vec3(.036,.142,.41),vec3(.44,.685,.95),.5*(tartan.x+tartan.y)) + .39*tartan.x*tartan.y;
+  vec3 base=mix(vec3(.011,.042,.136),vec3(.152,.304,.538),.5*(tartan.x+tartan.y)) + .21*tartan.x*tartan.y;
   vec2 pin=abs(f-.13);
-  if(min(pin.x,pin.y)<.017) base=mix(base,vec3(1.),.91);
+  if(min(pin.x,pin.y)<.017) base=mix(base,vec3(.88,.94,1.),.66);
   if(min(crossBand.x,crossBand.y)<.018) base*=.43;
   if(uv.y>.952)base=vec3(.054,.135,.284);
   col=base*clamp(.22+sqrt(max(col.g,0.))*4.8,.3,1.16);

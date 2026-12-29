@@ -66,15 +66,22 @@ function hairband(vrm) {
 }
 
 const lace = `
-  if(fit.y<.99) {
+  if(fit.y<.94) {
+    float h=fit.y;
+    float facing=abs(dot(normal,normalize(vViewPosition)));
     float a=atan(abs(fit.x)-.063,fit.z);
-    vec2 tile=fract(vec2(a*1.91,fit.y*29.))-.5;
-    float r=length(tile);
-    float petals=.282+.094*cos(6.*atan(tile.y,tile.x));
-    float trim=1.-smoothstep(.03,.095,abs(r-petals));
-    float stitch=1.-smoothstep(.02,.074,abs(abs(tile.x)+abs(tile.y)-.5));
-    vec3 thread=mix(vec3(.73,.716,.796),vec3(1.,.983,.96),max(trim,stitch));
-    col=thread*(.58+.40*abs(dot(normal,normalize(vViewPosition))));
+    float edge=.654+.004*cos(20.*a);
+    vec3 ivory=vec3(.99,.966,.957);
+    vec3 base=vec3(.99,.694,.571)*(.67+.33*facing);
+    vec3 voile=mix(base,ivory*(.68+.29*facing),.65+.17*(1.-facing));
+    if(h>edge-.048 && h<edge){
+      vec2 tile=fract(vec2(a*3.183,(h-.61)*33.))-.5;
+      float petals=.265+.082*cos(5.*atan(tile.y,tile.x));
+      float flower=1.-smoothstep(.04,.105,abs(length(tile)-petals));
+      float border=1.-smoothstep(.001,.003,min(edge-h,h-edge+.048));
+      voile=mix(voile,ivory,.19+.43*max(flower,border));
+    }
+    col=h>edge?base:voile;
   }
 `;
 const dress = `
@@ -120,6 +127,15 @@ export function autumn(vrm) {
             T.MathUtils.lerp(x, a * end, 0.97 * tip),
             y - (0.188 + offset * 2) * t,
             z - 0.138 * t,
+          );
+        } else if (i >= 8610 && i < 9492) {
+          // Tuck the former ponytail's short side locks into the back layer.
+          const tuck = T.MathUtils.smoothstep(1.56 - y, 0, 0.19);
+          p.setXYZ(
+            i,
+            p.getX(i) * (1 - 0.37 * tuck),
+            y - 0.066 * tuck,
+            z + 0.037 * tuck,
           );
         } else if (i >= 6392 && i < 8610) {
           const behind = T.MathUtils.smoothstep(1.55 - y, 0, 0.13);

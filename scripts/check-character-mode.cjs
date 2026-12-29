@@ -51,7 +51,16 @@ const path = require("node:path");
         response,
         body:
           (await response.text()) +
-          "\nwindow.snowTails=()=>actors.filter(v=>v.cast?.model==='雪').map(v=>v.body.getObjectByName('SnowTail'));window.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);",
+          `
+          window.hairMatrices = () => actors.map(v => {
+            const entries = [];
+            v.cast.head.traverse(b => {
+              if (b.isBone && b.name.startsWith("HairJoint"))
+                entries.push(...b.matrix.elements.slice(0, 12));
+            });
+            return entries;
+          });
+          window.snowTails=()=>actors.filter(v=>v.cast?.model==='雪').map(v=>v.body.getObjectByName('SnowTail'));window.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);`,
       });
     });
     await p.goto(url);
@@ -103,8 +112,19 @@ const path = require("node:path");
       "Each fox has an independent tail bone",
     );
     await shot("switch-20");
+    const resting = await p.evaluate(() => window.hairMatrices());
     await p.emulateMedia({ reducedMotion: "no-preference" });
-    await p.waitForTimeout(1100);
+    // Inspect local matrices rather than quaternions. VRM spring bones
+    // disable matrixAutoUpdate and the renderer may otherwise see no motion.
+    await p.waitForFunction(
+      (before) =>
+        window
+          .hairMatrices()
+          .every((bones, i) =>
+            bones.some((value, j) => Math.abs(value - before[i][j]) > 0.001),
+          ),
+      resting,
+    );
     await p.emulateMedia({ reducedMotion: "reduce" });
     await p.reload();
     await p.waitForSelector("#viewport[data-characters=vrm]");

@@ -1,3 +1,4 @@
+import { hairMotion } from "./cast-hair.js";
 // Only loaded for the alternative character style. Each member keeps their
 // own skeleton, while the geometry, shader programs and texture maps are shared.
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -56,6 +57,7 @@ function attach(v, template) {
       pair(source.children[i], target.children[i]);
   }
   pair(template.root, root);
+  const hair = hairMotion(head);
   const original = v.body.children.filter((child) => child.visible);
   for (const node of original) node.visible = false;
   v.body.add(root);
@@ -65,21 +67,16 @@ function attach(v, template) {
   );
   for (const o of inputs) o.position.z += 0.069;
   function pose(t, look = neutral, speech = 0, chat = false) {
+    const time = t + (v.seed % 17);
     const mood =
       v.reaction?.kind === "success" ? 2 : v.agent.blocked?.length ? 1 : 0;
-    template.pose(
-      chat ? "talk" : "office",
-      t + (v.seed % 17),
-      0,
-      look,
-      mood,
-      speech,
-      v,
-    );
+    template.pose(chat ? "talk" : "office", time, 0, look, mood, speech, v);
     for (const [a, b] of bones) {
       b.position.copy(a.position);
       b.quaternion.copy(a.quaternion);
     }
+    const step = v.motion.phase === "walk" ? v.limbs[0].hip.rotation.x : 0;
+    hair.move(time, v.body.rotation.y + head.rotation.y, step);
     for (const [a, b] of faces) for (let i = 0; i < a.length; i++) b[i] = a[i];
     const up = v.motion.stand;
     root.position.y =
