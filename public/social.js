@@ -1,0 +1,254 @@
+import * as T from "three";
+import { shapes } from "./island.js";
+import { aimedAt, faceAngle, angleDelta, labels } from "./villa-life.js";
+
+const { group, oval } = shapes;
+const responses = {
+  wave: "嗨，见到你真好！",
+  shake: "合作愉快！",
+  cheer: "谢谢鼓励，继续加油！",
+  slap: "✦　哎哟！",
+  scold: "＃？！　听到啦…",
+};
+const mix = T.MathUtils.lerp;
+
+function handRig(scene) {
+  const hand = group(scene, 0, 0, 0);
+  hand.visible = false;
+  oval(hand, 0x17786e, 0, 0, 0.34, 0.214, 0.19, 0.58);
+  oval(hand, 0xfff5da, 0, 0, 0.123, 0.206, 0.185, 0.098);
+  oval(hand, 0xf7bb90, 0, 0, 0.012, 0.132, 0.169, 0.213);
+  oval(hand, 0xf7bb90, -0.057, 0.049, -0.016, 0.078, 0.079, 0.128);
+  return hand;
+}
+function pose(v, camera, hand, action, dt, turn) {
+  const m = v.motion;
+  const delta = turn ? angleDelta(faceAngle(m, camera.position) - m.yaw) : 0;
+  v.turn =
+    m.phase === "walk" ? 0 : mix(v.turn ?? 0, delta, Math.min(1, dt * 10));
+  v.body.rotation.y += v.turn;
+  v.swivel.rotation.y = m.phase === "desk" ? v.turn : 0;
+  const { shoulder, elbow, wrist } = v.limbs[1];
+  shoulder.rotation.z = 0.18;
+  elbow.rotation.z = 0;
+  if (!action) return;
+  const { kind, age } = action;
+  const weight =
+    T.MathUtils.smoothstep(age, 0, 0.37) *
+    (1 - T.MathUtils.smoothstep(age, 1.46, 1.94));
+  const oscillation = Math.sin(age * 11) * weight;
+  if (kind === "shake") {
+    camera.rotation.x += (1 - m.stand) * 0.146 * weight;
+    v.body.position.y += (1 - m.stand) * 0.24 * weight;
+    v.limbs.forEach(({ hip, knee, ankle }) => {
+      hip.rotation.x *= 1 - weight;
+      knee.rotation.x *= 1 - weight;
+      ankle.rotation.x = -hip.rotation.x - knee.rotation.x;
+    });
+    shoulder.rotation.x = mix(
+      shoulder.rotation.x,
+      0.98 + 0.113 * oscillation,
+      weight,
+    );
+    elbow.rotation.x = mix(elbow.rotation.x, 0.79, weight);
+    shoulder.rotation.z = mix(0.18, -0.28, weight);
+    wrist.rotation.x = -shoulder.rotation.x - elbow.rotation.x;
+    // Follow the actual palm in world space, including the rise and shake.
+    const contact = wrist.localToWorld(new T.Vector3(0, -0.036, -0.055));
+    const origin = new T.Vector3(0.31, -0.38, -0.04)
+      .applyQuaternion(camera.quaternion)
+      .add(camera.position);
+    hand.position.lerpVectors(origin, contact, weight);
+    hand.lookAt(origin);
+    hand.visible = weight > 0.01;
+  } else if (kind === "slap" || kind === "scold") {
+    const bounce = Math.max(0, age - 0.44);
+    const recoil = bounce ? Math.sin(15 * bounce) * Math.exp(-3.2 * bounce) : 0;
+    v.head.rotation.z = 0.44 * recoil;
+    v.head.rotation.y += recoil * 0.72;
+    v.head.rotation.x += 0.11 * oscillation;
+    for (const eye of v.eyes) eye.scale.y *= 1 - Math.abs(recoil);
+    if (kind === "slap" && age < 0.72) {
+      const spot = v.head.localToWorld(new T.Vector3(-0.29, -0.055, -0.32));
+      const from = new T.Vector3(0.62, -0.31, -0.28)
+        .applyQuaternion(camera.quaternion)
+        .add(camera.position);
+      const swing =
+        T.MathUtils.smoothstep(age, 0.14, 0.44) *
+        (1 - T.MathUtils.smoothstep(age, 0.44, 0.7));
+      hand.position.lerpVectors(from, spot, swing);
+      hand.lookAt(from);
+      hand.visible = true;
+    }
+  } else if (kind === "wave") {
+    shoulder.rotation.x = mix(shoulder.rotation.x, 0.34, weight);
+    shoulder.rotation.z = mix(0.18, 1.37, weight);
+    elbow.rotation.z = weight * (1.49 + 0.43 * oscillation);
+    elbow.rotation.x = mix(elbow.rotation.x, 0.18, weight);
+    v.head.rotation.z = 0.1 * weight;
+  } else {
+    shoulder.rotation.x = mix(
+      shoulder.rotation.x,
+      1.22 + 0.21 * oscillation,
+      weight,
+    );
+    elbow.rotation.x = mix(elbow.rotation.x, 1.62, weight);
+    shoulder.rotation.z = mix(0.18, 0.76, weight);
+    v.head.rotation.x += oscillation * 0.14;
+  }
+}
+
+export function hasLineOfSight(ray, house, actors, origin, v) {
+  const m = v.motion;
+  const to = new T.Vector3(m.x, 1.34 + m.stand * 0.24, m.z).sub(origin);
+  ray.far = to.length() - 0.12;
+  ray.set(origin, to.normalize());
+  // Include glazing and monitor backs. Empty space above low desks is clear.
+  const blockers = [];
+  house.traverseVisible((o) => {
+    if (o.isMesh) blockers.push(o);
+  });
+  return (
+    !ray.intersectObjects(blockers, false).length &&
+    !actors.some(
+      (other) =>
+        ray.intersectObject(other.screen, true).length ||
+        (other !== v && ray.intersectObject(other.head, true).length),
+    )
+  );
+}
+
+export function socialControls({
+  scene,
+  house,
+  camera,
+  canvas,
+  getActors,
+  enabled,
+  reduce,
+}) {
+  const $ = (id) => document.getElementById(id);
+  const chat = $("chat"),
+    hint = $("greet"),
+    reply = $("reply"),
+    hand = handRig(scene);
+  const ray = new T.Raycaster();
+  let current,
+    openId,
+    action,
+    changed = false;
+  const visible = (v) =>
+    hasLineOfSight(ray, house, getActors(), camera.position, v);
+  function target() {
+    if (!enabled()) return null;
+    const { x, y, z } = camera.position;
+    return aimedAt(
+      getActors(),
+      { x, y, z, yaw: camera.rotation.y, pitch: camera.rotation.x },
+      visible,
+    );
+  }
+  function close() {
+    openId = null;
+    chat.hidden = true;
+    changed = true;
+    canvas.focus({ preventScroll: true });
+  }
+  function reset() {
+    if (openId) close();
+    action = null;
+    current = null;
+    hand.visible = false;
+    hint.hidden = reply.hidden = true;
+    changed = true;
+  }
+  function canShake(v) {
+    const { x, z, phase } = v.motion;
+    const d = Math.hypot(camera.position.x - x, camera.position.z - z);
+    return d >= 0.87 && d <= 1.32 && ["desk", "coffee", "sea"].includes(phase);
+  }
+  function open() {
+    if (!current || action || target()?.agent.id !== current.agent.id)
+      return false;
+    openId = current.agent.id;
+    hint.hidden = true;
+    chat.hidden = false;
+    $("extra").open = false;
+    $("partner").textContent =
+      current.agent.name + " · " + labels[current.motion.phase];
+    const shake = canShake(current);
+    chat.querySelector('[data-gesture="shake"]').disabled = !shake;
+    $("gestureHint").textContent = shake
+      ? "仅本地动画 · Esc 返回"
+      : "握手需在工位旁或站立时靠近，可先挥手";
+    chat.querySelector("button").focus({ preventScroll: true });
+    return true;
+  }
+  $("dismiss").onclick = close;
+  for (const button of chat.querySelectorAll("[data-gesture]")) {
+    button.onclick = () => {
+      const kind = button.dataset.gesture,
+        v = target();
+      if (v && v.agent.id === openId && (kind !== "shake" || canShake(v))) {
+        action = { kind, id: openId, age: 0 };
+        reply.textContent = v.agent.name + "　" + responses[kind];
+        reply.hidden = false;
+      }
+      close();
+    };
+  }
+  function update(active, dt) {
+    hand.visible = false;
+    changed = false;
+    current = active ? target() : null;
+    const id = current?.agent.id;
+    if (openId && openId !== id) close();
+    if (action) {
+      action.age += dt;
+      if (
+        action.id !== id ||
+        action.age > 2.15 ||
+        (action.kind === "shake" && !canShake(current))
+      ) {
+        action = null;
+        reply.hidden = true;
+      }
+    }
+    hint.hidden = !current || !!openId || !!action;
+    if (!hint.hidden) {
+      const label =
+        current.agent.name + " · " + labels[current.motion.phase] + "　E 互动";
+      if (hint.textContent !== label) hint.textContent = label;
+    }
+    for (const v of getActors()) {
+      v.head.rotation.z = 0;
+      if (v.turn || v === current || v.gesturing) {
+        pose(
+          v,
+          camera,
+          hand,
+          v === current && action && !reduce.matches ? action : null,
+          reduce.matches ? 1 : dt,
+          v === current,
+        );
+        v.gesturing = v === current && !!action;
+        if (!v.gesturing && Math.abs(v.turn) < 0.001) v.turn = 0;
+      }
+    }
+  }
+  return {
+    update,
+    reset,
+    open,
+    close,
+    get menu() {
+      return !!openId;
+    },
+    get focus() {
+      return current?.agent.id;
+    },
+    get moving() {
+      return changed || !!action;
+    },
+  };
+}

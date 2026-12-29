@@ -49,7 +49,7 @@ const path = require("node:path");
     await p.evaluate(() => window.dispatchEvent(new Event("blur")));
     await p.keyboard.up("w");
     for (const [stop, room] of [
-      ["desk", "办公区"],
+      ["desk", "会议室"],
       ["office", "我的办公室"],
       ["meeting", "会议室"],
       ["cafe", "咖啡吧"],

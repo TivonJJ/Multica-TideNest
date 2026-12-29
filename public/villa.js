@@ -3,6 +3,8 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { photoStudio, pose, accessories } from "./portrait.js";
 import * as T from "three";
 import { villaCapacity } from "./walk.js";
+import { routines, labels as places } from "./villa-life.js";
+import { socialControls } from "./social.js";
 import { walkControls } from "./walk-controls.js";
 import { coast, seated } from "./coast.js";
 import { figure, animate, lightStatus, signal } from "./island.js";
@@ -107,15 +109,35 @@ let invalidate = true;
 const solo = () => mode === "one" || mode === "face";
 const roster = () => [...agents, ...examples];
 const inVilla = () => mode === "house" || walk.active;
-let previous;
+const life = routines(plan);
+const social = socialControls({
+  scene,
+  house,
+  camera,
+  canvas,
+  getActors: () => actors,
+  enabled: () => connected && !stale,
+  reduce,
+});
+let previous,
+  layoutChanged = false;
 const walk = walkControls({
   plan,
   canvas,
   host,
   camera,
+  social,
   selected() {
     const index = actors.findIndex((v) => v.agent === active);
-    return index < 0 ? null : { index, id: active.id, name: active.name };
+    if (index < 0) return null;
+    const m = actors[index].motion;
+    return {
+      index,
+      id: active.id,
+      name: active.name,
+      goal: m.goal,
+      where: places[m.phase],
+    };
   },
   enter() {
     previous = {
@@ -220,7 +242,10 @@ function rebuild() {
         : []
       : all.slice(start, start + limit);
   if (inVilla()) {
-    if (villa.furnish(group.length)) walk.layoutChanged();
+    if (villa.furnish(group.length)) {
+      walk.layoutChanged();
+      layoutChanged = previousActors.some((v) => v.stationKey);
+    }
     villa.report(agents, stale || !connected, topics);
   }
   for (const [i, a] of group.entries()) {
@@ -231,10 +256,11 @@ function rebuild() {
       const key = JSON.stringify([a.id, style]);
       if (old?.stationKey === key) {
         v = old;
-        people.add(v.root.parent);
+        people.add(v.root.parent, v.body);
       } else {
         v = seated(people, a, i, style);
         v.stationKey = key;
+        if (old?.agent.id === a.id && old.stationKey) v.motion = old.motion;
       }
       lightStatus(v, signal(a)[1]);
     } else {
@@ -305,11 +331,22 @@ renderer.setAnimationLoop((ms) => {
     (!invalidate && ((reduce.matches && !walk.moving) || ms - last < 32))
   )
     return;
+  const dt = Math.min(0.12, (ms - last) / 1000);
+  if (inVilla()) {
+    life.update(actors, meetings, dt, {
+      reduced: reduce.matches,
+      layout: layoutChanged,
+      stale: stale || !connected,
+      focus: social.focus ?? walk.seeking,
+    });
+    layoutChanged = false;
+  }
   walk.update(ms);
   if (inVilla())
     villa.update(
       reduce.matches ? 0 : ms / 1000,
       walk.active ? camera.position : null,
+      actors.filter((v) => v.motion.phase === "walk").map((v) => v.motion),
     );
   if (inVilla() && !reduce.matches && ms - lastShadow >= 200) {
     renderer.shadowMap.needsUpdate = true;
@@ -321,6 +358,10 @@ renderer.setAnimationLoop((ms) => {
     if (!inVilla()) v.motion.yaw = Math.PI + yaw;
     animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
     if (!inVilla()) pose(v);
+  }
+  if (inVilla()) {
+    social.update(walk.active && !walk.guiding, dt);
+    villa.swivelChairs(actors);
   }
   renderView(inVilla() ? scene : studio);
 });
@@ -494,7 +535,8 @@ window.onbeforeunload = (e) => {
     e.returnValue = true;
   }
 };
-let topics = [],
+let meetings = [],
+  topics = [],
   initial = true,
   scope = "";
 function connection() {
@@ -513,7 +555,8 @@ events.onerror = () => {
 };
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
-  topics = (data.meetings ?? [])
+  meetings = data.meetings ?? [];
+  topics = meetings
     .filter((m) => m.status === "in_progress")
     .slice(0, 2)
     .map((m) => m.title || "未命名会议");

@@ -549,7 +549,8 @@ export function workstation(parent, seat, style = defaultStyle(seat)) {
   const root = group(parent, seat.x, 0, seat.z);
   root.rotation.y = seat.side === 1 ? 0 : Math.PI;
   root.userData.id = seat.id;
-  chair(root, 0x64a99c);
+  const swivel = group(root, 0, 0, 0);
+  chair(swivel, 0x64a99c);
   const screen = group(root, 0, 0, 0);
   box(screen, metal, 0, 0.76, -0.842, 0.32, 0.03, 0.19);
   box(screen, metal, 0, 0.913, -0.85, 0.059, 0.302, 0.056);
@@ -575,7 +576,7 @@ export function workstation(parent, seat, style = defaultStyle(seat)) {
   const lamp = soft(root, ivory, 0.534, 0.785, -0.857, 0.259, 0.085, 0.093);
   const avatar = figure(parent, seat.id, style);
   avatar.body.userData.id = seat.id;
-  return { ...avatar, seat, root, screen, lamp, motion: motion(seat) };
+  return { ...avatar, seat, root, screen, lamp, swivel, motion: motion(seat) };
 }
 export function lightStatus(v, color) {
   if (v.color === color) return;
@@ -648,6 +649,15 @@ export function animate(v, t, dt) {
       ((1 - up) * rest - swing - shoulder.rotation.x) * mix;
     const forearm = (meeting ? 1.8 : work ? 1.75 : 1.1) + tap;
     elbow.rotation.x += ((1 - up) * (forearm - rest) - elbow.rotation.x) * mix;
+    if (v.cup && i === 0) {
+      v.cup.visible = m.phase === "coffee";
+      if (v.cup.visible) {
+        const sip = 0.5 + 0.5 * Math.cos(phase * 1.55);
+        shoulder.rotation.x = 0.76 + 0.23 * sip;
+        elbow.rotation.x = 1.72 + 0.25 * sip;
+        v.cup.rotation.x = 0.33 * sip;
+      }
+    }
     wrist.rotation.x = -elbow.rotation.x - shoulder.rotation.x;
   });
 }

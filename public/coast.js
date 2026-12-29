@@ -1,3 +1,4 @@
+import { resident, conference } from "./villa-life.js";
 import { floorPlan, seatPosition, villaCapacity } from "./walk.js";
 import { interiors, workIslands } from "./interior.js";
 import { pavilion } from "./pavilion.js";
@@ -214,29 +215,22 @@ export function coast(scene) {
   soft(meeting, 0xa3c8b2, 6.1, 0.01, 0.43, 5.1, 0.02, 5.1);
   cylinder(meeting, oak, 6.1, 0.47, 0.43, 0.67, 0.94);
   cylinder(meeting, cream, 6.1, 0.95, 0.43, 3.38, 0.155, 2.08);
-  for (const s of [-1, 1]) {
-    for (let i = -1; i <= 1; i++) {
-      soft(
-        meeting,
-        green,
-        6.1 + i * 1.22,
-        0.54,
-        0.43 + s * 1.34,
-        0.83,
-        0.22,
-        0.82,
-      );
-      soft(
-        meeting,
-        green,
-        6.1 + i * 1.22,
-        0.85,
-        0.43 + s * 1.68,
-        0.84,
-        0.89,
-        0.2,
-      );
-      cylinder(meeting, oak, 6.1 + i * 1.22, 0.27, 0.43 + s * 1.34, 0.23, 0.54);
+  const chairs = new Map();
+  for (const place of conference) {
+    const chair = group(house, place.x, 0, place.z);
+    chair.userData.solid = true;
+    chair.rotation.y = place.yaw;
+    soft(chair, green, 0, 0.39, 0, 0.83, 0.19, 0.82);
+    soft(chair, green, 0, 0.72, 0.34, 0.84, 0.8, 0.17);
+    cylinder(chair, oak, 0, 0.17, 0, 0.23, 0.34);
+    chairs.set(place, chair);
+  }
+  function swivelChairs(actors) {
+    for (const [place, chair] of chairs) chair.rotation.y = place.yaw;
+    for (const v of actors) {
+      const m = v.motion;
+      const chair = chairs.get(m.at);
+      if (chair) chair.rotation.y = m.at.yaw + (v.turn ?? 0);
     }
   }
   const rooms = interiors(house);
@@ -248,6 +242,7 @@ export function coast(scene) {
     if (n === seats) return false;
     seats = n;
     islands(n);
+    swivelChairs([]);
     house.updateWorldMatrix(true, true);
     const footprints = [];
     function collect(obj) {
@@ -262,19 +257,28 @@ export function coast(scene) {
     return true;
   }
   furnish(6);
-  function update(t, position) {
-    rooms.update(t, position);
+  function update(t, position, walkers) {
+    rooms.update(t, position, walkers);
     ripples.position.x = Math.sin(t * 0.43) * 0.31;
     boats.forEach((boat, i) => {
       boat.position.y = -0.52 + Math.sin(t * 1.45 + i) * 0.043;
       boat.rotation.z = Math.sin(t * 0.83 + i) * 0.048;
     });
   }
-  return { house, plan, furnish, update, report: rooms.report };
+  return { house, plan, furnish, swivelChairs, update, report: rooms.report };
 }
 export function seated(p, a, index, style) {
   const { x, z } = seatPosition(index);
   const station = group(p, x, 0, z);
   station.rotation.y = (Math.sign(x) * Math.PI) / 2;
-  return workstation(station, { id: a.id, x: 0, z: 0, side: 1 }, style);
+  const v = workstation(station, { id: a.id, x: 0, z: 0, side: 1 }, style);
+  // Chairs and monitors stay in the station. The body moves in villa space.
+  p.add(v.body);
+  v.motion = resident(index);
+  const cup = group(v.limbs[0].wrist, 0.09, -0.043, -0.038);
+  cylinder(cup, cream, 0, 0, 0, 0.14, 0.164);
+  cylinder(cup, 0x714537, 0, 0.082, 0, 0.118, 0.007);
+  v.cup = cup;
+  cup.visible = false;
+  return v;
 }

@@ -7,16 +7,6 @@ export function seatPosition(i) {
   const z = (i < 12 ? (i % 3) - 1 : i < 16 ? -2 : 2) * 1.72;
   return { x, z };
 }
-export function deskVisit(i) {
-  const { x, z } = seatPosition(i);
-  const side = Math.sign(x);
-  return {
-    x: x - side * 1.74,
-    z: z + 0.94,
-    yaw: -side * Math.atan2(1.74, 0.94),
-    pitch: -0.095,
-  };
-}
 export const stops = {
   entry: { x: 0, z: 7.85, yaw: 0, pitch: -0.08 },
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
