@@ -1,3 +1,4 @@
+import { carryRig } from "./carry.js";
 import { walkStep, jogStep } from "./motion.js";
 import { court } from "./recreation.js";
 import { activityModels } from "./activity-models.js";
@@ -8,10 +9,11 @@ import { tailor } from "./sculpt.js";
 import { counter, tables, lounges, ground, beachY } from "./bay.js";
 const { mesh, round, oval, group } = shapes;
 
-export function visitorBody(scene, house, camera) {
+export function visitorBody(scene, house, camera, play) {
   const root = group(scene, 0, 0, 0);
   root.visible = false;
   const activities = activityModels(root);
+  const carry = carryRig(root, play);
   let regular, water, signature;
   function dress(style) {
     const key = JSON.stringify(style);
@@ -83,7 +85,8 @@ export function visitorBody(scene, house, camera) {
     const y = bed ? beachY : ground(base.z, base.x) + p.height;
     const d = Math.hypot(base.x - lastX, base.z - lastZ);
     const walking = !bed && (!a || a.game) && d > 0.0001 && d < 0.85;
-    if (bed) facing = bed.yaw;
+    if (carry.active?.flight) facing = p.yaw;
+    else if (bed) facing = bed.yaw;
     else if (a?.game) facing = court.yaw;
     else if (a?.type === "fishing") facing = Math.PI / 2;
     else if (!third || a || facing === undefined) facing = p.yaw;
@@ -186,6 +189,7 @@ export function visitorBody(scene, house, camera) {
       cup.position.y += 0.12 * Math.sin(progress * Math.PI);
     }
     activities(visit.sports, v, dt);
+    carry.render(v, p, reduce);
     v.head.visible = third;
     if (a?.game) {
       v.head.visible = true;
@@ -222,16 +226,33 @@ export function visitorBody(scene, house, camera) {
       swimming ? -0.19 : 0.12,
     );
     // From the open side of the chair, the umbrella frames the villa.
-    const yaw = p.yaw + (bed ? (bed.x < 0 ? 2.36 : -2.36) : 0);
-    target.set(base.x, swimming ? 0.42 : y + (bed ? 0.78 : 1.06), base.z);
+    const yaw =
+      p.yaw +
+      (carry.active?.flight ? 0.64 : 0) +
+      (bed ? (bed.x < 0 ? 2.36 : -2.36) : 0);
+    target.set(
+      base.x,
+      carry.active ? y + 1.42 : swimming ? 0.42 : y + (bed ? 0.78 : 1.06),
+      base.z,
+    );
+    if (carry.active?.flight) {
+      const pool = carry.active.flight.pool;
+      target.lerp(new T.Vector3(pool.x, 1.69, pool.z), 0.5);
+    }
     camera.rotation.set(angle, yaw, 0, "YXZ");
     back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     ray.set(target, back);
-    ray.far = zoom + 0.18;
+    const range = carry.active
+      ? Math.max(
+          zoom,
+          carry.active.flight ? Math.max(4.64, 3.42 / camera.aspect) : 3.69,
+        )
+      : zoom;
+    ray.far = range + 0.18;
     const hits = ray.intersectObject(house, true);
     const distance = Math.max(
       0.25,
-      Math.min(zoom, (hits[0]?.distance ?? Infinity) - 0.18),
+      Math.min(range, (hits[0]?.distance ?? Infinity) - 0.18),
     );
     if (distance < 0.83) {
       v.head.visible = false;
@@ -239,6 +260,7 @@ export function visitorBody(scene, house, camera) {
     } else camera.position.copy(target).addScaledVector(back, distance);
   }
   return {
+    carry,
     dress,
     render,
     hide() {

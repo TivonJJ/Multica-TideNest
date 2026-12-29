@@ -1,3 +1,4 @@
+import { nearestPool } from "./recreation.js";
 import { beachVisit, lounges } from "./bay.js";
 import { visitorBody } from "./visitor-body.js";
 import { villaAudio } from "./radio.js";
@@ -20,8 +21,14 @@ export function walkControls({
 }) {
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const body = visitorBody(scene, house, camera);
   const audio = villaAudio();
+  const body = visitorBody(scene, house, camera, audio.effect);
+  const carry = body.carry;
+  function putDown() {
+    carry.release();
+    pause();
+    perspective(false);
+  }
   const notices = bayNotices(scene, camera, actors, audio);
   const tour = host.querySelector(".tour");
   const roof = house.getObjectByName("canopy");
@@ -50,6 +57,7 @@ export function walkControls({
     if (!player) return;
     pause();
     social.reset();
+    carry.release();
     player = null;
     audio.shore(null);
     body.hide();
@@ -85,7 +93,7 @@ export function walkControls({
   $("leave").onclick = leave;
   for (const b of host.querySelectorAll("[data-stop]")) {
     b.onclick = () => {
-      if (!player) return;
+      if (!player || carry.active?.flight || social.stage) return;
       pause();
       visit.sports.stop(player.position);
       if (visit.bed >= 0) visit.use("e", player.position);
@@ -117,6 +125,22 @@ export function walkControls({
   }
   $("perspective").onclick = () => perspective(!third);
   function use(key) {
+    if (carry.active && !notices.open) {
+      if (key === "r") {
+        putDown();
+        return true;
+      }
+      if (
+        key === "f" &&
+        !goal &&
+        !player.airborne &&
+        carry.toss(player.position)
+      ) {
+        pause();
+        return true;
+      }
+      return false;
+    }
     if (!player || player.airborne || goal || notices.open || social.menu)
       return false;
     const before = visit.sports.activity;
@@ -127,6 +151,10 @@ export function walkControls({
     return true;
   }
   function clickScene() {
+    if (carry.active) {
+      use("f");
+      return true;
+    }
     if (visit.sports.activity) {
       use(visit.sports.activity.type === "shower" ? "e" : "f");
       return true;
@@ -204,6 +232,18 @@ export function walkControls({
       }
       return;
     }
+    if (
+      social.stage ||
+      carry.active?.flight ||
+      (carry.active && e.key === "Escape")
+    ) {
+      if (e.key === "Escape" || e.code === "KeyR") {
+        e.preventDefault();
+        if (carry.active) putDown();
+        else social.reset();
+      }
+      return;
+    }
     if (e.key === "Escape" && player) {
       e.preventDefault();
       leave();
@@ -235,7 +275,7 @@ export function walkControls({
       return;
     }
     if (!e.repeat) {
-      if (e.code === "KeyV" && !visit.sports.activity?.game)
+      if (e.code === "KeyV" && !carry.active && !visit.sports.activity?.game)
         return perspective(!third);
       if (e.code === "KeyM") return $("soundButton").click();
       if (e.code === "KeyN") {
@@ -285,7 +325,14 @@ export function walkControls({
     }
   });
   canvas.addEventListener("pointerdown", (e) => {
-    if (!player || notices.open || social.menu || e.button !== 0) return;
+    if (
+      !player ||
+      notices.open ||
+      social.menu ||
+      social.stage ||
+      e.button !== 0
+    )
+      return;
     if (locked()) {
       clickScene();
       return;
@@ -342,7 +389,20 @@ export function walkControls({
     last = ms;
     const p = player.position;
     const sport = visit.sports.activity;
-    if (!sport) player.advance(dt, keys);
+    if (
+      carry.active &&
+      (!social.online ||
+        !actors().some(
+          (v) => v.agent.id === carry.active.id && v.agent.state !== "offline",
+        ))
+    )
+      putDown();
+    if (!sport && !carry.active?.flight && !social.stage)
+      player.advance(dt, keys);
+    if (carry.active && !$("mix").open) {
+      carry.advance(p, dt);
+      if (!carry.active) putDown();
+    }
     if (!$("mix").open) visit.sports.advance(p, dt, keys);
     if (sport?.type === "fishing") p.yaw = Math.max(0.8, Math.min(2.34, p.yaw));
     if (sport?.type === "pool")
@@ -355,20 +415,28 @@ export function walkControls({
     audio.shore(p);
     body.render(p, visit, third, ms / 1000, dt, reduce.matches);
     tour.classList.toggle("resting", visit.bed >= 0);
-    tour.classList.toggle("playing", !!sport);
-    $("perspective").hidden = !!sport?.game;
-    const status = visit.sports.status(p);
-    $("sportStatus").hidden = !status || player.navigating;
+    tour.classList.toggle("playing", !!sport || !!carry.active?.flight);
+    $("perspective").hidden = !!sport?.game || !!carry.active;
+    const status = carry.status(p) || visit.sports.status(p);
+    $("sportStatus").hidden = !status || (player.navigating && !carry.active);
     if ($("sportStatus").textContent !== status)
       $("sportStatus").textContent = status;
-    const a = visit.commands(p);
+    const a = carry.active
+      ? {
+          f: !carry.active.flight && nearestPool(p) ? "抛进泳池" : null,
+          r: carry.active.flight ? "结束" : "放下",
+        }
+      : visit.commands(p);
     for (const [id, label, key] of [
       ["use", a.e, "E"],
       ["drink", a.f, "F"],
       ["table", a.r, "R"],
     ]) {
       const b = $(id);
-      b.hidden = !label || player.navigating || player.airborne;
+      b.hidden =
+        !label ||
+        (!(carry.active && key === "R") &&
+          (player.navigating || player.airborne));
       if (label && b.textContent !== label + "　" + key)
         b.textContent = label + "　" + key;
     }
@@ -395,6 +463,23 @@ export function walkControls({
     }
   }
   return {
+    grab(v) {
+      if (
+        !player ||
+        third ||
+        visit.cup === "hand" ||
+        visit.sports.activity ||
+        visit.bed >= 0
+      )
+        return;
+      release();
+      carry.grab(v);
+      player.position.pitch = -0.11;
+      perspective(true);
+    },
+    get carriedId() {
+      return notices.open ? null : carry.active?.id;
+    },
     snapshot(data, reset) {
       notices.snapshot(data, reset, !!player);
     },
@@ -433,7 +518,7 @@ export function walkControls({
         (changed ||
           (!notices.open &&
             !$("mix").open &&
-            (visit.sipping || visit.sports.moving)) ||
+            (visit.sipping || visit.sports.moving || carry.active)) ||
           social.moving ||
           keys.size ||
           player.navigating ||

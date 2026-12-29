@@ -112,7 +112,11 @@ const solo = () => mode === "one" || mode === "face";
 const roster = () => [...agents, ...examples];
 const inVilla = () => mode === "house" || walk.active;
 const life = routines(plan);
+const visitorStyle = () =>
+  active === visitorProfile ? draft : currentStyle(visitorProfile);
 const social = socialControls({
+  visitorStyle,
+  onGrab: (v) => walk.grab(v),
   scene,
   house,
   camera,
@@ -131,8 +135,7 @@ const walk = walkControls({
   scene,
   house,
   actors: () => actors,
-  visitorStyle: () =>
-    active === visitorProfile ? draft : currentStyle(visitorProfile),
+  visitorStyle,
   social,
   selected() {
     const index = actors.findIndex((v) => v.agent === active);
@@ -286,6 +289,7 @@ function rebuild() {
         stride: 0,
       };
     }
+    v.style = style;
     v.agent = a;
     actors.push(v);
   }
@@ -371,7 +375,19 @@ renderer.setAnimationLoop((ms) => {
     social.update(walk.canGreet, dt);
     villa.swivelChairs(actors);
   }
-  renderView(inVilla() ? scene : studio);
+  const stage = social.stage;
+  if (stage) renderer.render(stage.scene, stage.camera);
+  else {
+    const held = walk.carriedId;
+    const actor = held && actors.find((v) => v.agent.id === held);
+    const visible = actor?.body.visible;
+    if (actor) actor.body.visible = false;
+    try {
+      renderView(inVilla() ? scene : studio);
+    } finally {
+      if (actor) actor.body.visible = visible;
+    }
+  }
 });
 function button(text, onclick) {
   const b = document.createElement("button");

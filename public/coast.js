@@ -14,7 +14,7 @@ const oak = 0xe2ad72,
   gold = 0xffaf43;
 const cylinder = (p, c, x, y, z, w, h, d = w) =>
   mesh(p, round, c, x, y, z, w, h, d);
-function palm(parent, x, z, k) {
+export function palm(parent, x, z, k) {
   const p = group(parent, x, 0, z);
   p.scale.setScalar(k);
   for (let i = 0; i < 12; i++)

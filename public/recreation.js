@@ -29,7 +29,7 @@ export const destinations = {
 };
 const clamp = (v, max) => Math.max(-max, Math.min(max, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const nearestPool = (p) =>
+export const nearestPool = (p) =>
   pools.find(
     (pool) =>
       Math.hypot(
