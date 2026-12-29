@@ -55,7 +55,7 @@
             <button id="stay">退出漫游</button>
           </section>
           <div id="reticle" aria-hidden="true"></div>
-          <button id="greet" hidden></button>
+
           <div id="chat" role="group" aria-label="面对面互动" hidden>
             <strong id="partner"></strong>
             <div class="actions">
@@ -74,29 +74,39 @@
             </details>
           </div>
           <div id="reply" role="status" hidden></div>
-          <div id="bayActions">
-            <button id="use" hidden></button>
-            <button id="table" hidden></button>
-            <button id="drink" hidden>喝一口　F</button>
-          </div>
-          <div class="directions">
-            <div aria-label="自动带路" role="group">
-              <button data-stop="entry">入口</button>
-              <button data-stop="desk" id="visit">工位</button>
-              <button data-stop="lounge">休息室</button>
-              <button data-stop="cafe">咖啡吧</button>
-              <button data-stop="office">我的办公室</button>
-              <button data-stop="meeting">会议室</button>
-              <button data-stop="terrace">露台</button>
-              <button data-stop="beach">沙滩</button>
-              <button id="example" hidden>模拟通知</button>
+          <div class="walkFooter">
+            <div id="sportStatus" role="status" hidden></div>
+            <button id="greet" hidden></button>
+            <div id="bayActions">
+              <button id="use" hidden></button>
+              <button id="drink" hidden>喝一口　F</button>
+              <button id="table" hidden></button>
             </div>
-            <small
-              >点目的地自动带路 · WASD 移动 · 空格跳跃 ·
-              <span id="lookHint" role="status"
-                >拖动环视或单击锁定鼠标</span
-              ></small
-            >
+            <div class="directions">
+              <div aria-label="自动带路" role="group">
+                <button data-stop="entry">入口</button>
+                <button data-stop="desk" id="visit">工位</button>
+                <button data-stop="lounge">休息室</button>
+                <button data-stop="cafe">咖啡吧</button>
+                <button data-stop="office">我的办公室</button>
+                <button data-stop="meeting">会议室</button>
+                <button data-stop="terrace">露台</button>
+                <button data-stop="beach">沙滩</button>
+                <button data-stop="pool">泳池</button>
+                <button data-stop="shower">淋浴</button>
+                <button data-stop="volley">排球</button>
+                <button data-stop="reef">礁滩</button>
+                <button data-stop="fishing">钓鱼</button>
+                <button id="example" hidden>模拟通知</button>
+              </div>
+              <small
+                >点选带路 · WASD 走 · Shift 加速 · 空格跳跃 · E 互动 · F 使用 ·
+                R 收放 ·
+                <span id="lookHint" role="status"
+                  >拖动环视或单击锁定鼠标</span
+                ></small
+              >
+            </div>
           </div>
         </div>
         <div class="caption">
@@ -136,7 +146,14 @@
         <h2 id="mixTitle">海湾声音</h2>
         <fieldset id="radio"></fieldset>
         <fieldset>
-          <legend>动作与消息</legend>
+          <legend>环境、动作与消息</legend>
+          <label
+            ><input id="ambience" type="checkbox" />海浪与海风<input
+              aria-label="海浪与海风音量"
+              id="seaVolume"
+              type="range"
+              value="38"
+          /></label>
           <label
             ><input id="effects" type="checkbox" />动作音效<input
               aria-label="动作音量"
@@ -149,8 +166,8 @@
               <option value="sip">喝咖啡</option>
               <option value="cup">杯子轻碰</option>
               <option value="fabric">躺下</option>
-              <option value="swim">划水 · 预听</option>
-              <option value="reel">钓鱼收线 · 预听</option>
+              <option value="swim">划水</option>
+              <option value="reel">钓鱼收线</option>
             </select>
             <button type="button" id="tryFx">试听动作</button>
           </div>

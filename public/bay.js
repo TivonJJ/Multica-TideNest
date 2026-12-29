@@ -1,15 +1,19 @@
+import { recreation } from "./recreation.js";
 // Metres in villa space. The sand meets the foot of the boardwalk at -16.
 export const slope = { x: -5.45, top: -12.72, end: -16, half: 1.65 };
 export const beachY = -0.36;
-export function ground(z) {
+export function ground(z, x = 0) {
+  if (x <= -7.48 && z >= -12.3 && z <= -10.52)
+    return beachY * Math.min(1, (-x - 7.48) / 8.46);
+  if (x <= -15.94) return beachY;
   if (z >= slope.top) return 0;
   return (
     beachY * Math.min(1, Math.max(0, (slope.top - z) / (slope.top - slope.end)))
   );
 }
 export const lounges = [
-  { x: -5.6, z: -20.3, yaw: -0.48 },
-  { x: 5.6, z: -20.3, yaw: 0.48 },
+  { x: -6.72, z: -20.3, yaw: -0.48 },
+  { x: 6.72, z: -20.3, yaw: 0.48 },
 ];
 export function relative({ x, z, yaw }, side, back) {
   return {
@@ -31,6 +35,7 @@ export const approach = (bed) => ({
 // Keep the walking position at the safe point beside a lounger. Reclining
 // changes only the pose, so standing up never lands inside the furniture.
 export function beachVisit(play) {
+  const sports = recreation(play);
   let bed = -1,
     cup = "counter",
     sip = 0,
@@ -55,8 +60,40 @@ export function beachVisit(play) {
       drink: cup === "hand",
     };
   }
-  function use(key, p) {
+  // The keyboard and the HUD share one set of context-dependent actions.
+  function commands(p) {
+    if (sports.activity) return sports.choices(p);
     const a = actions(p);
+    return {
+      e:
+        (bed < 0 ? sports.choices(p).e : null) ??
+        (a.drink && a.chair < 0 ? null : a.primary),
+      f: a.drink ? (sip ? "品尝中…" : "喝一口") : null,
+      r:
+        a.secondary ??
+        (a.drink
+          ? a.spot !== null
+            ? "放下咖啡"
+            : "收起咖啡"
+          : cup === "bag"
+            ? "取出咖啡"
+            : null),
+    };
+  }
+  function use(key, p) {
+    if (sports.activity) return sports.use(key, p);
+    if (key === "e" && bed < 0 && sports.choices(p).e) {
+      if (sip || !sports.use(key, p)) return false;
+      if (sports.activity && cup === "hand") cup = "bag";
+      return true;
+    }
+    const a = actions(p);
+    if (key === "r" && !sip && !a.secondary) {
+      if (cup !== "hand" && cup !== "bag") return false;
+      cup = cup === "bag" ? "hand" : (a.spot ?? "bag");
+      play("cup");
+      return true;
+    }
     if (key === "f" && a.drink && !sip) {
       sip = 1.35;
       play("sip");
@@ -81,6 +118,8 @@ export function beachVisit(play) {
     return true;
   }
   return {
+    commands,
+    sports,
     actions,
     use,
     get bed() {

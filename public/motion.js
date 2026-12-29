@@ -185,16 +185,34 @@ export function reserve(motions) {
 
 // Two equal 36 cm segments. A planted ankle travels backwards in local
 // space at ground speed; the opposite foot lifts through the return arc.
-export function legPose(stride, index) {
-  const cycle = (stride / 0.88 + index * 0.5) % 1;
-  const lift = cycle < 0.5 ? 0 : 0.105 * Math.sin((cycle - 0.5) * 2 * Math.PI);
-  const reach =
-    cycle < 0.5
-      ? 0.22 - 0.88 * cycle
-      : -0.22 * Math.cos((cycle - 0.5) * 2 * Math.PI);
-  const height = 0.674 + 0.024 * Math.abs(Math.sin(cycle * 2 * Math.PI)) - lift;
+export const walkStep = 0.62;
+export const jogStep = 0.8;
+
+// Stride is distance along a path. Shorten the support phase at a jog so
+// both feet can leave the ground without stretching the legs.
+export function legPose(stride, index, jog = false) {
+  const step = jog ? jogStep : walkStep;
+  const phase = (stride / step + index) % 2;
+  const support = walkStep / step;
+  const offset = (phase - 0.5 + 2) % 2;
+  const centered = offset > 1 ? offset - 2 : offset;
+  const t = (offset - support / 2) / (2 - support);
+  const airborne = Math.abs(centered) > support / 2;
+  const reach = airborne
+    ? (-walkStep / 2) * Math.cos(Math.PI * t)
+    : -centered * step;
+  const swing = airborne ? Math.sin(Math.PI * t) ** 2 : 0;
+  const elevation = jog
+    ? 0.631 + 0.016 * Math.cos(2 * Math.PI * phase)
+    : 0.632 + 0.071 * Math.sin(Math.PI * phase) ** 2;
+  const height = elevation - swing * (jog ? 0.144 : 0.086);
   const half = Math.acos(Math.min(1, Math.hypot(reach, height) / 0.72));
-  return { hip: Math.atan2(reach, height) + half, knee: -2 * half };
+  return {
+    hip: Math.atan2(reach, height) + half,
+    knee: -2 * half,
+    roll: -swing * (jog ? 0.48 : 0.25),
+    elevation,
+  };
 }
 
 // Audio and gestures consume the same deduplicated snapshot events.

@@ -1,3 +1,5 @@
+import { wildlife } from "./wildlife.js";
+import { resort } from "./resort.js";
 import { beachscape } from "./beach.js";
 import { resident, conference } from "./villa-life.js";
 import { floorPlan, seatPosition, villaCapacity } from "./walk.js";
@@ -89,7 +91,7 @@ export function coast(scene) {
   const fill = new T.DirectionalLight(0xc8efff, 1.2);
   fill.position.set(3, 4, -7);
   scene.add(fill);
-  const ocean = new T.PlaneGeometry(220, 190, 8, 160);
+  const ocean = new T.PlaneGeometry(220, 190, 80, 160);
   ocean.rotateX(-Math.PI / 2);
   const pos = ocean.attributes.position;
   const tints = [];
@@ -97,7 +99,11 @@ export function coast(scene) {
     const z = pos.getZ(i);
     const c = new T.Color(0x72dfca).lerp(
       new T.Color(0x087ca9),
-      T.MathUtils.smoothstep(-z, 23, 43),
+      T.MathUtils.smoothstep(
+        Math.max(Math.abs(z), Math.abs(pos.getX(i)) - 2),
+        22,
+        42,
+      ),
     );
     tints.push(c.r, c.g, c.b);
   }
@@ -124,6 +130,21 @@ export function coast(scene) {
       0.053,
     );
   }
+  for (let i = 0; i < 130; i++) {
+    const west = i % 2 === 0;
+    const along = Math.sin(i * 17.11) * 22;
+    const off = (i * 2.41) % 16;
+    oval(
+      ripples,
+      i % 3 ? 0x9ce8e5 : 0x71cdda,
+      west ? -25 - off : along,
+      -0.64,
+      west ? along - 7 : 19 + off,
+      west ? 0.048 : 0.64,
+      0.013,
+      west ? 0.64 : 0.048,
+    );
+  }
   for (let i = 0; i < 8; i++) {
     const cloud = group(
       scene,
@@ -138,8 +159,11 @@ export function coast(scene) {
     [-10.9, -32],
     [9.9, -33],
     [1.92, -37.94],
+    [-40, -14],
+    [6, 32],
   ]) {
     const boat = group(scene, x, -0.52, z);
+    if (x < -30) boat.rotation.y = Math.PI / 2;
     boats.push(boat);
     if (Math.abs(x) < 1) boat.scale.setScalar(0.91);
     oval(boat, 0x39291d, 0, 0.104, 0, 1.942, 0.176, 0.68);
@@ -182,9 +206,9 @@ export function coast(scene) {
   }
   oval(land, 0xf5cc90, 0, -1.067, 0, 58, 1.4, 32);
   for (const s of [-1, 1]) {
-    palm(land, s * 17.94, -5.9, 2.18);
+    if (s > 0) palm(land, s * 17.94, -5.9, 2.18);
     palm(land, s * 17.91, 4.62, 1.72);
-    palm(land, s * 10.36, -12.28, 1.43);
+    palm(land, s * 10.36, s < 0 ? -13.5 : -12.28, 1.43);
   }
   const deck = group(scene, 0, 0, 0);
   soft(deck, cream, 0, -0.319, -0.15, 30.73, 0.54, 18.44);
@@ -200,6 +224,8 @@ export function coast(scene) {
       0.417,
     );
   const house = group(scene, 0, 0, 0);
+  const water = resort(house, land);
+  const creatures = wildlife(land);
   const waves = beachscape(house, land, palm);
   pavilion(house);
   const lounge = group(house, -5.04, 0, 2.25);
@@ -282,6 +308,8 @@ export function coast(scene) {
   furnish(6);
   function update(t, position, walkers) {
     waves(t);
+    creatures(t);
+    water(t);
     rooms.update(t, position, walkers);
     ripples.position.x = Math.sin(t * 0.43) * 0.31;
     boats.forEach((boat, i) => {

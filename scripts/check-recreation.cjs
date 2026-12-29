@@ -1,0 +1,132 @@
+// Local demo only, new browser profile, no business writes.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+(async () => {
+  const headed = process.env.HEADED === "1";
+  const browser = await chromium.launch({
+    headless: !headed,
+    args: ["--mute-audio", ...(headed ? [] : ["--enable-unsafe-swiftshader"])],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 1200, height: 750 },
+      reducedMotion: headed ? "no-preference" : "reduce",
+    });
+    const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
+    p.setDefaultTimeout(46000);
+    assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
+    const errors = [];
+    p.on("pageerror", (e) => {
+      console.error(e);
+      errors.push(e.message);
+    });
+    p.on("request", (r) => {
+      if (r.method() !== "GET" || !r.url().startsWith(url + "/"))
+        errors.push(r.method() + r.url());
+    });
+    p.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    await p.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        if (this.src.endsWith("/shore.mp3")) window.sea = this;
+        return play.call(this);
+      };
+    });
+    await p.goto(url + "/villa.html");
+    await p.waitForSelector("#viewport[data-view=one]");
+    await p.keyboard.press("5");
+    const shot = async (name) => {
+      await p.waitForTimeout(420);
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, "bay-" + name + ".png"),
+        });
+    };
+    const go = async (stop) => {
+      const button = "[data-stop=" + stop + "]";
+      await p.click(button);
+      await p.waitForSelector(button + "[aria-pressed=true]");
+      await p.waitForSelector(button + "[aria-pressed=false]");
+      console.log(stop, await p.innerText("#location"));
+    };
+    const press = (key) => p.keyboard.press(key);
+    const ready = async (label) => {
+      await p.waitForFunction(
+        (text) =>
+          document.getElementById("sportStatus").innerText.includes(text),
+        label,
+        { timeout: 10000 },
+      );
+      console.log(label);
+    };
+    const play = async (stop, label) => {
+      await go(stop);
+      await p.locator("#use").waitFor();
+      await press("e");
+      await ready(label);
+    };
+    await press("m");
+    await p.check("#ambience");
+    await p.click("#closeMix");
+    await go("pool");
+    await p.waitForFunction(
+      () => window.sea && !window.sea.paused && window.sea.volume > 0,
+    );
+    await shot("pool");
+    await press("v");
+    await p.click("#use");
+    await ready("游动");
+    await press("f");
+    await shot("swim");
+    await press("r");
+    await play("shower", "冲洗");
+    await shot("shower");
+    await press("e");
+    await play("volley", "陪练");
+    await shot("net");
+    await press("n");
+    await p.waitForSelector("#bayNotice:visible");
+    await press("n");
+    await p.waitForSelector("#inspection:visible");
+    await p.waitForFunction(() => window.sea.paused);
+    await p.click("#resume");
+    await p.waitForFunction(
+      () => !window.sea.paused && window.sea.volume > 0.3,
+    );
+    await press("f");
+    await ready("接球");
+    await p.keyboard.down("s");
+    await p.waitForTimeout(810);
+    await p.keyboard.up("s");
+    await ready("现在击球");
+    await press("f");
+    await ready("过网");
+    await press("r");
+    await press("v");
+    await go("reef");
+    await shot("west");
+    await press("e");
+    await ready("拾获");
+    await play("fishing", "浮漂");
+    await press("f");
+    await ready("等待咬钩");
+    await shot("fish");
+    await ready("咬钩了");
+    await press("f");
+    await ready("放流");
+    await p.click("#table");
+    await ready("钓获 1");
+    await press("Escape");
+    await p.waitForFunction(() => window.sea.paused);
+    assert.deepEqual(errors, []);
+    console.log("Recreation OK");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
