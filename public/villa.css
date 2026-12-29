@@ -322,10 +322,6 @@ kbd {
 }
 .directions {
   width: max-content;
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
   padding: 6px;
   text-align: center;
   max-width: 100%;
@@ -381,12 +377,15 @@ kbd {
     0 1px 4px #163d3b50;
 }
 #chat,
-#greet,
 #reply {
   position: absolute;
   left: 50%;
   bottom: 95px;
   transform: translateX(-50%);
+}
+#chat,
+#greet,
+#reply {
   width: max-content;
   max-width: 100%;
   text-align: center;
@@ -437,9 +436,6 @@ kbd {
   bottom: 0;
 }
 @media (max-width: 760px) {
-  #greet {
-    bottom: 145px;
-  }
   #reply {
     top: 16%;
   }
@@ -487,10 +483,6 @@ kbd {
   background: #fffdf5f5;
 }
 #bayActions {
-  position: absolute;
-  bottom: 96px;
-  left: 50%;
-  transform: translateX(-50%);
   width: max-content;
   max-width: 100%;
 }
@@ -603,10 +595,6 @@ kbd {
   .walkTools kbd {
     display: none;
   }
-  #bayActions,
-  #greet {
-    bottom: 162px;
-  }
   #bayNotice {
     top: 80px;
     padding: 10px 14px;
@@ -622,9 +610,6 @@ kbd {
 #bayActions[hidden],
 .tour:has(#chat:not([hidden])) #bayActions {
   display: none;
-}
-.tour.resting #bayActions {
-  bottom: 6px;
 }
 
 .walking .tour button:focus:not(:focus-visible) {
@@ -666,4 +651,34 @@ kbd {
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.walkFooter {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.tour.playing :is(.directions, #reticle) {
+  display: none;
+}
+#sportStatus {
+  text-align: center;
+  padding: 9px 16px;
+  background: #fffdf4f5;
+  color: #104f49;
+  border-radius: 24px;
+  font-weight: 600;
+  box-shadow: 0 4px 18px #14333126;
+}
+.tour.playing .walkFooter {
+  bottom: 8px;
+}
+@media (max-width: 760px) {
+  .directions small {
+    display: none;
+  }
 }

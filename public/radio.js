@@ -90,6 +90,54 @@ export function radio() {
   };
 }
 
+export function surfLevel(p) {
+  if (!p) return 0;
+  const open = Math.max(-p.z - 8.5, -p.x - 14, p.z - 8.5);
+  return Math.min(1, Math.max(0, open / 10));
+}
+
+function seaBreeze() {
+  const toggle = $("ambience"),
+    level = $("seaVolume");
+  const water = new Audio();
+  water.loop = true;
+  let exposure = 0,
+    started = false;
+  function sync() {
+    const gain =
+      toggle.checked && document.hasFocus() && !document.hidden
+        ? (exposure * Number(level.value)) / 100
+        : 0;
+    water.volume = gain;
+    if (!gain) {
+      water.pause();
+      started = false;
+    } else if (!started) {
+      started = true;
+      if (!water.getAttribute("src")) water.src = "/audio/shore.mp3";
+      water.play().catch((e) => {
+        if (e.name === "AbortError") return;
+        toggle.checked = false;
+        started = false;
+        $("soundStatus").textContent = "海浪声暂不可用，其他声音不受影响。";
+      });
+    }
+  }
+  toggle.onchange = level.oninput = sync;
+  window.addEventListener("focus", sync);
+  window.addEventListener("blur", () => {
+    started = false;
+    water.pause();
+  });
+  document.addEventListener("visibilitychange", sync);
+  return (p) => {
+    const next = surfLevel(p);
+    if (next === exposure) return;
+    exposure = next;
+    sync();
+  };
+}
+
 export function villaAudio() {
   const station = radio(),
     playing = new Set(),
@@ -129,6 +177,7 @@ export function villaAudio() {
     });
   }
   return {
+    shore: seaBreeze(),
     effect(name) {
       if ($("effects").checked) playEffect(name);
     },

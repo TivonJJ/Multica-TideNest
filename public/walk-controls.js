@@ -51,9 +51,10 @@ export function walkControls({
     pause();
     social.reset();
     player = null;
+    audio.shore(null);
     body.hide();
     notices.clear();
-    tour.classList.remove("inspecting", "resting");
+    tour.classList.remove("inspecting", "resting", "playing");
     wasLocked = false;
     if (locked()) document.exitPointerLock();
     host.classList.remove("walking");
@@ -86,6 +87,7 @@ export function walkControls({
     b.onclick = () => {
       if (!player) return;
       pause();
+      visit.sports.stop(player.position);
       if (visit.bed >= 0) visit.use("e", player.position);
       const agent = selected();
       if (b.dataset.stop === "desk" && !agent) return;
@@ -117,14 +119,29 @@ export function walkControls({
   function use(key) {
     if (!player || player.airborne || goal || notices.open || social.menu)
       return false;
+    const before = visit.sports.activity;
     if (!visit.use(key, player.position)) return false;
     if (key === "e" && visit.bed >= 0) notices.arrive();
-    pause();
+    if (before !== visit.sports.activity || key === "e") pause();
+    changed = true;
     return true;
+  }
+  function clickScene() {
+    if (visit.sports.activity) {
+      use(visit.sports.activity.type === "shower" ? "e" : "f");
+      return true;
+    }
+    return interact() || use("f");
   }
   function interact() {
     if (use("e")) return true;
-    if (!player || third || notices.open || !social.open(visit.cup === "hand"))
+    if (
+      !player ||
+      visit.sports.activity ||
+      third ||
+      notices.open ||
+      !social.open(visit.cup === "hand")
+    )
       return false;
     release();
     return true;
@@ -138,6 +155,7 @@ export function walkControls({
     social.reset();
     body.hide();
     roof.visible = false;
+    audio.shore(null);
     tour.classList.add("inspecting");
   }
   function resume() {
@@ -207,8 +225,18 @@ export function walkControls({
     if (!player && !e.repeat && e.code === "KeyM")
       return $("studioMix").click();
     if (!player) return;
+    if (locked() && e.code === "Tab") {
+      e.preventDefault();
+      release();
+      return;
+    }
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      keys.add(e.code);
+      return;
+    }
     if (!e.repeat) {
-      if (e.code === "KeyV") return perspective(!third);
+      if (e.code === "KeyV" && !visit.sports.activity?.game)
+        return perspective(!third);
       if (e.code === "KeyM") return $("soundButton").click();
       if (e.code === "KeyN") {
         if ($("bayNotice").hidden && !$("example").hidden) $("example").click();
@@ -225,12 +253,13 @@ export function walkControls({
     if (e.code === "Space" && e.target.closest?.("button")) return;
     if (visit.bed >= 0) return;
     if (moves.includes(e.code)) {
-      if (!keys.size) last = performance.now();
+      if (!moves.some((k) => keys.has(k)) && !visit.sports.activity)
+        last = performance.now();
       keys.add(e.code);
       player.stop();
       goal = null;
     } else if (e.code === "Space") {
-      if (!e.repeat) player.jump();
+      if (!e.repeat && !visit.sports.activity) player.jump();
     } else return;
     e.preventDefault();
   });
@@ -245,7 +274,7 @@ export function walkControls({
       if (!player || notices.open || $("mix").open) document.exitPointerLock();
       else {
         wasLocked = true;
-        $("lookHint").textContent = "移动鼠标环视 · Esc 退出漫游";
+        $("lookHint").textContent = "移动鼠标环视 · Tab 释放鼠标";
       }
     } else if (wasLocked) leave();
   });
@@ -258,7 +287,7 @@ export function walkControls({
   canvas.addEventListener("pointerdown", (e) => {
     if (!player || notices.open || social.menu || e.button !== 0) return;
     if (locked()) {
-      interact();
+      clickScene();
       return;
     }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -280,7 +309,7 @@ export function walkControls({
     if (!player || drag?.id !== e.pointerId || drag.moved || social.menu)
       return;
     try {
-      if (interact() || e.pointerType !== "mouse") return;
+      if (clickScene() || e.pointerType !== "mouse") return;
       await canvas.requestPointerLock?.();
     } catch {
       dragHint();
@@ -311,35 +340,53 @@ export function walkControls({
       last === undefined ? 0 : Math.max(0, Math.min(0.2, (ms - last) / 1000));
     changed = false;
     last = ms;
-    player.advance(dt, keys);
     const p = player.position;
+    const sport = visit.sports.activity;
+    if (!sport) player.advance(dt, keys);
+    if (!$("mix").open) visit.sports.advance(p, dt, keys);
+    if (sport?.type === "fishing") p.yaw = Math.max(0.8, Math.min(2.34, p.yaw));
+    if (sport?.type === "pool")
+      p.pitch = Math.max(-0.64, Math.min(0.48, p.pitch));
     if (!third && visit.bed >= 0) {
       const yaw = lounges[visit.bed].yaw;
       p.yaw = yaw + Math.max(-1.42, Math.min(1.42, p.yaw - yaw));
       p.pitch = Math.max(-0.97, Math.min(0.65, p.pitch));
     }
+    audio.shore(p);
     body.render(p, visit, third, ms / 1000, dt, reduce.matches);
     tour.classList.toggle("resting", visit.bed >= 0);
-    const a = visit.actions(p);
+    tour.classList.toggle("playing", !!sport);
+    $("perspective").hidden = !!sport?.game;
+    const status = visit.sports.status(p);
+    $("sportStatus").hidden = !status || player.navigating;
+    if ($("sportStatus").textContent !== status)
+      $("sportStatus").textContent = status;
+    const a = visit.commands(p);
     for (const [id, label, key] of [
-      ["use", a.primary, "E"],
-      ["table", a.secondary, "R"],
+      ["use", a.e, "E"],
+      ["drink", a.f, "F"],
+      ["table", a.r, "R"],
     ]) {
       const b = $(id);
       b.hidden = !label || player.navigating || player.airborne;
       if (label && b.textContent !== label + "　" + key)
         b.textContent = label + "　" + key;
     }
-    $("drink").hidden = !a.drink || player.navigating;
     $("drink").disabled = visit.sipping;
-    const sipLabel = visit.sipping ? "品尝中…" : "喝一口　F";
-    if ($("drink").textContent !== sipLabel) $("drink").textContent = sipLabel;
     $("bayActions").hidden = social.menu;
 
     if (!player.navigating) goal = null;
     const title =
-      (visit.bed >= 0 ? "伞下躺椅" : room(p)) +
-      (goal ? "　→　" + goal.textContent : "");
+      (sport
+        ? {
+            pool: "淡水泳池",
+            shower: "露天淋浴",
+            volley: "沙滩排球",
+            fishing: "西岸垂钓",
+          }[sport.type]
+        : visit.bed >= 0
+          ? "伞下躺椅"
+          : room(p)) + (goal ? "　→　" + goal.textContent : "");
     if ($("location").textContent !== title) $("location").textContent = title;
     for (const b of host.querySelectorAll("[data-stop]")) {
       const pressed = String(b === goal);
@@ -360,6 +407,7 @@ export function walkControls({
         !third &&
         !goal &&
         !notices.open &&
+        !visit.sports.activity &&
         visit.bed < 0 &&
         $("use").hidden
       );
@@ -383,7 +431,9 @@ export function walkControls({
       return (
         player &&
         (changed ||
-          (!notices.open && visit.sipping) ||
+          (!notices.open &&
+            !$("mix").open &&
+            (visit.sipping || visit.sports.moving)) ||
           social.moving ||
           keys.size ||
           player.navigating ||

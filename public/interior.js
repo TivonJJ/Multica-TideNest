@@ -215,24 +215,6 @@ function seaside(p) {
       0.065,
       0.398,
     );
-  soft(p, cream, 0, 0.045, -11.63, 6.78, 0.187, 2.41);
-  const pool = soft(p, 0x24c3c5, 0, 0.143, -11.69, 6.56, 0.034, 2.26);
-  pool.material = new T.MeshStandardMaterial({
-    color: 0x2dc6cf,
-    roughness: 0.18,
-  });
-  const streaks = decor(p, 0, 0.162, -11.7);
-  for (let i = 0; i < 37; i++)
-    oval(
-      streaks,
-      i % 3 ? 0x77f2e2 : 0xffffff,
-      Math.sin(i * 51) * 2.84,
-      0,
-      ((i * 0.48) % 1.83) - 0.91,
-      0.13 + (i % 4) * 0.092,
-      0.006,
-      0.03,
-    );
   {
     const s = 1;
     for (const x of [4.51, 5.81]) {
@@ -258,7 +240,6 @@ function seaside(p) {
     }
     disc(p, oak, s * 6.84, 2.72, -10.93, 0.15, 0.18);
   }
-  return streaks;
 }
 
 // Boards reuse the dashboard snapshot. No extra requests or local storage.
@@ -376,7 +357,7 @@ function displays(house) {
 }
 export function interiors(p) {
   const slide = partitions(p);
-  const water = seaside(p);
+  seaside(p);
   office(p);
   lounge(p);
   soft(p, 0xffdfab, 0, 0.013, 0.5, 2.12, 0.019, 14.9);
@@ -410,7 +391,6 @@ export function interiors(p) {
     report: displays(p),
     update(t, position, walkers) {
       slide(position, walkers);
-      water.position.x = 0.13 * Math.sin(t);
       flock.position.set(Math.sin(0.16 * t) * 12, 0.43 * Math.sin(t * 0.84), 0);
       flock.children.forEach((bird, i) => {
         const wing = 0.28 + 0.52 * Math.sin(4.6 * t + i);

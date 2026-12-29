@@ -1,3 +1,4 @@
+import { destinations } from "./recreation.js";
 import { slope, lounges, approach } from "./bay.js";
 // Floor coordinates in metres. The first six retain their original desks.
 // Add a second pair of islands, then extend all four toward the sea and lobby.
@@ -9,6 +10,7 @@ export function seatPosition(i) {
   return { x, z };
 }
 export const stops = {
+  ...destinations,
   entry: { x: 0, z: 7.85, yaw: 0, pitch: -0.08 },
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
   cafe: { x: -10.81, z: -3.78, yaw: 0, pitch: -0.11 },
@@ -22,6 +24,8 @@ export const doors = [
   { start: 4.7, end: 6.76 },
 ];
 export function room({ x, z }) {
+  if (x < -15.7) return "西岸礁滩";
+  if (z > 8.5) return x < -6 && z > 11 ? "露天淋浴" : "入户泳池";
   if (z <= slope.end) return "潮汐湾沙滩";
   if (z < slope.top) return "海滨步道";
   if (z < -8.35) return "海景露台";
@@ -50,7 +54,14 @@ export function floorPlan(footprints, seats) {
   }
   // The terrace only extends through the central opening.
   walls.push(
-    { left: -16, right: -7.48, back: slope.end, front: -8.05 },
+    // West path passes the cafe along the outside of the glass wall.
+    { left: -15.94, right: -13.93, back: -10.52, front: 20 },
+    { left: -15.94, right: -7.48, back: -10.52, front: -8.05 },
+    { left: -15.94, right: -7.48, back: slope.end, front: -12.3 },
+    { left: -24, right: -13.93, back: -2.25, front: 20 },
+    { left: -24, right: -11.6, back: -26, front: -18.26 },
+    { left: -15.94, right: -9.45, back: 8.03, front: 20 },
+    { left: 9.45, right: 16, back: 8.03, front: 20 },
     { left: 7.48, right: 16, back: slope.end, front: -8.05 },
     // The pool and the rest of the deck have no access to the sand.
     {
@@ -65,14 +76,15 @@ export function floorPlan(footprints, seats) {
       back: slope.end,
       front: slope.top,
     },
-    { left: -16, right: -11.6, back: -26, front: slope.end },
+
     { left: 11.6, right: 16, back: -26, front: slope.end },
   );
   function free({ x, z }) {
     return (
-      Math.abs(x) <= 13.93 &&
+      x >= -21.94 &&
+      x <= 13.93 &&
       z >= -25.1 &&
-      z <= 8.03 &&
+      z <= 16.83 &&
       !walls.some(
         (w) => x >= w.left && x <= w.right && z >= w.back && z <= w.front,
       )
@@ -178,7 +190,9 @@ export function visitor(plan, reduceMotion = false) {
     const p = position;
     const side = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
-    const step = dt * 2.65;
+    const fast = keys.has("ShiftLeft") || keys.has("ShiftRight");
+    const step =
+      dt * (fast || (!forward && !side && path.length) ? 2.65 : 1.68);
     if (forward || side) {
       path = [];
       const s = step / Math.hypot(side, forward),

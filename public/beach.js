@@ -179,23 +179,41 @@ export function beachscape(house, land, palm) {
     a.rotation.y = i;
     a.castShadow = false;
   }
-  const surf = group(land, 0, 0, 0);
-  for (let i = -40; i <= 40; i++) {
-    const x = i * 0.3;
-    const foamy = oval(
-      surf,
-      i % 3 ? 0xf2ffff : 0xaffaf6,
-      x,
-      -0.622,
-      -26.18 + 0.29 * Math.sin(x * 0.72),
-      0.64,
-      0.053,
-      0.18 + 0.1 * Math.sin(i * 7),
-    );
-    foamy.castShadow = false;
-  }
+  // Crests roll toward the sand. The foam follows the same curved shoreline.
+  const surf = new T.PlaneGeometry(25, 7.5, 96, 48);
+  surf.rotateX(-Math.PI / 2);
+  const waves = new T.Mesh(
+    surf,
+    new T.ShaderMaterial({
+      uniforms: { time: { value: 0 } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `uniform float time;
+      varying float foam;
+      varying vec2 st;
+      void main(){
+        st=uv;
+        vec3 v=position;
+        float bend=.29*sin(v.x*.72);
+        float phase=v.z*2.35-time*1.52+.5*sin(v.x*1.53+time*.61)+.35*cos(v.x*3.2);
+        foam=pow(.5+.5*cos(phase),5.);
+        v.z+=bend;
+        v.y=.018+.142*foam+.034*sin(phase-.6);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
+      }`,
+      fragmentShader: `varying float foam;
+      varying vec2 st;
+      void main(){
+        float band=smoothstep(.0,.11,min(st.x,1.-st.x))*smoothstep(.0,.13,1.-st.y);
+        float fleck=.12*sin(432.*st.x+31.*st.y)*cos(112.*st.y);
+        gl_FragColor=vec4(mix(vec3(.24,.81,.87),vec3(.98,1.,.98),smoothstep(.52,.84,foam+fleck)),band*(.19+.75*foam));
+      }`,
+    }),
+  );
+  waves.position.set(0, -0.64, -29.22);
+  land.add(waves);
   lounges.forEach((bed, i) => chair(house, bed, i));
   return (t) => {
-    surf.position.z = -0.085 + 0.12 * Math.sin(t * 1.4);
+    waves.material.uniforms.time.value = t;
   };
 }

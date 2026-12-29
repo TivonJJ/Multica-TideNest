@@ -56,7 +56,7 @@ test("自动带路完整绕行，WASD 可中断，斜向速度不叠加", () => 
   assert.equal(room(v.position), "海景露台");
   v.go(stops.entry);
   const { x, z } = v.position;
-  v.advance(0.1, new Set(["KeyD", "KeyS"]));
+  v.advance(0.1, new Set(["KeyD", "KeyS", "ShiftLeft"]));
   assert.ok(!v.navigating);
   assert.ok(
     Math.abs(Math.hypot(v.position.x - x, v.position.z - z) - 0.265) < 1e-6,
@@ -141,4 +141,13 @@ test("满员时每个工位都能去各房间，两道玻璃门随靠近打开�
     update(3, stops.entry);
     assert.equal(pane.position.z, middle);
   }
+});
+
+test("步行与 Shift 跑动共享方向，跑动使用独立步幅", () => {
+  const v = visitor(plan);
+  const z = v.position.z;
+  v.advance(0.1, new Set(["KeyW"]));
+  assert.ok(Math.abs(z - v.position.z - 0.168) < 1e-6);
+  v.advance(0.1, new Set(["KeyW", "ShiftRight"]));
+  assert.ok(Math.abs(z - v.position.z - 0.168 - 0.265) < 1e-6);
 });

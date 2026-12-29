@@ -1,0 +1,371 @@
+// The walking graph ends at pool coping. Activity coordinates are independent
+// of the saved approach so every exit (including a new route) lands on dry ground.
+export const pools = [
+  { x: 0, z: 13.12, w: 10.4, d: 5.36 },
+  { x: 0, z: -12.54, w: 6.72, d: 4.12 },
+];
+export const shower = { x: -7.56, z: 12.96 };
+export const court = {
+  x: 0,
+  z: -20.75,
+  half: 2.66,
+  depth: 3.96,
+  yaw: Math.PI / 2,
+};
+export const pier = { x: -21.34, z: -7.24, yaw: Math.PI / 2, pitch: -0.21 };
+export const shells = [
+  { x: -21.26, z: -14.56, name: "珊瑚扇贝", color: 0xfa8467 },
+  { x: -19.62, z: -11.72, name: "奶油海螺", color: 0xffebba },
+  { x: -21.51, z: -9.64, name: "紫罗兰贝", color: 0xb399ff },
+  { x: -17.82, z: -15.9, name: "橘纹贝", color: 0xffa832 },
+  { x: -20.53, z: -4.35, name: "珍珠贝", color: 0xf5c2d5 },
+];
+export const destinations = {
+  pool: { x: 0, z: 9.58, yaw: Math.PI, pitch: -0.35 },
+  shower: { x: -6.5, z: 12.96, yaw: Math.PI / 2, pitch: 0.04 },
+  volley: { x: 2.8, z: -18.1, yaw: 0.81, pitch: -0.1 },
+  reef: { x: -20.15, z: -14.5, yaw: Math.PI / 2, pitch: -0.73 },
+  fishing: { ...pier },
+};
+const clamp = (v, max) => Math.max(-max, Math.min(max, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const nearestPool = (p) =>
+  pools.find(
+    (pool) =>
+      Math.hypot(
+        Math.max(0, Math.abs(p.x - pool.x) - pool.w / 2),
+        Math.max(0, Math.abs(p.z - pool.z) - pool.d / 2),
+      ) < 1.24,
+  );
+
+// Short rallies with a moving opponent. Each arc is integrated analytically,
+// including the tip of the jump, so a slow frame cannot tunnel through the sand.
+export function volleyball() {
+  let arc;
+  const match = {
+    you: 0,
+    rival: 0,
+    hit: 0,
+    botHit: 0,
+    phase: "serve",
+    message: "先到 3 分",
+    rally: 0,
+    player: { x: 0, z: 2.56 },
+    bot: { x: 0, z: -2.56 },
+    ball: { x: 0, z: 1.9, y: 1.12 },
+  };
+  function launch(x, z, duration, phase) {
+    arc = { from: { ...match.ball }, x, z, duration, time: 0 };
+    match.phase = phase;
+    match.landing = x;
+    match.rally++;
+  }
+  function point(won) {
+    if (won) match.you++;
+    else match.rival++;
+    const over = Math.max(match.you, match.rival) >= 3;
+    match.phase = over ? "over" : "serve";
+    match.message = over
+      ? won
+        ? "你赢了！"
+        : "陪练获胜"
+      : won
+        ? "得分！"
+        : "没接到球";
+    match.rally = 0;
+    match.bot.x = 0;
+  }
+  match.strike = () => {
+    if (match.phase === "over") {
+      match.you = match.rival = 0;
+      match.phase = "serve";
+      match.message = "新一局";
+      return;
+    }
+    if (match.phase !== "serve" && !match.ready()) return;
+    match.hit = 0.4;
+    const x = match.player.x;
+    // Reach the wings to attack crosscourt. A central serve is returned.
+    const aim = clamp(-x * 1.25 + (match.rally ? 0 : 0.18), 2.36);
+    launch(aim, -2.56, 1.24 - 0.088 * Math.abs(x), "away");
+  };
+  match.ready = () =>
+    match.phase === "return" &&
+    match.ball.z > 1.25 &&
+    match.ball.y < 2.4 &&
+    Math.abs(match.ball.x - match.player.x) < 1.02;
+  match.update = (dt, keys) => {
+    const m = match;
+    m.hit = Math.max(0, m.hit - dt);
+    m.botHit = Math.max(0, m.botHit - dt);
+    m.player.x = clamp(
+      m.player.x +
+        dt *
+          3.8 *
+          (Number(keys.has("KeyW") || keys.has("KeyD")) -
+            Number(keys.has("KeyS") || keys.has("KeyA"))),
+      court.half - 0.28,
+    );
+    if (m.phase === "serve" || m.phase === "over") {
+      Object.assign(m.ball, {
+        x: m.player.x,
+        y: 1.12,
+        z: m.player.z - 0.66,
+      });
+      return;
+    }
+    const b = m.ball;
+    // Slow down the descending ball briefly so the prompt is actionable.
+    arc.time += dt * (m.phase === "return" && arc.time > 1.19 ? 0.43 : 1);
+    const t = Math.min(1, arc.time / arc.duration);
+    b.x = arc.from.x + (arc.x - arc.from.x) * t;
+    b.z = arc.from.z + (arc.z - arc.from.z) * t;
+    b.y =
+      arc.from.y * (1 - t) +
+      0.17 * t +
+      Math.max(8, 0.5 * 13 * arc.duration ** 2) * t * (1 - t);
+    if (m.phase === "away") {
+      const speed = m.rally === 1 ? 2.28 : 1.46;
+      m.bot.x += clamp(arc.x - m.bot.x, dt * speed);
+      if (
+        b.z < -1.48 &&
+        Math.abs(m.bot.x - b.x) < 0.8 &&
+        b.y <= 2.1 &&
+        b.y > 0.19
+      ) {
+        m.botHit = 0.4;
+        const side = (m.you + m.rival + Math.floor(m.rally / 2)) % 2 ? 1 : -1;
+        launch(side * 1.88, 2.88, 1.52, "return");
+        return;
+      }
+    }
+    if (t === 1) point(m.phase === "away");
+  };
+  return match;
+}
+
+export function recreation(play, random = Math.random) {
+  let activity = null,
+    hint = "",
+    timeout = 0;
+  const collected = new Set();
+  let caught = 0;
+  function note(message) {
+    hint = message;
+    timeout = 3;
+  }
+  function target(p) {
+    if (dist(p, shower) < 1.25) return { type: "shower", label: "打开花洒" };
+    const pool = nearestPool(p);
+    if (pool) return { type: "pool", pool, label: "下水游泳" };
+    if (dist(p, destinations.volley) < 1.86)
+      return { type: "volley", label: "沙滩排球" };
+    if (dist(p, pier) < 1.64) return { type: "fishing", label: "拿起鱼竿" };
+    const shell = shells.find((s) => !collected.has(s) && dist(s, p) < 1.66);
+    if (shell) return { type: "shell", shell, label: "拾取" + shell.name };
+    return null;
+  }
+  function choices(p) {
+    const a = activity;
+    if (!a) return { e: target(p)?.label };
+    if (a.type === "fishing")
+      return {
+        f: a.phase === "idle" ? "甩竿" : a.phase === "bite" ? "提竿！" : "收线",
+        r: "放回鱼竿",
+      };
+    if (a.type === "pool") return { f: "加速划水", r: "上岸" };
+    if (a.type === "shower") return { e: "关花洒", r: "结束冲洗" };
+    return {
+      f:
+        a.game.phase === "serve"
+          ? "发球"
+          : a.game.phase === "over"
+            ? "再来一局"
+            : "击球",
+      r: "退出比赛",
+    };
+  }
+  function stop(p) {
+    if (!activity) return;
+    Object.assign(p, activity.saved);
+    activity = null;
+    timeout = 0;
+  }
+  function use(key, p) {
+    const a = activity;
+    if (!a) {
+      const t = target(p);
+      if (key !== "e" || !t) return false;
+      if (t.type === "shell") {
+        collected.add(t.shell);
+        note(
+          "拾获 " +
+            t.shell.name +
+            " · " +
+            collected.size +
+            " / " +
+            shells.length,
+        );
+        return true;
+      }
+      activity = { ...t, saved: { ...p }, time: 0, phase: "idle" };
+      timeout = 0;
+      if (t.type === "pool") {
+        const pool = t.pool;
+        activity.position = {
+          x: clamp(p.x, pool.w / 2 - 0.72),
+          z: pool.z + clamp(p.z - pool.z, pool.d / 2 - 0.86),
+        };
+        p.yaw = Math.atan2(activity.position.x, activity.position.z - pool.z);
+        p.pitch = -0.17;
+        activity.boost = activity.sound = 0;
+        play("swim");
+      }
+      if (t.type === "shower") {
+        activity.position = shower;
+        p.yaw = Math.PI / 2;
+        p.pitch = -0.08;
+        play("swim");
+      }
+      if (t.type === "volley") {
+        activity.game = volleyball();
+        p.yaw = 0;
+        p.pitch = -0.12;
+      }
+      if (t.type === "fishing") {
+        activity.position = pier;
+        p.yaw = pier.yaw;
+        p.pitch = pier.pitch;
+      }
+      return true;
+    }
+    if (key === "r" || (key === "e" && a.type === "shower")) {
+      stop(p);
+      return true;
+    }
+    if (key !== "f") return false;
+    if (a.type === "pool") {
+      a.boost = 1;
+      return true;
+    }
+    if (a.type === "volley") {
+      a.game.strike();
+      return true;
+    }
+    if (a.type !== "fishing") return false;
+    if (a.phase === "idle") {
+      a.phase = "cast";
+      a.time = 0;
+      a.wait = 2.1 + random() * 2.7;
+      timeout = 0;
+    } else {
+      if (a.phase === "bite") {
+        const catchName = ["银鲳", "小黄鱼", "蓝鳍鲹"][
+          Math.floor(random() * 3)
+        ];
+        caught++;
+        note(catchName + " · 已放流　共 " + caught + " 尾");
+      } else note("提前收线 · 再试一次");
+      a.phase = "idle";
+      a.time = 0;
+    }
+    play("reel");
+    return true;
+  }
+  function advance(p, dt, keys) {
+    timeout = Math.max(0, timeout - dt);
+    const a = activity;
+    if (!a) return;
+    a.time += dt;
+    if (a.game) {
+      a.game.update(dt, keys);
+      a.position = {
+        x: court.x + a.game.player.z,
+        z: court.z - a.game.player.x,
+      };
+    }
+    if (a.type === "pool") {
+      const x = Number(keys.has("KeyD")) - Number(keys.has("KeyA")),
+        z = Number(keys.has("KeyS")) - Number(keys.has("KeyW"));
+      a.moving = !!(x || z || a.boost);
+      const forward = a.boost && !x && !z ? -1 : z;
+      const step =
+        (dt * (a.boost ? 2.85 : 1.6)) / Math.max(1, Math.hypot(x, forward));
+      const s = Math.sin(p.yaw),
+        c = Math.cos(p.yaw),
+        pool = a.pool,
+        q = a.position;
+      q.x = clamp(q.x + step * (c * x + s * forward), pool.w / 2 - 0.84);
+      q.z =
+        pool.z +
+        clamp(q.z - pool.z + step * (c * forward - s * x), pool.d / 2 - 0.84);
+      a.boost = Math.max(0, a.boost - dt);
+      a.sound -= dt;
+      if (a.moving && a.sound <= 0) {
+        play("swim");
+        a.sound = 1.5;
+      }
+    }
+    if (a.type === "fishing" && a.phase !== "idle") {
+      if (a.time > a.wait + 2.2) {
+        a.phase = "idle";
+        a.time = 0;
+        note("鱼游走了 · 可以重新甩竿");
+      } else if (a.time >= a.wait) a.phase = "bite";
+      else if (a.time > 0.62) a.phase = "wait";
+    }
+  }
+  function status(p) {
+    const a = activity;
+    if (timeout > 0) return hint;
+    if (!a)
+      return p.x < -16
+        ? "贝壳 " +
+            collected.size +
+            " / " +
+            shells.length +
+            "　钓获 " +
+            caught +
+            " 尾"
+        : "";
+    if (a.game) {
+      const g = a.game;
+      const msg =
+        g.phase === "return"
+          ? g.ready()
+            ? "现在击球！"
+            : g.landing < 0
+              ? "向别墅接球 ↓"
+              : "向海接球 ↑"
+          : g.phase === "away"
+            ? "过网"
+            : g.message;
+      return "你 " + g.you + " ∶ " + g.rival + " 陪练　" + msg + "　W / S 移动";
+    }
+    if (a.type === "pool") return "WASD 游动 · 松开漂浮";
+    if (a.type === "shower") return "露天冲洗中";
+    return {
+      idle: "钓获 " + caught + " 尾 · 等浮漂下沉再提竿",
+      cast: "抛线中",
+      wait: "等待咬钩…",
+      bite: "咬钩了！按 F 提竿",
+    }[a.phase];
+  }
+  return {
+    use,
+    choices,
+    stop,
+    advance,
+    status,
+    collected,
+    get activity() {
+      return activity;
+    },
+    get caught() {
+      return caught;
+    },
+    get moving() {
+      return !!activity || timeout > 0;
+    },
+  };
+}

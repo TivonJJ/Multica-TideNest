@@ -1,3 +1,6 @@
+import { walkStep, jogStep } from "./motion.js";
+import { court } from "./recreation.js";
+import { activityModels } from "./activity-models.js";
 import * as T from "three";
 import { figure, shapes, animate } from "./island.js";
 import { tailor } from "./sculpt.js";
@@ -8,16 +11,28 @@ const { mesh, round, oval, group } = shapes;
 export function visitorBody(scene, house, camera) {
   const root = group(scene, 0, 0, 0);
   root.visible = false;
-  let v, signature;
+  const activities = activityModels(root);
+  let regular, water, signature;
   function dress(style) {
     const key = JSON.stringify(style);
     if (signature === key) return;
-    if (v) root.remove(v.body);
+    if (regular) root.remove(regular.body, water.body);
     signature = key;
-    v = figure(root, "visitor", style);
-    v.agent = { work: [], blocked: [] };
-    v.motion = { stand: 1, stride: 0 };
-    sunHat(v, style);
+    regular = figure(root, "visitor", style);
+    regular.body.name = "visitor-casual";
+    sunHat(regular, style);
+    water = figure(root, "visitor", {
+      ...style,
+      accessory: "none",
+      outfit: "swim",
+      cloth: 0x159caa,
+      pants: 0x22486b,
+    });
+    water.body.name = "visitor-swim";
+    for (const v of [regular, water]) {
+      v.agent = { work: [], blocked: [] };
+      v.motion = { stand: 1, stride: 0 };
+    }
   }
   const cup = group(root, 0, 0, 0);
   mesh(
@@ -59,34 +74,70 @@ export function visitorBody(scene, house, camera) {
   function render(p, visit, third, t, dt, reduce) {
     root.visible = true;
     const bed = lounges[visit.bed];
-    const base = bed ?? p;
-    const y = bed ? beachY : ground(p.z) + p.height;
+    const a = visit.sports.activity;
+    const swimming = a?.type === "pool";
+    water.body.visible = swimming || a?.type === "shower" || !!a?.game || !!bed;
+    regular.body.visible = !water.body.visible;
+    const v = water.body.visible ? water : regular;
+    const base = a?.position ?? bed ?? p;
+    const y = bed ? beachY : ground(base.z, base.x) + p.height;
     const d = Math.hypot(base.x - lastX, base.z - lastZ);
-    const walking = !bed && d > 0.0001 && d < 0.7;
-    if (!third || walking || facing === undefined || bed)
-      facing = bed ? bed.yaw : p.yaw;
+    const walking = !bed && (!a || a.game) && d > 0.0001 && d < 0.85;
+    if (bed) facing = bed.yaw;
+    else if (a?.game) facing = court.yaw;
+    else if (a?.type === "fishing") facing = Math.PI / 2;
+    else if (!third || a || facing === undefined) facing = p.yaw;
+    else if (walking) {
+      const dir = Math.atan2(lastX - base.x, lastZ - base.z);
+      const delta = dir - facing;
+      facing +=
+        Math.atan2(Math.sin(delta), Math.cos(delta)) *
+        (reduce ? 1 : 1 - Math.exp(-dt * 17));
+    }
     lastX = base.x;
     lastZ = base.z;
-    const stride = walking ? v.motion.stride + d : 0;
+    const jog = walking && dt > 0 && d / dt > 2.15;
+    const stride = walking
+      ? (v.motion.stride * (jog ? jogStep : walkStep)) /
+          (v.motion.jog ? jogStep : walkStep) +
+        d
+      : 0;
     Object.assign(v.motion, {
       ...base,
       yaw: facing,
       phase: walking ? "walk" : "stand",
       stride,
+      jog,
     });
+    v.body.rotation.set(0, facing, 0, "YXZ");
+    v.limbs[0].shoulder.rotation.z = -0.18;
     animate(v, reduce ? 1 : t, reduce ? 0 : dt);
     v.body.position.y += y;
+    if (a?.type === "shower") {
+      v.body.position.y += 0.06;
+      if (third) v.body.rotation.y = -Math.PI / 2 + 0.22;
+    }
     // Move the torso behind the eyes when looking down. The camera stays on
     // the walkable side of walls even at the edge of the collision margin.
-    if (!third && !bed) {
+    if (!third && !bed && !a) {
       const lean = T.MathUtils.smoothstep(-p.pitch, 0.48, 1.45);
       v.body.translateZ(0.355 * lean);
       for (const limb of v.limbs) {
         limb.shoulder.rotation.x += 0.13 * lean;
       }
     }
-    v.spine.rotation.x = bed ? 0.79 : 0;
-    v.head.rotation.x = bed ? -0.41 : 0;
+    if (bed) {
+      v.spine.rotation.x = 0.79;
+      v.head.rotation.x = -0.41;
+    }
+    if (!a && !bed && p.height > 0) {
+      v.limbs.forEach((leg, i) => {
+        leg.hip.rotation.x = i ? 0.36 : 0.78;
+        leg.knee.rotation.x = i ? -0.86 : -0.61;
+        leg.ankle.rotation.x = -0.15;
+        leg.shoulder.rotation.x = i ? 0.34 : 1.22;
+      });
+    }
     const drink = visit.advance(dt);
     if (bed) {
       v.body.position.y = y + 0.04;
@@ -98,7 +149,13 @@ export function visitorBody(scene, house, camera) {
         limb.elbow.rotation.x = 0.17;
       }
     }
-    if (previousCup !== undefined && previousCup !== visit.cup && !reduce) {
+    cup.visible = visit.cup !== "bag";
+    if (previousCup === "bag" || !cup.visible) transfer = 0;
+    else if (
+      previousCup !== undefined &&
+      previousCup !== visit.cup &&
+      !reduce
+    ) {
       origin.copy(cup.position);
       transfer = 0.33;
     }
@@ -116,7 +173,10 @@ export function visitorBody(scene, house, camera) {
       cup.rotation.x = sip * 0.51;
     } else {
       arm.shoulder.rotation.z = 0.18;
-      cup.position.copy(visit.cup === "counter" ? counter : tables[visit.cup]);
+      if (cup.visible)
+        cup.position.copy(
+          visit.cup === "counter" ? counter : tables[visit.cup],
+        );
       cup.rotation.set(0, 0, 0);
     }
     if (transfer > 0) {
@@ -125,7 +185,27 @@ export function visitorBody(scene, house, camera) {
       cup.position.lerp(origin, progress);
       cup.position.y += 0.12 * Math.sin(progress * Math.PI);
     }
-    const eye = new T.Vector3(base.x, y + (bed ? 1.36 : 1.55), base.z);
+    activities(visit.sports, v, dt);
+    v.head.visible = third;
+    if (a?.game) {
+      v.head.visible = true;
+      camera.position.set(
+        3.35,
+        5.25,
+        court.z + Math.max(7.6, 7.1 / camera.aspect),
+      );
+      camera.lookAt(0, 0.82, court.z);
+      return;
+    }
+    const eye = new T.Vector3(
+      base.x,
+      swimming ? 0.57 : y + (bed ? 1.36 : 1.55),
+      base.z,
+    );
+    if (swimming) {
+      eye.x -= 0.47 * Math.sin(p.yaw);
+      eye.z -= 0.47 * Math.cos(p.yaw);
+    }
     if (bed)
       eye.add(
         new T.Vector3(0, 0, 0.36).applyAxisAngle(
@@ -135,12 +215,15 @@ export function visitorBody(scene, house, camera) {
       );
     camera.position.copy(eye);
     camera.rotation.set(p.pitch, p.yaw, 0, "YXZ");
-    v.head.visible = third;
     if (!third) return;
-    const angle = T.MathUtils.clamp(p.pitch + (bed ? 0.04 : -0.18), -1.2, 0.12);
+    const angle = T.MathUtils.clamp(
+      p.pitch + (bed ? 0.04 : swimming ? -0.39 : -0.18),
+      -1.2,
+      swimming ? -0.19 : 0.12,
+    );
     // From the open side of the chair, the umbrella frames the villa.
     const yaw = p.yaw + (bed ? (bed.x < 0 ? 2.36 : -2.36) : 0);
-    target.set(base.x, y + (bed ? 0.78 : 1.06), base.z);
+    target.set(base.x, swimming ? 0.42 : y + (bed ? 0.78 : 1.06), base.z);
     camera.rotation.set(angle, yaw, 0, "YXZ");
     back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     ray.set(target, back);

@@ -77,11 +77,11 @@ test("演示成员双向通行不碰撞，路线不穿越桌面", () => {
   }
 });
 test("支撑脚在直线段落地不滑动", () => {
-  for (let i = 0; i < 44; i++) {
+  for (let i = 0; i < 62; i++) {
     const s = i / 100,
       { hip, knee } = legPose(s, 0);
     const reach = 0.36 * (Math.sin(hip) + Math.sin(hip + knee));
-    assert.ok(Math.abs(s + reach - 0.22) < 1e-6);
+    assert.ok(Math.abs(s + reach - 0.31) < 1e-6);
   }
 });
 test("并发执行优先于阻塞，单独排队不打字", () => {
@@ -103,4 +103,20 @@ test("完成反馈不打断新工作", () => {
     null,
   );
   assert.equal(reaction(event, { id: "b", work: [] }, 2), null);
+});
+test("走跑双腿在支撑期脚底贴地，摆动时足尖离地", () => {
+  for (const jog of [false, true]) {
+    const step = jog ? 0.8 : 0.62;
+    for (const i of [0, 1]) {
+      for (let j = 0; j < 200; j++) {
+        const distance = (step * j) / 100;
+        const { hip, knee, roll, elevation } = legPose(distance, i, jog);
+        const h = 0.36 * (Math.cos(hip) + Math.cos(hip + knee));
+        const ankleHeight = elevation - h;
+        assert.ok(ankleHeight >= -1e-6);
+        if (roll === 0) assert.ok(Math.abs(ankleHeight) < 1e-6);
+        else assert.ok(ankleHeight + 0.28 * Math.sin(roll) >= -1e-6);
+      }
+    }
+  }
 });

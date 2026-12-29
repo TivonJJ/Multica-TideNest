@@ -1,7 +1,7 @@
 import { sculptFace } from "./face.js";
 import { tailor, strand, sculptHair, hatHair } from "./sculpt.js";
 import { appearance, defaultStyle } from "./cast.js";
-import { motion, activity, legPose } from "./motion.js";
+import { motion, activity, legPose, walkStep, jogStep } from "./motion.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -138,6 +138,7 @@ export function figure(p, id, style, portrait = false) {
     shirt = outfit === "shirt";
   const loose = jacket || hoodie,
     hem = loose ? 0.247 : 0.205;
+  const swim = outfit === "swim";
   const skirt = bib && accessory === "beret";
   const warm = 0xf6c381;
   tailor(spine, cloth, [
@@ -225,6 +226,12 @@ export function figure(p, id, style, portrait = false) {
         0.022,
       ).rotation.z = 0.38;
     }
+  } else if (swim) {
+    for (const y of [0.145, 0.195])
+      tailor(spine, ivory, [
+        [y, 0.225, 0.194, 0, 0.027],
+        [y + 0.024, 0.227, 0.194, 0, 0.027],
+      ]);
   } else {
     if (shirt)
       for (const s of [-1, 1]) {
@@ -286,8 +293,14 @@ export function figure(p, id, style, portrait = false) {
       for (let i = 0; i < 3; i++)
         oval(spine, warm, 0, 0.105 + i * 0.059, -0.19, 0.023, 0.023, 0.017);
   }
+  // Narrow the moving silhouette slightly so the arms clear the hips.
+  if (!portrait) {
+    spine.scale.x = 0.965;
+    spine.scale.z = 0.952;
+  }
   const head = group(spine, 0, headHeight, -0.014);
-  head.scale.set(0.837, 0.957, 0.908);
+  if (portrait) head.scale.set(0.837, 0.957, 0.908);
+  else head.scale.set(0.814, 0.934, 0.903);
   const eyes = sculptFace(head, style);
   if (accessory === "straw") hatHair(group(head, 0, 0, 0), hair, cut);
   else sculptHair(head, hair, cut);
@@ -372,6 +385,7 @@ export function figure(p, id, style, portrait = false) {
       if (bib) oval(spine, warm, s * 0.106, 0.263, -0.215, 0.032, 0.032, 0.015);
     }
     const hip = group(body, s * 0.134, 0.545, 0);
+    if (!portrait) hip.scale.set(0.89, 1, 0.93);
     const width = suit ? 0.124 : loose ? 0.14 : 0.13;
     if (portrait) {
       const cuff = suit ? 0.129 : loose ? 0.095 : 0.112;
@@ -422,7 +436,9 @@ export function figure(p, id, style, portrait = false) {
     }
     const knee = group(hip, 0, -0.36, 0);
     const cuff = skirt ? 0.078 : suit ? 0.122 : loose ? 0.088 : 0.101;
-    if (!portrait)
+    if (swim) {
+      oval(knee, tone, 0, -0.163, 0, 0.184, 0.48, 0.186);
+    } else if (!portrait)
       tailor(knee, skirt ? tone : pants, [
         [-0.291, 0.01],
         [-0.276, cuff * 0.914, cuff * 0.94],
@@ -435,70 +451,74 @@ export function figure(p, id, style, portrait = false) {
         [0.059, 0.05, 0.049],
         [0.06, 0.001],
       ]);
-    if (!skirt && !portrait)
+    if (!skirt && !portrait && !swim)
       tailor(knee, pants, [
         [-0.281, 0.01],
         [-0.275, cuff + 0.008, cuff + 0.01],
         [-0.23, cuff + 0.01, cuff + 0.014],
         [-0.221, cuff * 0.94, cuff * 0.94],
       ]);
-    oval(knee, ivory, 0, -0.309, 0, 0.162, 0.265, 0.179);
+    if (!swim) oval(knee, ivory, 0, -0.309, 0, 0.162, 0.265, 0.179);
     const ankle = group(knee, 0, -0.36, 0);
-    tailor(ankle, ivory, [
-      [-0.065, 0.01, 0.019, -0.068],
-      [-0.061, 0.116, 0.188, -0.067],
-      [-0.043, 0.132, 0.213, -0.068],
-      [-0.014, 0.131, 0.214, -0.068],
-      [0, 0.112, 0.201, -0.068],
-      [0.001, 0.001, 0.001, -0.068],
-    ]);
-    tailor(ankle, ivory, [
-      [-0.023, 0.128, 0.207, -0.068],
-      [0.013, 0.125, 0.2, -0.067],
-      [0.043, 0.12, 0.176, -0.046],
-      [0.098, 0.103, 0.108, 0.001],
-      [0.102, 0.061, 0.081, 0.01],
-      [0.102, 0.001],
-    ]);
-    for (let j = 0; j < 3; j++)
+    if (swim) {
+      oval(ankle, tone, 0, 0.008, -0.049, 0.186, 0.141, 0.292);
+    } else {
+      tailor(ankle, ivory, [
+        [-0.065, 0.01, 0.019, -0.068],
+        [-0.061, 0.116, 0.188, -0.067],
+        [-0.043, 0.132, 0.213, -0.068],
+        [-0.014, 0.131, 0.214, -0.068],
+        [0, 0.112, 0.201, -0.068],
+        [0.001, 0.001, 0.001, -0.068],
+      ]);
+      tailor(ankle, ivory, [
+        [-0.023, 0.128, 0.207, -0.068],
+        [0.013, 0.125, 0.2, -0.067],
+        [0.043, 0.12, 0.176, -0.046],
+        [0.098, 0.103, 0.108, 0.001],
+        [0.102, 0.061, 0.081, 0.01],
+        [0.102, 0.001],
+      ]);
+      for (let j = 0; j < 3; j++)
+        strand(
+          ankle,
+          accent,
+          [
+            [-0.062, 0.081 - j * 0.013, -0.081 - j * 0.038],
+            [0, 0.105 - j * 0.016, -0.088 - j * 0.038],
+            [0.062, 0.081 - j * 0.013, -0.081 - j * 0.038],
+          ],
+          0.009,
+          false,
+        );
+      oval(
+        ankle,
+        accent,
+        s * 0.112,
+        0.023,
+        -0.033,
+        0.035,
+        0.051,
+        0.183,
+      ).rotation.x = 0.32;
       strand(
         ankle,
         accent,
         [
-          [-0.062, 0.081 - j * 0.013, -0.081 - j * 0.038],
-          [0, 0.105 - j * 0.016, -0.088 - j * 0.038],
-          [0.062, 0.081 - j * 0.013, -0.081 - j * 0.038],
+          [-0.109, 0.014, -0.167],
+          [-0.093, 0.01, -0.223],
+          [0, 0.012, -0.266],
+          [0.093, 0.01, -0.223],
+          [0.109, 0.014, -0.167],
         ],
-        0.009,
+        0.016,
         false,
       );
-    oval(
-      ankle,
-      accent,
-      s * 0.112,
-      0.023,
-      -0.033,
-      0.035,
-      0.051,
-      0.183,
-    ).rotation.x = 0.32;
-    strand(
-      ankle,
-      accent,
-      [
-        [-0.109, 0.014, -0.167],
-        [-0.093, 0.01, -0.223],
-        [0, 0.012, -0.266],
-        [0.093, 0.01, -0.223],
-        [0.109, 0.014, -0.167],
-      ],
-      0.016,
-      false,
-    );
-
+    }
     const shoulder = group(spine, s * 0.216, 0.367, 0);
+    if (!portrait) shoulder.scale.set(0.93, 1, 0.935);
     shoulder.rotation.z = s * 0.18;
-    tailor(shoulder, cloth, [
+    tailor(shoulder, swim ? ivory : cloth, [
       [-0.32, 0.01],
       [-0.273, 0.092, 0.097],
       [-0.237, 0.103, 0.102, 0, 0.051],
@@ -603,15 +623,21 @@ export function animate(v, t, dt) {
   const walk = m.phase === "walk",
     meeting = m.phase === "meeting";
   const up = m.stand * m.stand * (3 - 2 * m.stand);
-  const gait = (m.stride * Math.PI) / 0.44;
+  const gait = (m.stride * Math.PI) / (m.jog ? jogStep : walkStep);
+  const left = walk ? legPose(m.stride, 0, m.jog) : null;
   const mix = dt === 0 ? 1 : 1 - Math.exp(-14 * dt);
   const work = m.phase === "desk" && state === "work";
   const typing = work && phase % 6 < 4.5;
   const tilt = meeting ? -0.09 : state === "blocked" ? 0.13 : 0;
-  v.spine.rotation.x += (tilt * (1 - up) - v.spine.rotation.x) * mix;
+  // Hips carry the weight. Shoulders counter-rotate and the eyes stay level.
+  const lean = walk ? (m.jog ? -0.125 : -0.055) : tilt * (1 - up);
+  v.spine.rotation.x += (lean - v.spine.rotation.x) * mix;
+  v.spine.rotation.y = walk ? 0.105 * Math.cos(gait) : 0;
+  v.spine.rotation.z = walk ? 0.035 * Math.sin(gait) : 0;
+  v.head.rotation.z = -0.76 * v.spine.rotation.z;
   v.body.position.set(
     m.x,
-    up * 0.24 + (walk ? 0.024 * Math.abs(Math.sin(gait)) : 0),
+    walk ? left.elevation + 0.065 - 0.545 : up * 0.24,
     m.z,
   );
   v.body.rotation.y = m.yaw;
@@ -623,6 +649,10 @@ export function animate(v, t, dt) {
   v.head.rotation.x =
     (work && !typing ? -0.08 : 0.024 * Math.sin(phase * 2)) +
     (state === "waiting" ? -0.14 : 0);
+  if (walk) {
+    v.head.rotation.y = -v.spine.rotation.y * 0.8;
+    v.head.rotation.x = -lean * 0.8 + 0.012 * Math.cos(2 * gait);
+  }
   if (v.reaction) {
     const age = t - v.reaction.start;
     if (age > 1.1 || m.phase !== "desk" || !dt) v.reaction = null;
@@ -639,17 +669,21 @@ export function animate(v, t, dt) {
       eye.scale.y = 0.06 + 0.94 * blink * blink * (3 - 2 * blink);
   v.limbs.forEach(({ hip, knee, ankle, shoulder, elbow, wrist }, i) => {
     const a = gait + i * Math.PI;
-    const swing = walk ? 0.34 * Math.cos(a) : 0;
-    const leg = walk ? legPose(m.stride, i) : null;
+    const swing = walk ? (m.jog ? 0.49 : 0.405) * Math.cos(a - 0.1) : 0;
+    const leg = i === 0 ? left : walk ? legPose(m.stride, i, m.jog) : null;
     hip.rotation.x = leg ? leg.hip : ((1 - up) * Math.PI) / 2;
     knee.rotation.x = leg ? leg.knee : (-(1 - up) * Math.PI) / 2;
-    ankle.rotation.x = -hip.rotation.x - knee.rotation.x;
+    ankle.rotation.x = -hip.rotation.x - knee.rotation.x + (leg?.roll ?? 0);
     const rest = meeting ? 0.6 : work ? 0.51 : 0.21;
     const tap = typing ? 0.048 * Math.sin(phase * 15 + i * Math.PI) : 0;
-    shoulder.rotation.x +=
-      ((1 - up) * rest - swing - shoulder.rotation.x) * mix;
+    if (walk) shoulder.rotation.x = -swing - (m.jog ? 0.38 : 0.16);
+    else shoulder.rotation.x += ((1 - up) * rest - shoulder.rotation.x) * mix;
     const forearm = (meeting ? 1.8 : work ? 1.75 : 1.1) + tap;
-    elbow.rotation.x += ((1 - up) * (forearm - rest) - elbow.rotation.x) * mix;
+    if (walk)
+      elbow.rotation.x = (m.jog ? 1.06 : 0.45) - 0.12 * Math.cos(a + 0.5);
+    else
+      elbow.rotation.x +=
+        ((1 - up) * (forearm - rest) - elbow.rotation.x) * mix;
     if (v.cup && i === 0) {
       v.cup.visible = m.phase === "coffee";
       if (v.cup.visible) {

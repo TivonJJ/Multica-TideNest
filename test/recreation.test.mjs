@@ -1,0 +1,216 @@
+import { wildlife, trails } from "../public/wildlife.js";
+import { surfLevel } from "../public/radio.js";
+import { visitorBody } from "../public/visitor-body.js";
+import { visitorProfile, defaultStyle } from "../public/cast.js";
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as T from "three";
+import { coast } from "../public/coast.js";
+import { beachVisit } from "../public/bay.js";
+import { stops } from "../public/walk.js";
+import {
+  recreation,
+  volleyball,
+  pools,
+  shells,
+  shower,
+  court,
+} from "../public/recreation.js";
+const idle = new Set();
+const { plan, furnish } = coast(new T.Scene());
+
+test("两座水池和球网阻挡步行，池边、花洒、球场和西岸拾取点有路可走", () => {
+  for (const n of [1, 6, 20]) {
+    furnish(n);
+    for (const obstacle of [...pools, court])
+      assert.equal(plan.free(obstacle), false);
+    for (const point of [
+      stops.terrace,
+      stops.pool,
+      stops.shower,
+      stops.volley,
+      stops.reef,
+      stops.fishing,
+      ...shells,
+    ]) {
+      assert.ok(plan.free(point));
+      assert.equal(plan.route(stops.entry, point).at(-1), point);
+    }
+  }
+});
+test("E 拿咖啡、F 喝、R 收放，持杯冲洗自动收起，结束能取回", () => {
+  const sounds = [],
+    v = beachVisit((id) => sounds.push(id)),
+    p = { ...stops.cafe };
+  assert.ok(v.use("e", p));
+  assert.ok(v.use("f", p));
+  assert.equal(v.use("r", p), false);
+  v.advance(2);
+  assert.ok(v.use("r", p));
+  assert.equal(v.cup, "counter");
+  v.use("e", p);
+  Object.assign(p, stops.shower);
+  assert.match(v.commands(p).e, /花洒/);
+  assert.ok(v.use("e", p));
+  assert.equal(v.cup, "bag");
+  assert.deepEqual(v.sports.activity.position, shower);
+  assert.equal(v.use("f", p), false);
+  assert.ok(v.use("e", p));
+  assert.deepEqual(p, stops.shower);
+  assert.equal(v.sports.activity, null);
+  v.use("r", p);
+  assert.equal(v.cup, "hand");
+  assert.deepEqual(sounds, ["cup", "sip", "cup", "cup", "swim", "cup"]);
+});
+test("游泳和加速划水限制在池内，上岸恢复入水前的朝向和位置", () => {
+  const s = recreation(() => {});
+  for (const [i, stop] of [stops.pool, stops.terrace].entries()) {
+    const p = { ...stop };
+    assert.ok(s.use("e", p));
+    const { position, pool } = s.activity;
+    assert.equal(pool, pools[i]);
+    const start = position.z;
+    s.use("f", p);
+    s.advance(p, 0.25, idle);
+    assert.ok(Math.abs(position.z - start) > 0.6);
+    for (const dir of ["KeyW", "KeyA", "KeyS", "KeyD"]) {
+      for (let j = 0; j < 60; j++) s.advance(p, 0.2, new Set([dir]));
+      assert.ok(
+        Math.abs(position.x) < pool.w / 2 &&
+          Math.abs(position.z - pool.z) < pool.d / 2,
+      );
+    }
+    assert.ok(s.use("r", p));
+    assert.deepEqual(p, stop);
+  }
+});
+test("西岸 5 枚贝壳每次漫游只可各拾取一次", () => {
+  const s = recreation(() => {});
+  assert.ok(!s.use("e", stops.beach));
+  for (const q of shells) {
+    assert.ok(s.use("e", q));
+    assert.ok(!s.use("e", q));
+  }
+  assert.equal(s.collected.size, 5);
+});
+test("F 甩竿，提前收线和错过窗口均不得分，提竿后放流计数", () => {
+  const s = recreation(
+      () => {},
+      () => 0,
+    ),
+    p = { ...stops.fishing };
+  assert.ok(s.use("e", p));
+  const rod = () => s.use("f", p);
+  rod();
+  rod();
+  assert.match(s.status(p), /提前/);
+  rod();
+  s.advance(p, 4.4, idle);
+  assert.match(s.status(p), /游走/);
+  assert.equal(s.caught, 0);
+  rod();
+  s.advance(p, 1, idle);
+  assert.equal(s.activity.phase, "wait");
+  s.advance(p, 1.2, idle);
+  assert.match(s.choices(p).f, /提竿/);
+  rod();
+  assert.equal(s.caught, 1);
+  assert.ok(s.use("r", p));
+  assert.deepEqual(p, stops.fishing);
+});
+test("排球发球、移动、回击、胜负和重新开局", () => {
+  for (const dt of [1 / 60, 0.2]) {
+    const g = volleyball();
+    const until = (done, keys = idle) => {
+      for (let t = 0; t < 5 && !done(); t += dt) g.update(dt, keys);
+      assert.ok(done(), g.phase);
+    };
+    for (let i = 0; i < 3; i++) {
+      g.strike();
+      until(() => g.phase === "return");
+      until(() => g.phase === "serve" || g.phase === "over");
+    }
+    assert.equal(g.rival, 3);
+    g.strike();
+    assert.equal(g.rival, 0);
+    for (let i = 0; i < 3; i++) {
+      g.strike();
+      for (let rally = 0; rally < 8; rally++) {
+        until(() => g.phase !== "away");
+        if (g.phase !== "return") break;
+        until(() => g.ready(), new Set([g.landing < 0 ? "KeyA" : "KeyD"]));
+        g.strike();
+      }
+      assert.equal(g.you, i + 1);
+    }
+    assert.equal(g.you, 3);
+    assert.equal(g.phase, "over");
+  }
+});
+
+test("海边的风浪声在室内静音，随距离增加并封顶", () => {
+  assert.equal(surfLevel(), 0);
+  assert.equal(surfLevel(stops.entry), 0);
+  assert.equal(surfLevel(stops.office), 0);
+  assert.ok(surfLevel(stops.terrace) < surfLevel(stops.beach));
+  assert.ok(surfLevel(stops.fishing) > 0.6);
+  assert.equal(surfLevel(stops.beach), 1);
+});
+
+test("球场沿海岸布置，W/S 朝海或别墅移动，落点在场内", () => {
+  const p = { ...stops.volley };
+  const s = recreation(() => {});
+  s.use("e", p);
+  s.advance(p, 0.1, idle);
+  const { x, z } = s.activity.position;
+  assert.ok(x > court.x);
+  s.advance(p, 0.3, new Set(["KeyW"]));
+  assert.ok(s.activity.position.z < z);
+  assert.equal(s.activity.position.x, x);
+  assert.ok(Math.abs(s.activity.position.z - court.z) < court.half);
+  s.advance(p, 0.5, new Set(["KeyS"]));
+  assert.ok(s.activity.position.z > z);
+});
+
+test("动物轮换走沙滩与办公室的空闲通道，路线不穿工位和球场", () => {
+  for (const n of [1, 6, 20]) {
+    furnish(n);
+    for (const path of trails)
+      for (const z of path.z) {
+        assert.ok(plan.clear({ x: -path.half, z }, { x: path.half, z }));
+        if (z < -15) assert.ok(Math.abs(z - court.z) > court.half + 0.5);
+      }
+  }
+  const group = new T.Group();
+  const frame = wildlife(group, () => 0.4),
+    seen = new Set();
+  for (let i = 0; i < 150; i++) {
+    frame(i);
+    const visible = group.children.filter((o) => o.visible);
+    assert.ok(visible.length <= 2);
+    for (const a of visible) {
+      seen.add(a.name);
+      assert.ok(plan.free(a.position));
+    }
+  }
+  assert.deepEqual(seen, new Set(["cat", "dog", "lizard"]));
+});
+test("下水、冲洗、打球和躺椅共用泳装，退出恢复自选造型", () => {
+  const scene = new T.Scene();
+  const body = visitorBody(scene, new T.Group(), new T.PerspectiveCamera());
+  body.dress(defaultStyle(visitorProfile));
+  const visit = beachVisit(() => {});
+  const draw = (p) => body.render(p, visit, true, 1, 0.033, false);
+  const casual = scene.getObjectByName("visitor-casual"),
+    swim = scene.getObjectByName("visitor-swim");
+  for (const dest of ["pool", "shower", "volley", "beach"]) {
+    const p = { ...stops[dest], height: 0 };
+    draw(p);
+    assert.ok(visit.use("e", p));
+    draw(p);
+    assert.ok(swim?.visible && !casual?.visible);
+    visit.use(dest === "beach" ? "e" : "r", p);
+    draw(p);
+    assert.ok(casual.visible && !swim.visible);
+  }
+});
