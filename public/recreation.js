@@ -1,6 +1,6 @@
 // The walking graph ends at pool coping. Activity coordinates are independent
 // of the saved approach so every exit (including a new route) lands on dry ground.
-export const curb = 12.85;
+export const curb = 22.85;
 export const pools = [{ x: 0, z: -12.54, w: 6.72, d: 4.12 }];
 export const shower = { x: 4.94, z: -11.06 };
 export const court = {

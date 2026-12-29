@@ -1,4 +1,5 @@
 import * as T from "three";
+import { streetView } from "./walk.js";
 import { nameDisplay } from "./name-display.js";
 
 const cries = {
@@ -38,8 +39,13 @@ export function villaPicking({
     bubble = $("chirp"),
     point = new T.Vector3();
   const visible = nameDisplay($("walkNames"), redraw, $("showNames"));
-  const interactables = [];
+  const interactables = [],
+    workDisplays = [];
+  const privateView = () =>
+    inVilla() &&
+    streetView(camera.position, walk.active ? walk.position : null);
   scene.traverse((o) => {
+    if (o.userData.workDisplay) workDisplays.push(o);
     if (o.userData.animal || o.userData.station) interactables.push(o);
   });
   const boards = interactables.filter((o) => o.userData.station);
@@ -110,7 +116,9 @@ export function villaPicking({
   }
   function frame(active, held) {
     camera.updateMatrixWorld();
-    const show = active && visible() && (inVilla() || !solo());
+    const outside = privateView();
+    for (const screen of workDisplays) screen.visible = !outside;
+    const show = !outside && active && visible() && (inVilla() || !solo());
     names.hidden = !show;
     if (cry) {
       const { x, y, z } = project(
@@ -233,7 +241,9 @@ export function villaPicking({
             x: (2 * (e.clientX - bounds.left)) / bounds.width - 1,
             y: 1 - (2 * (e.clientY - bounds.top)) / bounds.height,
           };
-    const who = actors().filter((v) => v.agent.id !== "local:visitor");
+    const who = privateView()
+      ? []
+      : actors().filter((v) => v.agent.id !== "local:visitor");
     const roots = who.map((v) => v.body);
     if (inVilla()) roots.push(...interactables);
     const target = pickObject(camera, pointer, roots);

@@ -136,35 +136,6 @@ function rinse(parent) {
 }
 
 function west(parent, land) {
-  // A narrower, darker intertidal shelf curves around the west side.
-  const shore = new T.PlaneGeometry(16, 20, 48, 72);
-  shore.rotateX(-Math.PI / 2);
-  const pos = shore.attributes.position,
-    colors = [];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) - 16.9,
-      z = pos.getZ(i) - 10;
-    const edge = Math.max(
-      -x - 22.55 + Math.sin(z * 1.9) * 0.21,
-      z + 1.67,
-      -z - 18.62,
-    );
-    pos.setXYZ(i, x, beachY - 0.01 - Math.max(0, edge) * 0.42, z);
-    const c = new T.Color(0xbaa690).lerp(
-      new T.Color(0x638385),
-      T.MathUtils.smoothstep(edge, -1, 0.9),
-    );
-    c.multiplyScalar(0.956 + 0.053 * Math.sin(i * 2.7));
-    colors.push(c.r, c.g, c.b);
-  }
-  shore.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  shore.computeVertexNormals();
-  const shelf = new T.Mesh(
-    shore,
-    new T.MeshStandardMaterial({ vertexColors: true }),
-  );
-  shelf.receiveShadow = true;
-  land.add(shelf);
   for (let i = 0; i < 31; i++) {
     const x = -7.84 - i * 0.269;
     box(
