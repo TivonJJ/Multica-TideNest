@@ -7,6 +7,7 @@
 // atual de cada agente. Histórico e ações ficam em actions.mjs, atrás de
 // login. Instruções, env, MCP e skills nunca saem do servidor.
 
+import { sandboxCast, wardrobeStore, savePortrait } from "./sandbox-cast.mjs";
 import { sandboxId, reader, records, issuePages, taskPages, redact } from "./readonly.mjs";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -277,6 +278,11 @@ async function recentRuns(agents) {
   return runs;
 }
 
+const villaDirectory = join(process.cwd(), "data");
+const wardrobe = sandbox && process.env.ATM_VILLA_PRESETS === "1"
+  ? wardrobeStore(villaDirectory, process.env.MULTICA_WORKSPACE_ID)
+  : null;
+let portraitFor;
 async function buildSnapshot() {
   const includeHistory = DEMO || handleActions.enabled;
   const [agentsRaw, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw] = await Promise.all([
@@ -317,6 +323,10 @@ async function buildSnapshot() {
     machines.set(name, m);
   }
 
+  if (wardrobe && !portraitFor && active.length) {
+    portraitFor = await sandboxCast(villaDirectory, process.env.MULTICA_WORKSPACE_ID, active);
+  }
+  if (wardrobe) await Promise.all(active.map(a => wardrobe.load(a.id)));
   const out = active.map((a) => {
     const rt = runtimeById.get(a.runtime_id);
     const myBlocked = blocked
@@ -330,6 +340,7 @@ async function buildSnapshot() {
     return {
       id: a.id,
       name: redact(a.name),
+      portrait: portraitFor?.(a.id),
       emoji: emojiOf(a.avatar_url),
       state,
       provider: redact(rt?.provider ?? "?"),
@@ -403,9 +414,11 @@ const changedAt = new Map(); // agentId → quando a leitura rápida viu o statu
 // Navegadores ficam conectados em /api/events (SSE) e recebem o snapshot assim que muda.
 const clients = new Set();
 function officeBody() {
-  return snapshot
-    ? { ...snapshot, stale: Boolean(lastError) }
-    : { error: lastError ?? "数据加载中" };
+  if (!snapshot) return { error: lastError ?? "数据加载中" };
+  const agents = wardrobe ? snapshot.agents.map(a => ({
+    ...a, localWardrobe: true, style: wardrobe.get(a.id),
+  })) : snapshot.agents;
+  return { ...snapshot, agents, stale: Boolean(lastError) };
 }
 let lastSent = "";
 function broadcast() {
@@ -552,6 +565,15 @@ createServer(async (req, res) => {
   // Nada deste site deve aparecer em buscadores.
   res.setHeader("X-Robots-Tag", ROBOTS);
   const session = ["/api/login", "/api/logout"].includes(url.pathname);
+  if (wardrobe && req.method === "PUT" && url.pathname === "/api/local-portrait") {
+    if (!handleActions.sessionOk(req)) return res.writeHead(401).end();
+    try {
+      if (await savePortrait(req, res, wardrobe, snapshot?.agents ?? [])) broadcast();
+    } catch {
+      if (!res.headersSent) res.writeHead(400).end();
+    }
+    return;
+  }
   if (!["GET", "HEAD"].includes(req.method) && !(session && req.method === "POST")) {
     res.writeHead(405, { Allow: "GET, HEAD", "content-type": "application/json" });
     return res.end(JSON.stringify({ error: "只读模式" }));

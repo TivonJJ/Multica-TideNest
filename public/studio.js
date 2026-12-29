@@ -1,3 +1,4 @@
+import { currentStyle } from "./cast.js";
 import {
   studioLayout,
   participants,
@@ -283,8 +284,11 @@ export function createOffice(host, { onSelect }) {
       picker.value = selected ?? "";
     }
     floorPicker.value = String(floorIndex);
+    const styles = new Map(agents.map((a) => [a.id, currentStyle(a)]));
     const next = studioLayout(arrange(agents)),
-      key = JSON.stringify(next.seats);
+      key = JSON.stringify(
+        next.seats.map((seat) => [seat, styles.get(seat.id)]),
+      );
     const rebuild = signature !== key;
     if (rebuild) {
       signature = key;
@@ -306,7 +310,7 @@ export function createOffice(host, { onSelect }) {
       light.shadow.camera.updateProjectionMatrix();
 
       for (const seat of layout.seats) {
-        const v = workstation(floor, seat);
+        const v = workstation(floor, seat, styles.get(seat.id));
         v.label = document.createElement("button");
         v.label.className = "seat-name";
         v.label.onclick = () => choose(seat.id);
@@ -465,7 +469,7 @@ export function createOffice(host, { onSelect }) {
       if (!show || occupied.length >= 6) continue;
       const pos = new V(
         v.motion.x,
-        27.76 + v.motion.stand * 0.29,
+        27.96 + v.motion.stand * 0.29,
         v.motion.z,
       ).project(camera);
       const x = ((pos.x + 1) * width) / 2,
@@ -486,6 +490,9 @@ export function createOffice(host, { onSelect }) {
     renderer.render(scene, camera);
     host.dataset.shot = manual ? "free" : String(mode);
   }
+  window.addEventListener("storage", (e) => {
+    if (snapshot && e.key?.startsWith("atm.villa.v1.")) update(snapshot);
+  });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && snapshot && !paused) {
       resume = true;

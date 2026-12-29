@@ -51,6 +51,7 @@ const child = spawn(process.execPath, ["server.mjs"], {
     PORT: "0",
     DEMO: "0",
     ATM_SANDBOX: "1",
+    ATM_VILLA_PRESETS: "1",
     MULTICA_WORKSPACE_ID: workspace,
     ADMIN_PASSWORD_HASH: hashPassword(password),
     SESSION_SECRET: randomBytes(32).toString("hex"),
@@ -87,6 +88,17 @@ try {
   const studio = await context.newPage();
   await studio.goto(url + "/#v=3d");
   await studio.waitForSelector('#scene[data-shot="1"]');
+  const villa = await context.newPage();
+  await villa.goto(url + "/villa.html");
+  await villa.waitForSelector("#viewport[data-view=one]");
+  if (snapshot.agents.length) {
+    await villa.click("button[data-view=team]");
+    await villa.waitForSelector("#viewport[data-view=team]");
+  }
+  console.log(
+    "形象工作室已加载，预设成员",
+    snapshot.agents.filter((a) => Number.isInteger(a.portrait)).length,
+  );
   if (check) console.log("3D 检查通过");
   else {
     console.log("3D 已加载，关闭此浏览器窗口将结束本次调试。");

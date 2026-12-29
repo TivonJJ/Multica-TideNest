@@ -1,0 +1,171 @@
+// Version 1. Keep palette order stable so established members keep their looks.
+export const founders = [
+  [
+    "乔 · 产品",
+    "part",
+    "shirt",
+    "glasses",
+    0xffc59b,
+    0x39232a,
+    0xffeed2,
+    0xb9895b,
+    0x169d94,
+  ],
+  [
+    "澄 · 设计",
+    "bob",
+    "pinafore",
+    "beret",
+    0xffc6a1,
+    0x8b4125,
+    0xffe3be,
+    0x68a288,
+    0xffaa23,
+  ],
+  [
+    "林 · 开发",
+    "wave",
+    "hoodie",
+    "phones",
+    0xffbf89,
+    0x272435,
+    0x293752,
+    0x95866c,
+    0x4ecabb,
+  ],
+  [
+    "夏 · 测试",
+    "twins",
+    "pinafore",
+    "bows",
+    0xffc39e,
+    0x512e29,
+    0xff875b,
+    0x456989,
+    0xffdf94,
+  ],
+  [
+    "宁 · 评审",
+    "bob",
+    "blazer",
+    "glasses",
+    0xf8b88d,
+    0xd9c8bc,
+    0x47404a,
+    0x47404a,
+    0xe3a550,
+  ],
+  [
+    "周 · 运维",
+    "curl",
+    "jacket",
+    "headset",
+    0xc67d4a,
+    0x402222,
+    0xf47726,
+    0x60554e,
+    0xff9531,
+  ],
+];
+export const labels = {
+  part: "侧分",
+  bob: "短波波",
+  wave: "蓬松短发",
+  twins: "双马尾",
+  curl: "卷发",
+  bun: "丸子头",
+  shirt: "衬衫",
+  pinafore: "背带装",
+  hoodie: "连帽衫",
+  blazer: "西装",
+  jacket: "工装",
+  glasses: "圆框眼镜",
+  beret: "贝雷帽",
+  phones: "耳机",
+  bows: "发带",
+  headset: "耳麦",
+  studs: "耳钉",
+};
+function hash(text) {
+  let n = 2166136261;
+  for (const c of text) n = Math.imul(n ^ c.codePointAt(0), 16777619);
+  n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
+  return (n ^ (n >>> 16)) >>> 0;
+}
+export function appearance({ id, portrait }) {
+  const seed = hash(id);
+  if (Number.isInteger(portrait) && founders[portrait]) {
+    const [, cut, outfit, accessory, skin, hair, cloth, pants, accent] =
+      founders[portrait];
+    return { seed, cut, outfit, accessory, skin, hair, cloth, pants, accent };
+  }
+  const pick = (slot, pool) => pool[hash(id + "/" + slot) % pool.length];
+  const cut = pick("cut", wardrobe.cut);
+  const accessory = pick(
+    "extra",
+    cut === "twins" || cut === "bun"
+      ? ["glasses", "studs", "bows"]
+      : ["glasses", "beret", "phones", "headset", "studs"],
+  );
+  return {
+    seed,
+    cut,
+    accessory,
+    outfit: pick("fit", wardrobe.outfit),
+    skin: pick("skin", wardrobe.skin),
+    hair: pick("hair", wardrobe.hair),
+    cloth: pick("top", wardrobe.cloth),
+    pants: pick("pants", wardrobe.pants),
+    accent: pick("accent", wardrobe.accent),
+  };
+}
+export const wardrobe = {
+  cut: ["part", "bob", "wave", "twins", "curl", "bun"],
+  outfit: ["shirt", "pinafore", "hoodie", "blazer", "jacket"],
+  accessory: ["glasses", "beret", "phones", "bows", "headset", "studs", "none"],
+  skin: [0xffc99f, 0xe79e6b, 0xffb990, 0x9b5437, 0xc57c52, 0xf3ae79],
+  hair: [0x251c2a, 0x603631, 0x994f2e, 0xd8aa6f, 0x414058, 0xbfc2cb, 0x47221a],
+  cloth: [
+    0xe67e5c, 0x367982, 0x354875, 0xe7aa34, 0xffe8ce, 0x9073aa, 0x609a6b,
+    0xb1433d,
+  ],
+  pants: [0x415577, 0x4f836e, 0x9a7964, 0x443744, 0x657385],
+  accent: [0xffbe45, 0x38b9ab, 0xfe7350, 0xffead9, 0xba93e3],
+};
+labels.none = "无配饰";
+const slots = Object.keys(wardrobe);
+export const choices = Object.fromEntries(
+  slots.map((slot, i) => [
+    slot,
+    [...new Set([...wardrobe[slot], ...founders.map((p) => p[i + 1])])],
+  ]),
+);
+export function compatible(cut, item) {
+  if (["bun", "twins"].includes(cut))
+    return !["beret", "phones", "headset"].includes(item);
+  return item !== "bows";
+}
+export function validStyle(style) {
+  return (
+    !!style &&
+    Object.keys(style).length === slots.length &&
+    slots.every((k) => choices[k].includes(style[k])) &&
+    compatible(style.cut, style.accessory)
+  );
+}
+export function defaultStyle(agent) {
+  const { seed, ...style } = appearance(agent);
+  return style;
+}
+export function styleKey(a) {
+  return "atm.villa.v1." + a.id;
+}
+export function currentStyle(a) {
+  if (a.localWardrobe) return validStyle(a.style) ? a.style : defaultStyle(a);
+  try {
+    const style = JSON.parse(localStorage.getItem(styleKey(a)));
+    if (validStyle(style)) return style;
+  } catch {}
+  return defaultStyle(a);
+}
