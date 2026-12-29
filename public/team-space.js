@@ -9,6 +9,27 @@ export function teamSpace(data, zone = "Asia/Shanghai") {
   const visible =
     dated && data.historyAvailable !== false && Array.isArray(data.recent);
   const metrics = dated ? dashboard({ ...data, agents }, zone) : null;
+  // A successful run does not mean that the associated task was closed.
+  const issues = metrics && Array.isArray(data.issues) ? metrics.issues : null;
+  const activity = [
+    { status: "blocked", label: "需协助" },
+    { status: "in_review", label: "待评审" },
+    { status: "done", label: "已完成" },
+  ].map(({ status, label }) => {
+    const loaded =
+      issues && (status !== "done" || data.historyAvailable !== false);
+    const rows = !loaded
+      ? null
+      : status === "done"
+        ? issues
+            .filter((i) => i.status === status)
+            .sort(
+              (a, b) =>
+                (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0),
+            )
+        : metrics.needs.filter((i) => i.status === status);
+    return { label, rows };
+  });
   const running = metrics
     ? new Set(
         metrics.running.map((r) => r.agentId).filter((id) => members.has(id)),
@@ -51,6 +72,7 @@ export function teamSpace(data, zone = "Asia/Shanghai") {
     wins + losses ? Math.round((100 * wins) / (wins + losses)) + "%" : "—";
   return {
     members,
+    activity,
     counts,
     todos,
     todosPartial: data.todosPartial,
@@ -85,11 +107,9 @@ export function teamRooms({ talk, pause, available }) {
     list = $("roomList"),
     recipient = $("ideaMember"),
     text = $("ideaText");
-  const names = {
-    whiteboard: "团队白板",
-    ranking: "今日执行榜",
-    ideas: "灵感室",
-  };
+  const tabs = $("roomTabs");
+  for (const button of tabs.children)
+    button.onclick = () => select(button.dataset.roomView);
   $("closeRoom").innerHTML = glyph("close");
   let model, signature;
   function render() {
@@ -97,6 +117,7 @@ export function teamRooms({ talk, pause, available }) {
     const id = panel.dataset.room;
     const {
       members,
+      activity,
       counts,
       todos,
       todosPartial,
@@ -108,21 +129,13 @@ export function teamRooms({ talk, pause, available }) {
       zone,
       partial,
     } = model;
-    $("roomStatus").textContent = !available()
-      ? "快照过期 · 暂停联系成员"
-      : id === "ranking"
-        ? visible
-          ? zone +
-            " · 按成功执行次数排名，同分并列" +
-            (partial ? " · 部分记录" : "")
-          : "执行历史不可用"
-        : id === "ideas"
-          ? "仅准备草稿，确认后再发送"
-          : "全员概览 · " +
-            (todos
-              ? "待办 " + todos.length + (todosPartial ? "+" : "") + " 项"
-              : "待办未载入");
+    function status(message) {
+      $("roomStatus").textContent = available()
+        ? message
+        : "快照过期 · 暂停联系成员";
+    }
     if (id === "ideas") {
+      status("仅准备草稿，确认后再发送");
       const next = JSON.stringify(
         [...members.values()].map((a) => [a.id, a.name]),
       );
@@ -141,30 +154,51 @@ export function teamRooms({ talk, pause, available }) {
     const stats = $("roomStats");
     const rank = id === "ranking";
     stats.replaceChildren();
-    (rank ? ["成功", "失败", "成功率"] : ["成员", "执行中", "阻塞"]).forEach(
-      (label, i) => {
-        const cell = document.createElement("div"),
-          value = document.createElement("strong");
-        value.textContent = rank
-          ? visible
-            ? [wins, losses, ratio][i]
-            : "—"
-          : counts[i];
-        cell.append(label, value);
-        stats.append(cell);
-      },
-    );
+    let labels, values, rows, empty;
+    if (id === "activity") {
+      status("点击任务查看负责人" + (partial ? " · 部分记录" : ""));
+      labels = activity.map((group) => group.label);
+      values = activity.map((group) => group.rows?.length);
+      rows = activity.flatMap(({ label, rows }) =>
+        (rows ?? []).map((row) => ({ ...row, label })),
+      );
+      empty = activity.some((group) => group.rows)
+        ? "当前快照暂无团队动态"
+        : "团队动态未载入";
+    } else if (rank) {
+      status(
+        visible
+          ? zone +
+              " · 按成功执行次数排名，同分并列" +
+              (partial ? " · 部分记录" : "")
+          : "执行历史不可用",
+      );
+      labels = ["成功", "失败", "成功率"];
+      values = visible ? [wins, losses, ratio] : [];
+      rows = ranking;
+      empty = visible ? "今日暂无已结束的执行" : "当前快照没有执行历史";
+    } else {
+      status(
+        "全员概览 · " +
+          (todos
+            ? "待办 " + todos.length + (todosPartial ? "+" : "") + " 项"
+            : "待办未载入"),
+      );
+      labels = ["成员", "执行中", "阻塞"];
+      values = counts;
+      rows = todos;
+      empty = todos ? "暂无待办" : "当前快照没有待办数据";
+    }
+    labels.forEach((label, i) => {
+      const cell = document.createElement("div"),
+        value = document.createElement("strong");
+      value.textContent = values[i] ?? "—";
+      cell.append(label, value);
+      stats.append(cell);
+    });
     const top = list.scrollTop;
     list.replaceChildren();
-    const rows = rank ? ranking : todos;
-    if (!rows?.length)
-      list.textContent = rank
-        ? visible
-          ? "今日暂无已结束的执行"
-          : "当前快照没有执行历史"
-        : todos
-          ? "暂无待办"
-          : "当前快照没有待办数据";
+    if (!rows?.length) list.textContent = empty;
     for (const r of rows ?? []) {
       const member = members.get(rank ? r.id : r.agentId);
       const b = document.createElement(member ? "button" : "div"),
@@ -178,7 +212,7 @@ export function teamRooms({ talk, pause, available }) {
         b.append(bar);
       } else {
         title.textContent = r.title || "未命名任务";
-        meta.textContent = [r.identifier, member?.name || "未关联成员"]
+        meta.textContent = [r.label, r.identifier, member?.name || "未关联成员"]
           .filter(Boolean)
           .join(" · ");
       }
@@ -211,16 +245,24 @@ export function teamRooms({ talk, pause, available }) {
       $("roomStatus").textContent = "正在处理上一条消息，请稍后再试";
     }
   };
-  function open(id) {
-    if (!model || !names[id] || document.querySelector("dialog[open]")) return;
-    pause();
+  function select(id) {
     panel.dataset.room = id;
-    $("roomTitle").textContent = names[id];
-    $("roomStats").hidden = list.hidden = id === "ideas";
+    $("roomTitle").textContent = id === "ideas" ? "灵感室" : "团队看板";
+    $("roomStats").hidden = list.hidden = tabs.hidden = id === "ideas";
     $("ideaForm").hidden = id !== "ideas";
-    panel.showModal();
+    for (const button of tabs.children)
+      button.setAttribute(
+        "aria-pressed",
+        String(id === button.dataset.roomView),
+      );
     render();
     list.scrollTop = 0;
+  }
+  function open(id) {
+    if (!model || document.querySelector("dialog[open]")) return;
+    pause();
+    panel.showModal();
+    select(id);
     if (id === "ideas") text.focus();
   }
   return {

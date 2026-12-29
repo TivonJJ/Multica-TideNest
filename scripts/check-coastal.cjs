@@ -5,6 +5,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
 (async () => {
   const browser = await chromium.launch({
     headless: true,
+    ignoreDefaultArgs: ["--hide-scrollbars"],
     channel: "chromium",
     args: ["--mute-audio"],
   });
@@ -117,7 +118,40 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await shot("board-mobile");
     await p.click("#audio-settings");
     await shot("alerts-mobile");
+    async function checkScroll() {
+      const result = await p.evaluate(() => {
+        const dialog = document.querySelector("dialog[open]");
+        const area = dialog.querySelector(".settingContent");
+        const tabs = dialog.querySelector(".settingTabs");
+        const top = tabs.getBoundingClientRect().top;
+        area.scrollTop = area.scrollHeight;
+        return {
+          themed:
+            getComputedStyle(area, "::-webkit-scrollbar-thumb").borderRadius ===
+            "999px",
+          scrolls: area.scrollTop > 0,
+          fits:
+            area.scrollWidth <= area.clientWidth &&
+            dialog.scrollHeight <= dialog.clientHeight + 1,
+          fixed: tabs.getBoundingClientRect().top === top,
+          locked:
+            getComputedStyle(document.documentElement).overflowY === "hidden",
+        };
+      });
+      assert.deepEqual(result, {
+        themed: true,
+        scrolls: true,
+        fits: true,
+        fixed: true,
+        locked: true,
+      });
+    }
+    await checkScroll();
     await tab("sky");
+    assert.equal(
+      await p.locator(".settingContent").evaluate((el) => el.scrollTop),
+      0,
+    );
     await p.selectOption("#dayTime", "dusk");
     await p.selectOption("#weather", "rain");
     await p.click("#closeSettings");
@@ -170,6 +204,9 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await shot("radio-mobile");
     await tab("audio");
     await shot("audio-mobile");
+    await p.setViewportSize({ width: 390, height: 520 });
+    await checkScroll();
+    await shot("audio-scrolled");
     await p.click("#closeMix");
     await p.click(".homeLinks a[href*=work]");
     await p.click("#audio-settings");
