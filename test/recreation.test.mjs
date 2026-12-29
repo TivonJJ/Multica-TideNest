@@ -1,3 +1,5 @@
+import { activityModels } from "../public/activity-models.js";
+import { figure } from "../public/island.js";
 import { wildlife, trails } from "../public/wildlife.js";
 import { surfLevel } from "../public/radio.js";
 import { visitorBody } from "../public/visitor-body.js";
@@ -114,7 +116,19 @@ test("F 甩竿，提前收线和错过窗口均不得分，提竿后放流计数
   s.advance(p, 1.2, idle);
   assert.match(s.choices(p).f, /提竿/);
   rod();
+  assert.equal(s.activity.phase, "fight");
+  assert.equal(s.caught, 0);
+  let held = true;
+  for (let i = 0; i < 150 && s.activity.phase === "fight"; i++) {
+    if (s.activity.tension > 0.7) held = false;
+    if (s.activity.tension < 0.28) held = true;
+    s.advance(p, 0.05, held ? new Set(["KeyF"]) : idle);
+  }
+  assert.equal(s.activity.phase, "land");
+  assert.match(s.status(p), /银鲳/);
   assert.equal(s.caught, 1);
+  rod();
+  assert.match(s.status(p), /已放流/);
   assert.ok(s.use("r", p));
   assert.deepEqual(p, stops.fishing);
 });
@@ -213,4 +227,54 @@ test("下水、冲洗、打球和躺椅共用泳装，退出恢复自选造型",
     draw(p);
     assert.ok(casual.visible && !swim.visible);
   }
+});
+test("持续拉紧会断线，长时间不收线会脱钩，退出清除收线状态", () => {
+  for (const held of [true, false]) {
+    const s = recreation(
+      () => {},
+      () => 0.85,
+    );
+    const p = { ...stops.fishing };
+    s.use("e", p);
+    s.use("f", p);
+    assert.ok(s.activity.wait > 6);
+    s.advance(p, 7, idle);
+    s.use("f", p);
+    assert.equal(s.activity.fish.name, "蓝鳍鲹");
+    for (let j = 0; j < 100 && s.activity.phase === "fight"; j++)
+      s.advance(p, 0.1, held ? new Set(["KeyF"]) : idle);
+    assert.match(s.status(p), held ? /断了/ : /脱钩/);
+    assert.equal(s.caught, 0);
+    s.use("r", p);
+    assert.equal(s.activity, null);
+  }
+});
+
+test("游泳时水下的手向后推水，另一只手同时向前回臂", () => {
+  const scene = new T.Scene();
+  const swimmer = figure(scene, "visitor", defaultStyle(visitorProfile));
+  const draw = activityModels(scene);
+  const sample = (stroke) => {
+    swimmer.body.rotation.set(0, 0, 0, "YXZ");
+    swimmer.body.position.set(0, 0, 0);
+    draw(
+      {
+        collected: new Set(),
+        activity: {
+          type: "pool",
+          position: { x: 0, z: 0 },
+          stroke,
+          moving: true,
+        },
+      },
+      swimmer,
+      0.02,
+    );
+    return swimmer.limbs.map((l) => l.wrist.getWorldPosition(new T.Vector3()));
+  };
+  const before = sample(1.8),
+    after = sample(2.4);
+  assert.ok(before[0].y < before[1].y);
+  assert.ok(after[0].z > before[0].z);
+  assert.ok(after[1].z < before[1].z);
 });

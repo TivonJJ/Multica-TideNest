@@ -41,6 +41,20 @@ const path = require("node:path");
         });
     };
     await shot("entry");
+    assert.ok(await p.isHidden("#directions"));
+    await p.keyboard.down("e");
+    await p.waitForSelector("#chat:visible");
+    await p.hover("[data-tool=route]");
+    await shot("tools");
+    await p.keyboard.up("e");
+    await p.waitForSelector("#directions:visible");
+    await p.keyboard.press("g");
+    await p.waitForSelector("#directions", { state: "hidden" });
+    await p.keyboard.down("e");
+    await p.waitForSelector("#chat:visible");
+    await p.keyboard.press("Escape");
+    await p.keyboard.up("e");
+    assert.ok(await p.isHidden("#chat"));
     await p.keyboard.down("w");
     await p.keyboard.press("Space");
     await p.waitForFunction(
@@ -57,9 +71,14 @@ const path = require("node:path");
       ["terrace", "海景露台"],
     ]) {
       const selector = '[data-stop="' + stop + '"]';
+      await p.click("#route");
       await p.click(selector);
-      await p.waitForSelector(selector + "[aria-pressed=true]");
-      await p.waitForSelector(selector + "[aria-pressed=false]");
+      await p.waitForSelector(selector + "[aria-pressed=true]", {
+        state: "attached",
+      });
+      await p.waitForSelector(selector + "[aria-pressed=false]", {
+        state: "attached",
+      });
       assert.equal(await p.innerText("#location"), room);
       await shot(stop);
       console.log(stop, room);
@@ -111,6 +130,14 @@ const path = require("node:path");
         document.querySelector("#lookHint").textContent.includes("未锁定"),
     );
     if (await p.evaluate(() => !!document.pointerLockElement)) {
+      await p.keyboard.down("e");
+      await p.waitForSelector("#chat:visible");
+      await p.mouse.move(190, 307, { steps: 5 });
+      await p.waitForSelector("#chat .lit");
+      await p.mouse.move(190, 400, { steps: 5 });
+      await p.waitForFunction(() => !document.querySelector("#chat .lit"));
+      await p.keyboard.up("e");
+      assert.ok(await p.evaluate(() => !!document.pointerLockElement));
       await p.evaluate(() => document.exitPointerLock());
       console.log("指针锁定及释放检查通过");
     } else {

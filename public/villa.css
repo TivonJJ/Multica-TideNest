@@ -67,11 +67,20 @@ nav {
   gap: 2px;
 }
 .caption {
-  bottom: 17px;
-  text-align: center;
-  padding: 8px 25px;
+  top: 77px;
+  left: 16px;
+  transform: none;
+  text-align: left;
+  padding: 8px 15px;
+  border-radius: 16px;
+  background: #102d36a6;
+  color: white;
+  backdrop-filter: blur(10px);
   pointer-events: none;
   max-width: 96%;
+}
+.caption small {
+  color: #d5f5ea;
 }
 .caption strong {
   display: block;
@@ -230,8 +239,9 @@ footer {
     font-size: 12px;
   }
   .caption {
-    bottom: 5px;
-    padding: 4px 16px;
+    top: 55px;
+    left: 8px;
+    padding: 5px 12px;
   }
   .caption strong {
     font-size: 13px;
@@ -293,10 +303,9 @@ body:has(#viewport.expanded) {
 #viewport[data-view="house"]:not(.walking) #walk {
   display: block;
   position: absolute;
-  bottom: 100px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #126e65;
+  top: 76px;
+  right: 16px;
+  background: #105c53df;
   color: white;
   border-radius: 24px;
   padding: 10px 20px;
@@ -320,67 +329,209 @@ kbd {
 .tour button {
   pointer-events: auto;
 }
-#location,
-#leave,
-.directions {
-  box-shadow: 0 6px 20px #16433726;
-  border-radius: 22px;
-  padding: 10px 18px;
-  background: #fffef8ef;
-  white-space: nowrap;
+
+.tour [hidden] {
+  display: none !important;
 }
-#location,
-#visit {
+.tour {
+  --glass: rgba(10, 42, 47, 0.7);
+  --mint: #97f4cd;
+  color: #fff;
+}
+.tour
+  :is(
+    .compass,
+    .walkTools,
+    .directions,
+    #sportStatus,
+    #greet,
+    #bayActions button,
+    #lineGauge,
+    #reply
+  ) {
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 18px #0a323626;
+  border: 1px solid #ffffff26;
+  border-radius: 18px;
+}
+.compass,
+.walkTools {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  min-width: 0;
+}
+.tour :is(.compass, .walkTools) button {
+  color: white;
+  background: transparent;
+  border-radius: 17px;
+  white-space: nowrap;
+  padding: 8px 11px;
+}
+.tour :is(.compass, .walkTools) button:hover,
+.compass #route[aria-expanded="true"] {
+  background: #ffffff25;
+}
+#location {
+  color: var(--mint);
+  padding: 0 12px;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#location {
-  background: #104f49f2;
-  color: white;
+.tour kbd {
+  color: #ffe6b5;
+  border-color: #ffffff60;
+}
+.directions,
+.hints {
+  position: absolute;
+  top: 50px;
+  left: 0;
+  max-width: min(290px, 96%);
 }
 .directions {
-  width: max-content;
-  padding: 6px;
-  text-align: center;
-  max-width: 100%;
-  white-space: normal;
+  padding: 15px;
+  pointer-events: auto;
+  max-height: calc(100% - 56px);
+  overflow: auto;
+  z-index: 2;
 }
 .directions div {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 10px 0;
 }
 .directions button {
-  border-radius: 18px;
+  padding: 7px;
+  background: #ffffff18;
+  color: white;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.directions button:hover,
+.directions button[aria-pressed="true"] {
+  background: #287a70;
+}
 #visit {
-  max-width: 168px;
+  grid-column: 1/-1;
+  grid-row: 1;
+  color: var(--mint);
 }
 .directions small {
-  margin: 6px 10px 2px;
+  color: #d9ece6;
+}
+.hints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+#sportStatus,
+#greet,
+#bayActions button,
+#lineGauge,
+#reply {
+  color: white;
+  font-size: 13px;
+  padding: 7px 13px;
+  text-align: left;
+}
+#bayActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+#bayActions button:hover,
+#greet:hover {
+  background: #105b53ed;
+}
+#lineGauge {
+  width: 218px;
+}
+#lineGauge label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#lineGauge progress {
+  height: 9px;
+  flex: 1;
+  min-width: 0;
+  accent-color: #7fedc6;
+}
+#lineGauge label + label progress {
+  accent-color: #ffd073;
+}
+#lineGauge.warning label + label progress {
+  accent-color: #ff624f;
+}
+.tour:has(#directions:not([hidden])) .hints,
+.tour:has(#chat:not([hidden])) > :not(#chat),
+.tour:is(.resting, .playing) #reticle,
+.tour:has(#greet:not([hidden])) #reticle {
+  display: none;
+}
+#reply {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 85%;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
   #viewport[data-view="house"]:not(.walking) #walk {
-    bottom: 44px;
+    top: 54px;
+    right: 8px;
     padding: 6px 14px;
+  }
+  #viewport[data-view="house"] .caption {
+    max-width: calc(100% - 146px);
   }
   .walking .tour {
     inset: 10px;
     font-size: 12px;
+    gap: 4px;
   }
+  .tour :is(.compass, .walkTools) button {
+    padding: 7px 6px;
+  }
+  #location {
+    padding: 0 6px;
+  }
+  .walkTools {
+    flex-shrink: 0;
+  }
+  .tour kbd {
+    display: none;
+  }
+  .hints,
   .directions {
-    width: 100%;
-  }
-  .directions button {
-    padding: 6px 9px;
-  }
-  #visit {
-    max-width: 86px;
+    top: 40px;
   }
 }
-
+@media (max-width: 490px) {
+  .walking .tour {
+    flex-direction: column;
+    justify-content: flex-start;
+  }
+  .walkTools {
+    align-self: flex-end;
+  }
+  .compass {
+    max-width: 100%;
+  }
+  .directions,
+  .hints {
+    top: 76px;
+    max-height: calc(100% - 80px);
+  }
+}
 #reticle {
   position: absolute;
   left: 50%;
@@ -394,117 +545,93 @@ kbd {
     0 0 0 1px #16433777,
     0 1px 4px #163d3b50;
 }
-#chat,
-#reply {
+#chat {
+  width: min(438px, 88vmin);
+  aspect-ratio: 1;
   position: absolute;
   left: 50%;
-  bottom: 95px;
-  transform: translateX(-50%);
-}
-#chat,
-#greet,
-#reply {
-  width: max-content;
-  max-width: 100%;
-  text-align: center;
-  padding: 11px 18px;
-  border-radius: 22px;
-  background: #fffdf5f7;
-  box-shadow: 0 4px 20px #163d3b33;
-  overflow-wrap: anywhere;
-}
-#reply {
-  top: 9%;
-  bottom: auto;
-}
-#greet,
-#reply {
-  background: #104f49f2;
-  color: white;
-}
-#chat {
+  top: 50%;
+  transform: translate(-50%, -50%);
   pointer-events: auto;
+  border-radius: 50%;
+  backdrop-filter: blur(7px);
+  box-shadow:
+    0 0 0 100vmax #0a202a39,
+    0 12px 44px #0b292d55;
+  background: #062b3442;
+  container-type: inline-size;
 }
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: center;
-  margin: 8px 0;
-}
-.actions button {
-  background: #d6eee4;
-  color: #115447;
-  border-radius: 20px;
-}
-.actions button:hover:not(:disabled) {
-  color: white;
-  background: #126e65;
-}
-.actions button:disabled {
-  opacity: 0.45;
-}
-#dismiss {
-  background: #f3eee4;
-}
-.tour:has(#chat:not([hidden])) .directions {
-  visibility: hidden;
-}
-.tour:has(#chat:not([hidden])) #chat {
-  bottom: 0;
-}
-@media (max-width: 760px) {
-  #reply {
-    top: 16%;
-  }
-  .actions button {
-    padding: 7px 10px;
-  }
-}
-.tour:has(#reply:not([hidden])) .directions,
-.tour:has(#reply:not([hidden])) #reticle,
-.tour:has(#chat:not([hidden])) #reticle,
-.tour:has(#greet:not([hidden])) #reticle {
-  visibility: hidden;
-}
-#extra {
-  margin-top: 7px;
-  font-size: 12px;
-}
-#extra summary {
-  color: #60736f;
+#chat > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
   cursor: pointer;
 }
-#extra button {
-  background: #f9e9d7;
-  color: #814725;
+#chat > svg path {
+  fill: #0a2936bc;
+  stroke: #e1fff82e;
+  stroke-width: 0.4;
 }
-#chat {
-  max-height: 100%;
-  overflow: auto;
+#chat > svg .muted {
+  opacity: 0.6;
 }
-
-.walkTools,
-#bayActions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  justify-content: center;
+#chat > svg .lit {
+  fill: #86f2cadb;
+  stroke: #dffff3;
+  stroke-width: 0.8;
 }
-.walkTools button,
-#bayActions button {
+#chat button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  color: white;
+  padding: 0;
   white-space: nowrap;
-  border-radius: 22px;
-  box-shadow: 0 6px 20px #16433726;
+  font-size: 3.4cqw;
+  font-weight: 600;
 }
-.walkTools button:not([aria-pressed="true"]) {
-  background: #fffdf5f5;
+#chat button.lit {
+  color: #073935;
 }
-#bayActions {
-  width: max-content;
-  max-width: 100%;
+#chat button svg {
+  display: block;
+  margin: 0 auto 1cqw;
+  width: 6.7cqw;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-#bayActions button,
+#chat #dismiss {
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  background: #062e39d9;
+  border: 1px solid #ffffff40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+}
+#chat #partner {
+  font-size: 3cqw;
+  color: var(--mint);
+  max-width: 85%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#wheelChoice {
+  font-size: 4.7cqw;
+}
+#gestureHint {
+  font-weight: 400;
+  color: #f4ddad;
+  font-size: 2.75cqw;
+}
 #resume {
   background: #104f49f5;
   color: white;
@@ -598,38 +725,14 @@ kbd {
   background: #f5ead6;
 }
 @media (max-width: 760px) {
-  .walkTools {
-    justify-content: flex-end;
-    gap: 3px;
-    max-width: 64%;
-  }
-  .walkTools button,
-  #leave,
-  #location,
-  #bayActions button {
-    padding: 7px 9px;
-    font-size: 12px;
-  }
-  .walkTools kbd {
-    display: none;
-  }
   #bayNotice {
     top: 80px;
     padding: 10px 14px;
   }
   #inspection {
-    top: auto;
-    bottom: 0;
-    right: 50%;
-    transform: translateX(50%);
+    top: 12%;
   }
 }
-.tour.resting :is(.directions, #reticle),
-#bayActions[hidden],
-.tour:has(#chat:not([hidden])) #bayActions {
-  display: none;
-}
-
 .walking .tour button:focus:not(:focus-visible) {
   outline: none;
 }
@@ -671,36 +774,6 @@ kbd {
   white-space: nowrap;
 }
 
-.walkFooter {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-.tour.playing :is(.directions, #reticle) {
-  display: none;
-}
-#sportStatus {
-  text-align: center;
-  padding: 9px 16px;
-  background: #fffdf4f5;
-  color: #104f49;
-  border-radius: 24px;
-  font-weight: 600;
-  box-shadow: 0 4px 18px #14333126;
-}
-.tour.playing .walkFooter {
-  bottom: 8px;
-}
-@media (max-width: 760px) {
-  .directions small {
-    display: none;
-  }
-}
-
 #viewport:has(canvas.stunt) .tour > :not(#reply):not(#duel) {
   display: none;
 }
@@ -708,47 +781,111 @@ kbd {
   position: absolute;
   inset: 0;
 }
-#duel > div {
+
+#duel .score,
+#duel button {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 96%;
+  color: white;
   padding: 10px 16px;
-  text-align: center;
   border-radius: 18px;
-  box-shadow: 0 4px 20px #163d3b33;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px #14333128;
+  border: 1px solid #ffffff38;
 }
 #duel .score {
-  top: 4%;
-  background: #104f49f2;
-  color: white;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  width: min(360px, 64%);
   overflow-wrap: anywhere;
+}
+#duel strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--mint);
 }
 #duel span {
   display: block;
-  color: #ffdf99;
-  margin-top: 4px;
-  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  margin: 4px 0;
+}
+#duel progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  accent-color: #ffcd77;
+}
+#duel [data-exit] {
+  right: 0;
+  top: 2%;
+}
+#duel [data-start] {
+  left: 50%;
+  top: 49%;
+  transform: translate(-50%, -50%);
+  background: #105347ee;
+  padding: 15px 26px;
+  font-size: 17px;
 }
 #duel .moves {
-  bottom: 4%;
-  background: #fffdf5f7;
-  pointer-events: auto;
+  position: absolute;
+  right: 1%;
+  top: 48%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 12px;
 }
-#duel .actions {
-  margin-bottom: 0;
+#duel .moves button {
+  position: static;
+  text-align: left;
+  border-radius: 14px;
+  font-weight: bold;
 }
-#duel [data-move]:enabled,
-#duel [data-start] {
-  background: #126e65;
-  color: white;
+#duel small {
+  display: block;
+  font-size: 11px;
+  color: #c8dedc;
+  text-align: right;
 }
-@media (max-width: 520px) {
-  #duel button {
+#duel .counter,
+#duel .picked,
+#duel button:hover:not(:disabled) {
+  background: var(--mint);
+  color: #103635;
+  opacity: 1;
+}
+#duel :is(.counter, .picked, :hover) :is(kbd, small) {
+  color: inherit;
+}
+@media (max-width: 650px) {
+  #duel .moves {
+    top: 27%;
+    right: 50%;
+    transform: translate(50%, -50%);
+    display: flex;
+    gap: 5px;
+  }
+  #duel .moves button {
+    padding: 8px;
+    white-space: nowrap;
+  }
+  #duel small {
+    display: none;
+  }
+  #duel .score {
+    left: 0;
+    transform: none;
+    width: 78%;
     padding: 6px;
   }
-  #duel > div {
-    padding: 8px;
+  #duel span {
+    font-size: 13px;
+  }
+  #duel [data-exit] {
+    padding: 7px;
   }
 }

@@ -73,9 +73,14 @@ const path = require("node:path");
     };
     const go = async (stop) => {
       const button = "[data-stop=" + stop + "]";
+      await p.click("#route");
       await p.click(button);
-      await p.waitForSelector(button + "[aria-pressed=true]");
-      await p.waitForSelector(button + "[aria-pressed=false]");
+      await p.waitForSelector(button + "[aria-pressed=true]", {
+        state: "attached",
+      });
+      await p.waitForSelector(button + "[aria-pressed=false]", {
+        state: "attached",
+      });
       console.log(stop, await p.innerText("#location"));
     };
     await p.keyboard.press("m");

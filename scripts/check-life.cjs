@@ -71,9 +71,12 @@ const path = require("node:path");
     await p.selectOption("#members", { index: 2 });
     await p.click("button[data-view=house]");
     await p.click("#walk");
+    await p.click("#route");
     await p.click("#visit");
-    await p.waitForSelector("#visit[aria-pressed=true]");
-    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });
+    await p.waitForSelector("#visit[aria-pressed=false]", {
+      state: "attached",
+    });
     await p.waitForSelector("#greet:visible");
     assert.match(await p.innerText("#greet"), /林/);
     await p.keyboard.press("e");
@@ -81,10 +84,15 @@ const path = require("node:path");
     await shot("menu");
     await p.keyboard.press("Escape");
     await p.waitForSelector("#viewport[data-view=walk]");
+    await p.keyboard.down("e");
+    await p.waitForSelector("#chat:visible");
+    await p.hover("[data-gesture=cheer]");
+    await shot("wheel");
+    await p.keyboard.up("e");
+    await p.waitForSelector('#reply:text("谢谢鼓励")');
+    await p.waitForSelector("#reply", { state: "hidden" });
     for (const kind of ["wave", "shake", "cheer", "slap", "scold", "slam"]) {
       await p.click("#greet");
-      if (["slap", "scold", "slam"].includes(kind))
-        await p.click("#extra summary");
       await p.click('[data-gesture="' + kind + '"]');
       await p.waitForSelector("#reply:visible");
       console.log(kind, await p.innerText("#reply"));
@@ -98,7 +106,6 @@ const path = require("node:path");
     }
     await p.click("#greet");
     const extra = async (kind) => {
-      await p.click("#extra summary");
       await p.click('[data-gesture="' + kind + '"]');
     };
     await extra("slam");
@@ -111,6 +118,7 @@ const path = require("node:path");
     await p.waitForSelector("#duel:visible");
     await p.click("#duel [data-start]");
     await p.waitForSelector("#duel [data-move]:enabled");
+    await shot("duel-choice");
     await p.keyboard.press("1");
     await p.waitForSelector("#duel [data-move]:disabled");
     await p.waitForTimeout(380);
@@ -140,9 +148,12 @@ const path = require("node:path");
     agents[2].state = "idle";
     await send([agents[2].id, agents[3].id]);
     await p.waitForTimeout(400);
+    await p.click("#route");
     await p.click("#visit");
-    await p.waitForSelector("#visit[aria-pressed=true]");
-    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });
+    await p.waitForSelector("#visit[aria-pressed=false]", {
+      state: "attached",
+    });
     await p.waitForSelector('#location:text-is("会议室")');
     await p.waitForSelector("#greet:visible");
     assert.match(await p.innerText("#greet"), /林.*开会/);
@@ -156,17 +167,25 @@ const path = require("node:path");
     agents[2].state = "working";
     agents[2].work = [{ status: "running" }];
     await send();
+    await p.click("#route");
     await p.click("#visit");
-    await p.waitForSelector("#visit[aria-pressed=true]");
-    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });
+    await p.waitForSelector("#visit[aria-pressed=false]", {
+      state: "attached",
+    });
     await p.waitForSelector('#location:text-is("办公区")');
     await p.waitForSelector("#greet:visible");
     assert.match(await p.innerText("#greet"), /林.*工位/);
     await p.click("#greet");
     await extra("carry");
+    await p.click("#route");
     await p.click("[data-stop=pool]");
-    await p.waitForSelector("[data-stop=pool][aria-pressed=true]");
-    await p.waitForSelector("[data-stop=pool][aria-pressed=false]");
+    await p.waitForSelector("[data-stop=pool][aria-pressed=true]", {
+      state: "attached",
+    });
+    await p.waitForSelector("[data-stop=pool][aria-pressed=false]", {
+      state: "attached",
+    });
     await p.waitForSelector('#drink:text("抛进泳池")');
     await shot("poolside");
     agents[2].state = "idle";
@@ -181,9 +200,12 @@ const path = require("node:path");
     await shot("splash");
     await p.waitForSelector("#sportStatus", { state: "hidden" });
     await p.waitForSelector('#use:text("下水游泳")');
+    await p.click("#route");
     await p.click("#visit");
-    await p.waitForSelector("#visit[aria-pressed=true]");
-    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });
+    await p.waitForSelector("#visit[aria-pressed=false]", {
+      state: "attached",
+    });
     await p.waitForSelector('#location:text-is("会议室")');
     await p.waitForSelector("#greet:visible");
     assert.match(await p.innerText("#greet"), /林.*开会/);
