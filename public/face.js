@@ -2,6 +2,7 @@
 import * as T from "three";
 import { strand } from "./sculpt.js";
 
+const masks = new WeakMap();
 const faces = new Map(),
   skins = new Map(),
   features = new Map();
@@ -177,6 +178,7 @@ export function sculptFace(
   surface.name = "face";
   surface.castShadow = surface.receiveShadow = true;
   head.add(surface);
+  const first = head.children.length;
   const eyes = [];
   const ink = 0x3b1b1d;
   const line = (color, radius, points) =>
@@ -258,5 +260,152 @@ export function sculptFace(
       [0.045, mouthY + 0.012],
     ]);
   else addPatch(head, profile, 0, mouthY, 0.06, 0.054, 0.003, grin);
+  masks.set(head, {
+    profile,
+    hair,
+    accessory,
+    mouthY,
+    original: head.children.slice(first),
+    variants: new Map(),
+  });
   return eyes;
+}
+
+// Eyelids, brows and mouth sit on the same curved surface as the saved face.
+// Build only the expressions a character actually uses. Keep the original
+// meshes intact, including a custom smile and blink state.
+const surprise = enamel(`
+ if(length(p)>.9)discard;
+ col=mix(vec3(.98,.51,.49),vec3(.3,.072,.11),smoothstep(-.7,-.29,p.y));`);
+const drop = enamel(`
+ if(length(vec2(p.x*(1.15+max(0.,p.y)*2.),p.y))>.94)discard;
+ col=mix(vec3(.25,.71,.99),vec3(.92,.99,1.),dotMask(p-vec2(.22,-.32),.19));`);
+
+function expressionGroup({ profile, hair, accessory, mouthY }, kind) {
+  const mask = new T.Group();
+  mask.name = "reaction-" + kind;
+  const ink = 0x452129;
+  const line = (points, width = 0.009, tint = ink) =>
+    strand(
+      mask,
+      tint,
+      points.map(([x, y]) => [x, y, front(profile, x, y) - 0.006]),
+      width,
+    );
+  const { eyeX, eyeY: y } = profile;
+  const upset = kind === "hurt" || kind === "worried";
+  for (const s of [-1, 1]) {
+    const x = eyeX * s;
+    const trace = (points, width, color) =>
+      line(
+        points.map(([u, v]) => [x + s * u, y + v]),
+        width,
+        color,
+      );
+    if (kind === "hurt") {
+      trace(
+        [
+          [0.062, 0.044],
+          [-0.046, 0.006],
+          [0.066, -0.022],
+        ],
+        0.013,
+      );
+      addPatch(
+        mask,
+        profile,
+        x + s * 0.046,
+        y - 0.075,
+        0.022,
+        0.042,
+        0.008,
+        drop,
+      );
+    } else if (kind === "joy" || (kind === "wink" && s === 1)) {
+      trace(
+        [
+          [-0.064, -0.013],
+          [-0.032, 0.022],
+          [0.001, 0.032],
+          [0.039, 0.022],
+          [0.069, -0.011],
+        ],
+        0.013,
+      );
+    } else {
+      const size = kind === "shock" ? 0.089 : 0.078;
+      addPatch(mask, profile, x, y, size, size, 0.009, iris);
+      if (kind === "worried" && s === 1)
+        addPatch(
+          mask,
+          profile,
+          x + 0.104,
+          y + 0.044,
+          0.021,
+          0.045,
+          0.006,
+          drop,
+        );
+    }
+    const b =
+      accessory === "glasses" ? 0.164 : kind === "shock" ? 0.155 : 0.124;
+    trace(
+      upset
+        ? [
+            [-0.067, b + 0.032],
+            [-0.041, b + 0.005],
+            [0.018, b - 0.021],
+            [0.066, b - 0.028],
+          ]
+        : [
+            [-0.061, b - 0.008],
+            [-0.008, b + 0.018],
+            [0.037, b + 0.016],
+            [0.061, b - 0.004],
+          ],
+      0.01,
+      hair,
+    );
+  }
+  if (kind === "shock")
+    addPatch(mask, profile, 0, mouthY, 0.039, 0.056, 0.005, surprise);
+  else if (upset)
+    line(
+      [
+        [-0.06, mouthY - 0.024],
+        [-0.031, mouthY + 0.005],
+        [0, mouthY + 0.012],
+        [0.033, mouthY + 0.005],
+        [0.06, mouthY - 0.024],
+      ],
+      0.009,
+    );
+  else if (kind === "smile")
+    line(
+      [
+        [-0.067, mouthY + 0.019],
+        [-0.027, mouthY - 0.017],
+        [0.015, mouthY - 0.021],
+        [0.062, mouthY + 0.014],
+      ],
+      0.009,
+    );
+  else addPatch(mask, profile, 0, mouthY, 0.077, 0.068, 0.004, grin);
+  return mask;
+}
+
+export function reactFace(head, kind = null) {
+  const state = masks.get(head);
+  if (!state || state.kind === kind) return;
+  if (state.current) state.current.visible = false;
+  state.kind = kind;
+  for (const item of state.original) item.visible = !kind;
+  if (!kind) return;
+  if (!state.variants.has(kind)) {
+    const variant = expressionGroup(state, kind);
+    head.add(variant);
+    state.variants.set(kind, variant);
+  }
+  state.current = state.variants.get(kind);
+  state.current.visible = true;
 }

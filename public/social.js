@@ -1,3 +1,5 @@
+import { reactFace } from "./face.js";
+import { stuntStage, stuntDuration } from "./stunt.js";
 import * as T from "three";
 import { shapes } from "./island.js";
 import { aimedAt, faceAngle, angleDelta, labels } from "./villa-life.js";
@@ -9,8 +11,28 @@ const responses = {
   cheer: "谢谢鼓励，继续加油！",
   slap: "✦　哎哟！",
   scold: "＃？！　听到啦…",
+  slam: "晕乎乎……让我缓一缓！",
 };
-const mix = T.MathUtils.lerp;
+const mix = T.MathUtils.lerp,
+  step = T.MathUtils.smoothstep;
+
+export function expressionFor(action) {
+  if (!action) return null;
+  const { age, kind } = action;
+  if (kind === "slap")
+    return age < 0.39
+      ? null
+      : age < 0.63
+        ? "shock"
+        : age < 1.57
+          ? "hurt"
+          : "worried";
+  if (kind === "scold") return age < 0.52 ? "shock" : "worried";
+  if (kind === "wave") return age < 1.24 ? "wink" : "smile";
+  if (kind === "cheer") return "joy";
+  if (kind === "shake") return "smile";
+  return null;
+}
 
 function handRig(scene) {
   const hand = group(scene, 0, 0, 0);
@@ -29,6 +51,7 @@ function pose(v, camera, hand, action, dt, turn) {
   v.body.rotation.y += v.turn;
   v.swivel.rotation.y = m.phase === "desk" ? v.turn : 0;
   const { shoulder, elbow, wrist } = v.limbs[1];
+  v.limbs[0].shoulder.rotation.z = -0.18;
   shoulder.rotation.z = 0.18;
   elbow.rotation.z = 0;
   if (!action) return;
@@ -68,6 +91,17 @@ function pose(v, camera, hand, action, dt, turn) {
     v.head.rotation.y += recoil * 0.72;
     v.head.rotation.x += 0.11 * oscillation;
     for (const eye of v.eyes) eye.scale.y *= 1 - Math.abs(recoil);
+    if (kind === "slap") {
+      const palm = v.limbs[0],
+        w = step(age, 0.49, 0.89) * weight;
+      palm.shoulder.rotation.x = mix(palm.shoulder.rotation.x, 1.24, w);
+      palm.shoulder.rotation.z = mix(-0.18, -0.38, w);
+      palm.elbow.rotation.x = mix(palm.elbow.rotation.x, 1.86, w);
+      v.head.rotation.z -= 0.15 * w;
+    } else {
+      v.head.rotation.x -= 0.24 * weight;
+      v.head.rotation.y += 0.2 * oscillation;
+    }
     if (kind === "slap" && age < 0.72) {
       const spot = v.head.localToWorld(new T.Vector3(-0.29, -0.055, -0.32));
       const from = new T.Vector3(0.62, -0.31, -0.28)
@@ -124,6 +158,8 @@ export function socialControls({
   camera,
   canvas,
   getActors,
+  visitorStyle,
+  onGrab,
   enabled,
   reduce,
 }) {
@@ -133,6 +169,7 @@ export function socialControls({
     reply = $("reply"),
     hand = handRig(scene);
   const ray = new T.Raycaster();
+  let stage;
   let current,
     openId,
     action,
@@ -156,6 +193,8 @@ export function socialControls({
   }
   function reset() {
     if (openId) close();
+    if (current) reactFace(current.head);
+    canvas.classList.remove("stunt");
     action = null;
     current = null;
     hand.visible = false;
@@ -177,7 +216,10 @@ export function socialControls({
     $("partner").textContent =
       current.agent.name + " · " + labels[current.motion.phase];
     const shake = !holding && canShake(current);
-    chat.querySelector('[data-gesture="slap"]').disabled = holding;
+    for (const button of chat.querySelectorAll(
+      '[data-gesture="slap"],[data-gesture="slam"],[data-gesture="carry"]',
+    ))
+      button.disabled = holding;
     chat.querySelector('[data-gesture="shake"]').disabled = !shake;
     $("gestureHint").textContent = holding
       ? "请先放下咖啡再做手部接触动作"
@@ -193,6 +235,15 @@ export function socialControls({
       const kind = button.dataset.gesture,
         v = target();
       if (v && v.agent.id === openId && (kind !== "shake" || canShake(v))) {
+        if (kind === "carry") {
+          close();
+          onGrab(v);
+          return;
+        }
+        if (kind === "slam") {
+          stage ??= stuntStage();
+          stage.start(visitorStyle(), v.style);
+        }
         action = { kind, id: openId, age: 0 };
         reply.textContent = v.agent.name + "　" + responses[kind];
         reply.hidden = false;
@@ -210,13 +261,16 @@ export function socialControls({
       action.age += dt;
       if (
         action.id !== id ||
-        action.age > 2.15 ||
+        action.age > (action.kind === "slam" ? stuntDuration : 2.15) ||
         (action.kind === "shake" && !canShake(current))
       ) {
         action = null;
         reply.hidden = true;
       }
     }
+    canvas.classList.toggle("stunt", action?.kind === "slam");
+    if (action?.kind === "slam")
+      stage.frame(reduce.matches ? 2.48 : action.age, camera.aspect);
     hint.hidden = !current || !!openId || !!action;
     if (!hint.hidden) {
       const label =
@@ -224,13 +278,16 @@ export function socialControls({
       if (hint.textContent !== label) hint.textContent = label;
     }
     for (const v of getActors()) {
-      v.head.rotation.z = 0;
+      const reaction = v === current ? action : null;
+      reactFace(v.head, expressionFor(reaction));
       if (v.turn || v === current || v.gesturing) {
         pose(
           v,
           camera,
           hand,
-          v === current && action && !reduce.matches ? action : null,
+          reaction && reaction.kind !== "slam" && !reduce.matches
+            ? reaction
+            : null,
           reduce.matches ? 1 : dt,
           v === current,
         );
@@ -244,6 +301,12 @@ export function socialControls({
     reset,
     open,
     close,
+    get stage() {
+      return action?.kind === "slam" ? stage : null;
+    },
+    get online() {
+      return enabled();
+    },
     get menu() {
       return !!openId;
     },

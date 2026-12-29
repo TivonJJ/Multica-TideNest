@@ -682,3 +682,7 @@ kbd {
     display: none;
   }
 }
+
+#viewport:has(canvas.stunt) .tour > :not(#reply) {
+  display: none;
+}
