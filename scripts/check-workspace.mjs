@@ -1,5 +1,6 @@
 // Deliberately no HTTP listener, raw JSON output, or local workspace cache.
 import { reader, records, issuePages, taskPages } from "../readonly.mjs";
+import { report } from "./workspace-report.mjs";
 import { createDemoCli } from "../demo.mjs";
 
 async function check(read) {
@@ -31,19 +32,19 @@ async function check(read) {
 }
 const live = process.argv.includes("--live");
 try {
+  const summary = {
+    mode: live ? "read-only" : "demo",
+    ...(await check(live ? reader() : createDemoCli())),
+  };
   console.log(
-    JSON.stringify(
-      {
-        mode: live ? "read-only" : "demo",
-        ...(await check(live ? reader() : createDemoCli())),
-      },
-      null,
-      2,
-    ),
+    process.argv.includes("--html")
+      ? report(summary)
+      : JSON.stringify(summary, null, 2),
   );
 } catch (e) {
   const safe = [
     "未找到 Multica CLI",
+    "当前 CLI 配置未指定服务器，请检查 MULTICA_PROFILE",
     "Multica 读取超时",
     "Multica 需要登录",
     "Multica 读取失败",
