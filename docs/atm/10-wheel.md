@@ -1,6 +1,6 @@
 # 10 · 漫游轮盘、钓鱼与擂台
 
-从形象工作室按 **5** 进入漫游。预览和漫游的底部都留给场景。左上角显示位置、带路入口和当前可用的动作。右上角保留视角、电台、退出和工作通知。
+从形象工作室按 **I** 进入漫游。预览和漫游的底部都留给场景。右上角的指南针可以带路，悬停显示当前位置。旁边的轮盘可打开动作菜单。
 
 ## 动作轮盘
 
@@ -37,7 +37,7 @@
 启动 `DEMO=1 HOST=127.0.0.1 PORT=3157 npm start` 后，在另一终端依次运行以下脚本。
 
 ```sh
-export NODE_PATH="$(npm root -g)" PORT=3157 HEADED=1
+export NODE_PATH="$(npm root -g)" PORT=3157 HEADED=0
 node scripts/check-walk.cjs
 node scripts/check-villa.cjs
 node scripts/check-bay.cjs

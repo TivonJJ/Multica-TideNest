@@ -231,8 +231,7 @@ export function skyControls(model, redraw) {
     redraw();
   }
   for (const el of [time, weather, sound]) el.onchange = update;
-  for (const id of ["skyLabel", "walkSky"])
-    $(id).onclick = () => $("skyPanel").showModal();
+
   for (const name of ["focus", "blur", "visibilitychange"])
     window.addEventListener(name, update);
   setInterval(() => {

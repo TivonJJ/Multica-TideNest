@@ -1,3 +1,4 @@
+import { icon, settings } from "./coastal-ui.js";
 import { ground } from "./bay.js";
 import { roundtable } from "./roundtable.js";
 import { followUp } from "./follow-up.js";
@@ -32,10 +33,28 @@ const $ = (id) => document.getElementById(id);
 const host = $("viewport");
 const homeView = document.documentElement.classList.contains("home");
 const panel = $("officePanel");
-if (homeView) {
-  panel.popover = "auto";
-  host.append($("villaTools"));
-}
+if (homeView) panel.popover = "auto";
+document
+  .querySelector(homeView ? ".studioLink" : "#studioLink")
+  .setAttribute("aria-current", "page");
+const bindPreferences = settings(true);
+for (const args of [
+  ["walk", "walk", "沉浸漫游 · I"],
+  ["expand", "expand", "放大场景"],
+  ["panelToggle", "members", "成员与工位"],
+  ["briefs", "bell", "消息中心"],
+  ["gather", "meeting", "海景会议室"],
+  ["studioMix", "radio", "潮汐电台 · M"],
+  ["sceneSettings", "gear", "系统设置"],
+  ["route", "route", "别墅入口 · 带路 G"],
+  ["openWheel", "wheel", "动作轮盘 · E"],
+  ["walkNames", "members", "显示头顶姓名"],
+  ["perspective", "camera", "第三人称 · V"],
+  ["leave", "exit", "退出漫游 · I / Esc"],
+  ["walkSettings", "gear", "系统设置"],
+  ["soundButton", "radio", "潮汐电台 · M"],
+])
+  icon(...args);
 function initRenderer() {
   try {
     return new T.WebGLRenderer({ antialias: true });
@@ -67,7 +86,7 @@ orbit.addEventListener("change", () => {
 function expand(on) {
   host.classList.toggle("expanded", on);
   $("expand").setAttribute("aria-pressed", String(on));
-  $("expand").textContent = on ? "收起" : "放大";
+  icon("expand", on ? "shrink" : "expand", on ? "收起场景 · Esc" : "放大场景");
 }
 $("expand").onclick = () => expand(!host.classList.contains("expanded"));
 window.addEventListener("keydown", (e) => {
@@ -312,10 +331,9 @@ const meeting = roundtable({
   renderBoard,
   redraw: () => (invalidate = true),
 });
-$("skyLabel").addEventListener("click", () => {
-  if (!inVilla()) view("house");
-});
-$("walkSky").addEventListener("click", () => walk.forTalk());
+bindPreferences();
+for (const id of ["walkSky", "walkSettings", "soundButton"])
+  $(id).addEventListener("click", () => walk.forTalk());
 const picking = villaPicking({
   host,
   scene,
@@ -798,6 +816,7 @@ let meetings = [],
   initial = true,
   scope = "";
 function connection() {
+  $("connection").classList.toggle("offline", !connected || !!stale);
   $("connection").textContent = connected
     ? scope + (stale ? " · 快照过期" : "") + " · " + agents.length + " 人"
     : "连接中断，等待重连";

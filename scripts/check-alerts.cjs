@@ -2,7 +2,10 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 async function check() {
-  const browser = await chromium.launch({ args: ["--mute-audio"] });
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--mute-audio"],
+  });
   try {
     const context = await browser.newContext();
     const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
@@ -15,7 +18,10 @@ async function check() {
       window.tones = [];
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function (...args) {
-        window.tones.push(this.frequency.value);
+        window.tones.push({
+          at: performance.timeOrigin + performance.now(),
+          frequency: this.frequency.value,
+        });
         return start.apply(this, args);
       };
       window.EventSource = class {
@@ -35,7 +41,10 @@ async function check() {
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base + "/#v=work");
       await page.waitForSelector(".need");
-      assert.equal(await page.locator("#audio-settings").innerText(), "静音");
+      assert.equal(
+        await page.getAttribute("#audio-toggle", "aria-pressed"),
+        "false",
+      );
       assert.equal(await page.locator("#event-note").innerText(), "");
       await page.focus("#audio-settings");
       await page.keyboard.press("Enter");
@@ -50,10 +59,12 @@ async function check() {
     }
     const a = await open(),
       b = await open();
+    // Different tabs may win the two Web Locks. Compare playback in time order.
     const tones = async () =>
-      (
-        await Promise.all(pages.map((p) => p.evaluate(() => window.tones)))
-      ).flat();
+      (await Promise.all(pages.map((p) => p.evaluate(() => window.tones))))
+        .flat()
+        .sort((a, b) => a.at - b.at)
+        .map((tone) => tone.frequency);
     assert.deepEqual(await tones(), []);
     let t = Date.parse(snapshot.updatedAt);
     async function send() {

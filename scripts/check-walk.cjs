@@ -6,6 +6,7 @@ const path = require("node:path");
   const headed = process.env.HEADED === "1";
   const browser = await chromium.launch({
     headless: !headed,
+    channel: "chromium",
     args: headed ? [] : ["--enable-unsafe-swiftshader"],
   });
   try {
@@ -28,7 +29,7 @@ const path = require("node:path");
     await p.selectOption("#members", { index: 2 });
     const member = await p.inputValue("#members");
     await p.focus("#members");
-    await p.keyboard.press("5");
+    await p.keyboard.press("i");
     await wait("one");
     await p.click("button[data-view=house]");
     await wait("house");
@@ -92,7 +93,7 @@ const path = require("node:path");
     assert.equal(await p.inputValue("#members"), member);
     await p.click("button[data-view=face]");
     await wait("face");
-    await p.keyboard.press("5");
+    await p.keyboard.press("i");
     await wait("walk");
     await p.mouse.move(350, 260);
     await p.mouse.down();

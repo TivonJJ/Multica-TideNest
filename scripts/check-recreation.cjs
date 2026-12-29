@@ -6,6 +6,7 @@ const path = require("node:path");
   const headed = process.env.HEADED === "1";
   const browser = await chromium.launch({
     headless: !headed,
+    channel: "chromium",
     args: ["--mute-audio", ...(headed ? [] : ["--enable-unsafe-swiftshader"])],
   });
   try {
@@ -57,7 +58,7 @@ const path = require("node:path");
     });
     await p.goto(url + "/villa.html");
     await p.waitForSelector("#viewport[data-view=one]");
-    await p.keyboard.press("5");
+    await p.keyboard.press("i");
     const shot = async (name) => {
       await p.waitForTimeout(420);
       if (process.env.SHOTS)
@@ -94,6 +95,7 @@ const path = require("node:path");
       await ready(label);
     };
     await press("m");
+    await p.click('button[data-section="audio"]');
     await p.check("#ambience");
     await p.click("#closeMix");
     await go("pool");

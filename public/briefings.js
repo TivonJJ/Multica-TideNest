@@ -85,7 +85,13 @@ export function briefings({
     const demo = queue.filter((i) => i.demo);
     const count = messages.count + demo.length;
     for (const id of ["briefs", "walkBriefs"]) {
-      $(id).textContent = "消息" + (count ? " · " + count : "");
+      if (id === "briefs") {
+        $(id).dataset.count = count > 99 ? "99+" : String(count);
+        $(id).setAttribute(
+          "aria-label",
+          "消息中心" + (count ? " · " + count + " 条未读" : ""),
+        );
+      } else $(id).textContent = "消息" + (count ? " · " + count : "");
       $(id).classList.toggle("hasNews", count > 0);
     }
     if (

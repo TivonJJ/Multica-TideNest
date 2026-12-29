@@ -6,6 +6,7 @@ const path = require("node:path");
   const headed = process.env.HEADED === "1";
   const browser = await chromium.launch({
     headless: !headed,
+    channel: "chromium",
     args: ["--mute-audio", ...(headed ? [] : ["--enable-unsafe-swiftshader"])],
   });
   try {
@@ -89,6 +90,7 @@ const path = require("node:path");
     await p.waitForFunction(() => window.played.includes("latte.mp3"));
     await p.selectOption("#station", "cove");
     await p.waitForFunction(() => window.played.includes("cove.mp3"));
+    await p.click('button[data-section="audio"]');
     for (const id of ["swim", "reel"]) {
       await p.selectOption("#audition", id);
       await p.click("#tryFx");

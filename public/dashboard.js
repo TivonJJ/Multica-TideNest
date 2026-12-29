@@ -1,10 +1,18 @@
 import { alerts } from "./alerts.js";
-const notifyEvents = alerts();
+import { teamCharts, planCharts } from "./team-charts.js";
+import { settings, glyph } from "./coastal-ui.js";
 import { dashboard, success, failure } from "./metrics.js";
 import { home } from "./entry.js";
+const bindPreferences = settings(false);
+const notifyEvents = alerts();
+bindPreferences();
 const $ = (id) => document.getElementById(id);
-$("home").onclick = () => { location.href = home; };
-$("villa").onclick = () => { location.href = "/villa.html"; };
+$("home").onclick = () => {
+  location.href = home;
+};
+$("villa").onclick = () => {
+  location.href = "/villa.html";
+};
 const esc = (x) =>
   String(x ?? "").replace(
     /[&<>"']/g,
@@ -14,6 +22,7 @@ const esc = (x) =>
       ],
   );
 const labels = {
+  unknown: "未知",
   running: "执行中",
   queued: "排队",
   pending: "排队",
@@ -30,19 +39,22 @@ const labels = {
   canceled: "已取消",
 };
 const status = (r) =>
-  r.type === "issue" && r.status === "done"
-    ? "已完成"
-    : success.has(r.status)
-      ? "成功"
-      : failure.has(r.status)
-        ? "失败"
-        : (labels[r.status] ?? "未知");
+  r.type === "schedule" && r.status === "active"
+    ? "已启用"
+    : r.type === "issue" && r.status === "done"
+      ? "已完成"
+      : success.has(r.status)
+        ? "成功"
+        : failure.has(r.status)
+          ? "失败"
+          : (labels[r.status] ?? "未知");
 const tone = (r) =>
   r.status === "blocked" || failure.has(r.status)
     ? "bad"
     : r.status === "in_review"
       ? "warn"
-      : success.has(r.status) || r.status === "running"
+      : success.has(r.status) ||
+          ["running", "active", "working"].includes(r.status)
         ? "good"
         : "";
 const date = (t) =>
@@ -100,7 +112,7 @@ const title = (r) =>
         ? "对话"
         : r.type === "agent"
           ? "暂无执行"
-          : (r.issueId ?? "任务执行")),
+          : "任务执行"),
   ]
     .filter(Boolean)
     .join(" ");
@@ -113,30 +125,129 @@ function navigate(v, extra = {}) {
   const q = new URLSearchParams({ v, ...extra });
   location.hash = q.toString();
 }
+let slices;
+function slice(id, label, items) {
+  slices.set(id, { label, items });
+  return `data-filter="${esc(id)}" aria-pressed="${filter === id}"`;
+}
+function cards(items) {
+  return (
+    '<div class="metrics">' +
+    items
+      .map(
+        ([key, label, list, display, color, icon]) =>
+          `<button ${slice(key, label, list)} class="${color}"><span>${glyph(icon)}</span><div>${label}<strong>${display}</strong></div></button>`,
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function bars(bins, agenda) {
+  const max = Math.max(1, ...bins.map((h) => h.rows.length));
+  return `<div class="bars">${bins
+    .map(({ start, rows, failed = 0 }, i) => {
+      const time = date(new Date(start).toISOString());
+      const label = agenda
+        ? time +
+          " – " +
+          date(new Date(start + 3 * 3600_000).toISOString()).slice(-5)
+        : time + " 执行结果";
+      const tip =
+        label +
+        " · " +
+        rows.length +
+        (agenda ? " 项" : " 次，失败 " + failed + " 次");
+      return `<button ${slice(agenda ? "slot:" + i : String(start), label, rows)} title="${tip}" aria-label="${tip}">
+      <small>${rows.length || "·"}</small>
+      <i class="completed" style="height:${(80 * (rows.length - failed)) / max}px"></i><i class="failed" style="height:${(80 * failed) / max}px"></i>
+      <small>${agenda ? time.slice(-5) : time.slice(-5, -3)}</small></button>`;
+    })
+    .join("")}</div>`;
+}
+function agendaSummary() {
+  const { all, active, paused, upcoming, bins } = planCharts(
+    rows.filter((r) => r.type === "schedule"),
+    data.updatedAt,
+  );
+  return (
+    cards([
+      ["plans", "全部日程", all, all.length, "blue", "calendar"],
+      ["active", "已启用", active, active.length, "good", "check"],
+      ["upcoming", "未来 24 小时", upcoming, upcoming.length, "warn", "clock"],
+      ["paused", "已暂停", paused, paused.length, "bad", "pause"],
+    ]) +
+    `<div class="panels agenda">
+ <section><h2>触发分布<small>未来 24 小时 · 每 3 小时</small></h2>${bars(bins, true)}
+ <small>按每项日程的下次触发统计 · ${date(data.updatedAt)} 起</small></section>
+ <section><h2>即将执行<small>未来 24 小时</small></h2><div class="queue">${upcoming.map((r) => `<div><time>${date(r.nextRunAt)}</time>${link(r)}<span>${esc(name(r))}</span></div>`).join("") || "暂无即将触发的日程"}</div></section></div>`
+  );
+}
 function summary() {
-  const n = (s) => m.needs.filter((i) => i.status === s).length;
-  const max = Math.max(1, ...m.hours.map((h) => h.rows.length));
-  const cards = [
-    [
-      "running",
-      "正在执行",
-      m.workers + " 人 / " + m.running.length + " 次",
-      "good",
-    ],
-    ["blocked", "当前阻塞", n("blocked") + " 项", "bad"],
-    ["in_review", "待评审", n("in_review") + " 项", "warn"],
-    [
-      "today",
-      "今日成功",
-      m.today.length ? m.won + " / " + m.today.length : "—",
-      "",
-    ],
-  ];
+  slices = new Map();
+  if (tab() === "agenda") {
+    $("summary").innerHTML = agendaSummary();
+    return;
+  }
+  const needs = (status) => m.needs.filter((r) => r.status === status);
+  const members = rows.filter((r) => r.type === "agent");
+  const { states, groups } = teamCharts(members, m.running);
+  const colors = {
+    working: "#16aa90",
+    idle: "#79b6dd",
+    blocked: "#f07b59",
+    offline: "#b6c4bd",
+    unknown: "#c797cc",
+  };
+  let offset = 0;
+  const segments = [...states].map(([state, list]) => {
+    const start = offset;
+    offset += (list.length * 100) / (members.length || 1);
+    return colors[state] + " " + start + "% " + offset + "%";
+  });
   $("summary").innerHTML =
-    `<div class="metrics">${cards.map(([k, l, v, c]) => `<button data-filter="${k}">${l}<strong class="${c}">${v}</strong></button>`).join("")}</div>
- <div class="split"><section><h2>需要介入 · ${m.needs.length}</h2>${m.needs.map((r) => `<div class="need">${badge(r)}${link(r)}<span>${esc(name(r))}</span><small>${elapsed(r.since)}</small></div>`).join("") || "当前没有待介入事项"}</section>
- <section><h2>执行结果 <small>近 12 小时 · <span class="good">成功</span> / <span class="bad">失败</span></small></h2>
- <div class="bars">${m.hours.map((h) => `<button data-filter="${h.start}" title="${date(new Date(h.start).toISOString())} · 共 ${h.rows.length} 次，失败 ${h.failed} 次"><small>${h.rows.length}/${h.failed}</small><i style="height:${(60 * h.failed) / max}px"></i><i style="height:${(60 * (h.rows.length - h.failed)) / max}px"></i>${date(new Date(h.start).toISOString()).slice(-5, -3)}</button>`).join("")}</div><small>柱顶为总数 / 失败数 · 按完成时间</small></section></div>`;
+    cards([
+      [
+        "running",
+        "正在执行",
+        m.running,
+        m.workers + " 人 <small>/ " + m.running.length + " 次</small>",
+        "good",
+        "members",
+      ],
+      [
+        "blocked",
+        "当前阻塞",
+        needs("blocked"),
+        needs("blocked").length + " 项",
+        "bad",
+        "alert",
+      ],
+      [
+        "in_review",
+        "待评审",
+        needs("in_review"),
+        needs("in_review").length + " 项",
+        "warn",
+        "clock",
+      ],
+      [
+        "today",
+        "今日成功",
+        m.today,
+        m.today.length
+          ? m.won + " <small>/ " + m.today.length + " 次</small>"
+          : "—",
+        "blue",
+        "check",
+      ],
+    ]) +
+    `<div class="panels">
+ <section><h2>成员状态</h2><div class="distribution">
+ <div class="donut" style="background:${members.length ? "conic-gradient(" + segments.join(",") + ")" : "#e3efea"}"><strong>${members.length}<small>成员</small></strong></div>
+ <div class="stateLegend">${[...states].map(([state, list]) => `<button ${slice("people:" + state, labels[state], list)}><i style="background:${colors[state]}"></i>${labels[state]} <b>${list.length}</b></button>`).join("")}</div></div></section>
+ <section><h2>小队负载<small>执行人数 / 成员</small></h2><div class="squads">${groups.map(({ squad, rows, busy }) => `<button ${slice("squad:" + squad, squad || "未分组", rows)}><span>${esc(squad || "未分组")}</span><b>${busy} / ${rows.length}</b><i style="--load:${(100 * busy) / rows.length}%"></i></button>`).join("") || "暂无成员"}</div></section>
+ <section><h2>近 12 小时执行结果<small><span class="good">● 成功</span>　<span class="bad">● 失败</span></small></h2>${bars(m.hours, false)}</section></div>
+ <section class="attention"><h2>需要介入<small>${m.needs.length} 项</small></h2><div class="needs">${m.needs.map((r) => `<div class="need">${badge(r)}${link(r)}<span>${esc(name(r))}</span><small>${elapsed(r.since)}</small></div>`).join("") || "当前没有待介入事项"}</div></section>`;
 }
 function options(id, all, items) {
   const el = $(id),
@@ -160,16 +271,8 @@ function list() {
   const runs = rows.filter((r) => r.type === "run"),
     issues = rows.filter((r) => r.type === "issue");
   let show;
-  if (filter === "today") show = m.today;
-  else if (filter === "running") show = m.running;
-  else if (filter === "blocked" || filter === "in_review")
-    show = m.needs.filter((r) => r.status === filter);
-  else if (filter)
-    show = m.hours.find((h) => String(h.start) === filter)?.rows ?? [];
-  else if (agenda)
-    show = rows
-      .filter((r) => r.type === "schedule")
-      .sort((a, b) => Date.parse(a.nextRunAt) - Date.parse(b.nextRunAt));
+  if (filter && slices.has(filter)) show = slices.get(filter).items;
+  else if (agenda) show = slices.get("plans").items;
   else if (v === "output") show = issues.filter((r) => r.status === "done");
   else if (v === "history") show = runs;
   else if (v === "activity") show = [...runs, ...issues].filter((r) => when(r));
@@ -199,10 +302,11 @@ function list() {
   );
   const current =
     !filter && !["history", "activity", "output", "agenda"].includes(v);
+  const people = filter.startsWith("squad:") || filter.startsWith("people:");
   $("results").innerHTML =
-    `<div class="meta">${filter ? `<button data-filter="">清除筛选 ×</button> ` : ""}${show.length} 条 · ${agenda ? "下次触发 ↑" : current ? `排队 ${m.queued.length} · 派发中 ${m.dispatched.length}` : "按时间 ↓"}</div>
- <table><thead><tr><th>负责人</th><th>${agenda ? "日程" : "任务"}</th><th>状态</th><th class="extra">${v === "output" ? "交付链接" : "最近进展"}</th><th>${agenda ? "下次触发" : current ? "执行时长" : "时间"}</th></tr></thead>
- <tbody>${show.map((r) => `<tr data-key="${esc(key(r))}"><td>${esc(person(r)?.emoji)} ${esc(name(r))}</td><td>${link(r)}</td><td>${badge(r)}</td><td class="extra">${esc(v === "output" ? "未关联" : (r.now ?? "—"))}</td><td>${current ? (r.status === "running" ? elapsed(r.startedAt) : "—") : date(when(r))}</td></tr>`).join("")}</tbody></table>${show.length ? "" : "<p>暂无匹配记录</p>"}`;
+    `<div class="meta">${filter ? `<button data-filter="">${esc(slices.get(filter)?.label)} ×</button> ` : ""}${show.length} 条 · ${agenda ? "下次触发 ↑" : current ? `排队 ${m.queued.length} · 派发中 ${m.dispatched.length}` : people ? "成员" : "按时间 ↓"}</div>
+ <table><thead><tr><th>负责人</th><th>${agenda ? "日程" : people ? "所属小队" : "任务"}</th><th>状态</th><th class="extra">${v === "output" ? "交付链接" : agenda ? "上次执行" : "最近进展"}</th><th>${agenda ? "下次触发" : current ? "执行时长" : people ? "当前任务" : "时间"}</th></tr></thead>
+ <tbody>${show.map((r) => `<tr data-key="${esc(key(r))}"><td>${esc(person(r)?.emoji)} ${esc(name(r))}</td><td>${people ? `<button class="item" data-key="${esc(key(r))}">${esc(r.squad || "未分组")}</button>` : link(r)}</td><td>${badge(r)}</td><td class="extra">${esc(v === "output" ? "未关联" : agenda ? (r.lastRunAt ? date(r.lastRunAt) + (r.lastRun ? " · " + status(r.lastRun) : "") : "—") : (r.now ?? r.work?.[0]?.about ?? "—"))}</td><td>${agenda ? (r.status === "active" && r.nextRunAt ? date(r.nextRunAt) : "—") : people ? r.work.length : current ? (r.status === "running" ? elapsed(r.startedAt) : "—") : date(when(r))}</td></tr>`).join("")}</tbody></table>${show.length ? "" : "<p>暂无匹配记录</p>"}`;
 }
 function detail(r) {
   const d = $("detail");
@@ -228,7 +332,7 @@ function detail(r) {
     .sort((a, b) => Date.parse(b[0]) - Date.parse(a[0]))
     .slice(0, 3);
   d.innerHTML = `<button id="close">关闭 ×</button>${badge(r)}<h2>${esc(title(r))}</h2><p>负责人　${esc(name(r))}</p><p>${esc(r.now ?? "")}</p>
- ${r.nextRunAt ? "下次触发 " + date(r.nextRunAt) : ""}
+ ${r.type === "schedule" ? `<p>下次触发　${r.status === "active" && r.nextRunAt ? date(r.nextRunAt) : "—"}</p><p>上次执行　${r.lastRunAt ? date(r.lastRunAt) : "—"} ${r.lastRun ? badge(r.lastRun) : ""}</p>` : ""}
  <button id="locate" ${person(r) ? "" : "disabled"}>${person(r) ? "在别墅定位" : "未关联成员，无法定位"}</button>
  ${person(r) ? '<button id="customize">设置形象</button>' : ""}
  <h3>最近事件</h3>${events.map(([t, s]) => `<p>${date(t)}　${s}</p>`).join("") || "暂无时间记录"}
@@ -238,9 +342,10 @@ function detail(r) {
     $("close").focus({ preventScroll: true });
   }
   $("close").onclick = closeDetail;
-  if ($("customize")) $("customize").onclick = () => {
-    location.href = "/villa.html#" + encodeURIComponent(r.agentId);
-  };
+  if ($("customize"))
+    $("customize").onclick = () => {
+      location.href = "/villa.html#" + encodeURIComponent(r.agentId);
+    };
   $("locate").onclick = () => {
     if (tab() === "3d") {
       office?.focus(r.agentId);
@@ -327,7 +432,10 @@ function render(route = false, events = []) {
     (data.partial ? " · 部分记录" : "");
   $("board").hidden = scene;
   $("studio").hidden = !scene;
-  $("summary").hidden = $("tabs").hidden = agenda;
+  $("boardTitle").textContent = agenda ? "团队日程" : "团队看板";
+  document.title =
+    (scene ? "办公室预览" : $("boardTitle").textContent) + " · ATM";
+  $("tabs").hidden = agenda;
   document
     .querySelectorAll("[data-tab]")
     .forEach((b) =>
@@ -363,7 +471,16 @@ function render(route = false, events = []) {
     return;
   }
   office?.setPaused(true);
+  const offsets = [".squads", ".queue", ".needs"].map((selector) => [
+    selector,
+    document.querySelector(selector)?.scrollTop,
+  ]);
   summary();
+  for (const [selector, top] of offsets) {
+    const group = document.querySelector(selector);
+    if (group && top) group.scrollTop = top;
+  }
+  if (filter && !slices.has(filter)) filter = "";
   list();
 }
 function reset() {
@@ -381,27 +498,32 @@ document.addEventListener("click", (e) => {
     backFocus = b.dataset.key;
     const q = params();
     q.set("item", backFocus);
-    history.replaceState(null, "", "#" + q);
+    history.replaceState({ filter }, "", "#" + q);
     detail(rows.find((r) => key(r) === b.dataset.key));
   } else {
     reset();
     if (b.dataset.filter) {
-      const v = ["running", "blocked", "in_review"].includes(b.dataset.filter)
-        ? "work"
-        : "history";
+      const v =
+        tab() === "agenda"
+          ? "agenda"
+          : b.dataset.filter === "today" || /^\d+$/.test(b.dataset.filter)
+            ? "history"
+            : "work";
       history.replaceState(null, "", "#v=" + v);
       detail(null);
     }
     filter = b.dataset.filter;
+    history.replaceState({ filter }, "");
     render();
-    $("results").scrollIntoView({ block: "nearest" });
+    if ($("results").getBoundingClientRect().top > innerHeight - 150)
+      document.querySelector(".tools").scrollIntoView({ block: "start" });
   }
 });
 function closeDetail() {
   const q = params();
   q.set("v", tab());
   for (const k of ["a", "s", "item"]) q.delete(k);
-  history.replaceState(null, "", "#" + q);
+  history.replaceState({ filter }, "", "#" + q);
   detail(null);
   document
     .querySelector("button[data-key=" + CSS.escape(backFocus ?? "none") + "]")
@@ -422,6 +544,11 @@ function sync() {
   const age = data
     ? Math.max(0, Math.floor((Date.now() - Date.parse(data.observedAt)) / 1000))
     : 0;
+  if (!data) $("notice").textContent = "正在重新连接工作区…";
+  $("sync").classList.toggle(
+    "offline",
+    !online || data?.stale || age > data?.pollSeconds * 2,
+  );
   $("sync").textContent =
     (!online
       ? "连接中断 · "
