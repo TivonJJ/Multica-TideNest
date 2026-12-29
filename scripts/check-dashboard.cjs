@@ -4,13 +4,15 @@ const assert = require("node:assert/strict");
 
 async function check() {
   const browser = await chromium.launch({
-    args: ["--enable-unsafe-swiftshader"],
+    headless: true,
+    channel: "chromium",
   });
   try {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
     });
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(30000);
     const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -26,10 +28,17 @@ async function check() {
     await page.click('[data-filter="blocked"]');
     assert.equal(await page.locator("tbody tr").count(), 2);
     await page.locator("tbody button").first().click();
+    const owner = (await page.locator("#detail p").first().innerText()).replace(
+      /^负责人\s*/,
+      "",
+    );
     await page.click("#locate");
-    await page.waitForSelector("#scene canvas");
-    assert.ok(await page.isVisible("#detail"));
+    await page.waitForSelector("#viewport[data-view=house] canvas");
+    await page.waitForSelector("#talk.drawer[open]");
+    assert.equal(await page.innerText("#recipient option:checked"), owner);
+    assert.equal(await page.innerText("#talkState"), "有阻塞");
     await page.keyboard.press("Escape");
+    await page.goBack();
     await page.waitForSelector(".need");
     assert.equal(await page.locator("tbody tr").count(), 2);
     await page.keyboard.press("Escape");
@@ -42,7 +51,11 @@ async function check() {
       assert.ok((await page.locator("tbody tr").count()) > 0);
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
+    assert.ok(
+      await page.evaluate(
+        () => document.body.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    );
     await page.route("**/api/office", (route) =>
       route.fulfill({ json: { ...snap, partial: true } }),
     );

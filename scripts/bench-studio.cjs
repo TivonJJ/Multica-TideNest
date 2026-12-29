@@ -14,7 +14,7 @@ async function bench() {
     const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     const data = await (await p.request.get(base + "/api/office")).json();
     assert.ok(data.demo && data.agents.length === 28);
-    await p.goto(base + "/#v=3d");
+    await p.goto(base + "/dashboard.html#v=3d");
     await p.waitForSelector('#scene[data-shot="1"]');
     await p.waitForTimeout(10000);
     console.log(

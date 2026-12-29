@@ -33,7 +33,7 @@ async function check() {
       pages.push(page);
       page.setDefaultTimeout(6000);
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.goto(base);
+      await page.goto(base + "/#v=work");
       await page.waitForSelector(".need");
       assert.equal(await page.locator("#audio-settings").innerText(), "静音");
       assert.equal(await page.locator("#event-note").innerText(), "");

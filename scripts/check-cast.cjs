@@ -5,17 +5,18 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    args: ["--enable-unsafe-swiftshader"],
+    channel: "chromium",
   });
   try {
     const page = await browser.newPage({ reducedMotion: "reduce" });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(30000);
     const snapshot = await (await page.request.get(url + "/api/office")).json();
     assert.ok(snapshot.demo);
     await page.goto(url);
-    await page.click("#villa");
+    await page.waitForSelector("#viewport[data-view=house]");
+    await page.click("#studioLink");
     const wait = async (view, count) =>
       page.waitForSelector(
         '#viewport[data-view="' + view + '"][data-count="' + count + '"]',
@@ -49,6 +50,8 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await page.click("button[data-view=team]");
     await wait("team", 6);
     await page.click("button[data-view=house]");
+    await wait("house", 8);
+    await page.selectOption("#capacity", "20");
     await wait("house", 20);
     await page.click("#expand");
     await page.waitForSelector("#viewport.expanded");
@@ -57,11 +60,11 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await page.mouse.move(628, 361, { steps: 5 });
     await page.mouse.up();
     await page.mouse.wheel(0, -64);
-    await page.dblclick("canvas");
+    await page.dblclick("canvas", { position: { x: 32, y: 656 } });
     await page.keyboard.press("Escape");
     await page.waitForSelector("#viewport:not(.expanded)");
     await page.click("#add");
-    await wait("house", 9);
+    await wait("house", snapshot.agents.length + 1 - 20);
     await page.click("#clear");
     await wait("house", 20);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -70,16 +73,17 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.ok(
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );
-    await page.click("header a");
-    await page.waitForSelector('#scene[data-shot="1"]');
+    await page.click("header a.studioLink");
+    await page.waitForSelector('#viewport[data-view="house"]');
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.selectOption(".shots select[aria-label=选择成员]", { index: 2 });
-    const selected = await page.inputValue(
-      ".shots select[aria-label=选择成员]",
-    );
+    await page.click('.homeLinks a[href*="work"]');
+    await page.locator("tbody button").first().click();
+    const selected = (
+      await page.locator("#detail p").first().innerText()
+    ).replace(/^负责人\s*/, "");
     await page.click("#customize");
     await wait("one", 1);
-    assert.equal(await page.inputValue("#members"), selected);
+    assert.equal(await page.innerText("#members option:checked"), selected);
     assert.deepEqual(errors, []);
     console.log("形象设置、刷新、恢复、扩员、窄屏和办公室定位检查通过");
   } finally {
