@@ -51,7 +51,7 @@ const path = require("node:path");
         response,
         body:
           (await response.text()) +
-          "\nwindow.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);",
+          "\nwindow.snowTails=()=>actors.filter(v=>v.cast?.model==='雪').map(v=>v.body.getObjectByName('SnowTail'));window.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);",
       });
     });
     await p.goto(url);
@@ -62,7 +62,11 @@ const path = require("node:path");
     const styles = await p.evaluate(() => window.memberStyles());
     assert.equal(new Set(styles.slice(0, 7).map((v) => v[1])).size, 7);
     assert.ok(styles.every((v) => v[1]));
-    assert.equal(new Set(models).size, 6);
+    // Jin and Yuki share a file, as do Aki and Mei.
+    assert.deepEqual(
+      Array.from(new Set(models.map((url) => path.basename(url)))).sort(),
+      ["cha.vrm", "lan.vrm", "mei.vrm", "rui.vrm", "yuki.vrm"],
+    );
     const badge = p.locator("#names button:visible").first();
     const name = await badge.innerText();
     await badge.dblclick();
@@ -85,6 +89,19 @@ const path = require("node:path");
     assert.equal(many.length, 20);
     assert.deepEqual(many.slice(0, styles.length), styles);
     assert.ok(many.every((v) => v[1]));
+    assert.equal(
+      await p.evaluate(() => {
+        const coats = window.memberStyles().filter(([, name]) => name === "雪");
+        const tails = window.snowTails();
+        return (
+          coats.length >= 2 &&
+          tails.every((t) => t?.isBone) &&
+          new Set(tails).size === coats.length
+        );
+      }),
+      true,
+      "Each fox has an independent tail bone",
+    );
     await shot("switch-20");
     await p.emulateMedia({ reducedMotion: "no-preference" });
     await p.waitForTimeout(1100);
@@ -111,7 +128,7 @@ const path = require("node:path");
     );
     // A failed download must leave the entire Q cast available.
     assert.deepEqual(errors, []);
-    await p.route("**/models/cast/aki.vrm", (route) => route.abort());
+    await p.route("**/models/cast/mei.vrm", (route) => route.abort());
     await p.reload();
     await p.waitForFunction(() =>
       document.getElementById("characterStatus").textContent.includes("失败"),

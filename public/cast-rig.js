@@ -1,3 +1,6 @@
+import { autumn } from "./cast-autumn.js";
+import { snow } from "./cast-snow.js";
+import { academy } from "./cast-academy.js";
 import { director } from "./cast-director.js";
 import { refineFace } from "./cast-face.js";
 import * as T from "three";
@@ -12,7 +15,7 @@ export const models = {
     seat: 0.568,
     name: "澜",
     role: "产品负责人",
-    outfit: "墨青 · 通勤套装",
+    outfit: "晴海 · 蓝白格学院装",
     scale: 1.018,
     turn: -0.24,
     replies: [
@@ -67,7 +70,7 @@ export const models = {
   yuki: {
     name: "雪",
     role: "体验设计师",
-    outfit: "月白 · 蓬袖连衣裙",
+    outfit: "初雪 · 白狐绒绒裙",
     scale: 1,
     turn: -0.24,
     reach: 1.19,
@@ -81,11 +84,12 @@ export const models = {
   aki: {
     name: "秋",
     role: "数据分析师",
-    outfit: "琥珀 · 领带针织衫",
-    scale: 0.936,
+    outfit: "铃兰 · 蝶结长裙",
+    source: "mei",
+    scale: 1.006,
     turn: 0.23,
-    reach: 1.055,
-    seat: 0.58,
+    reach: 1.114,
+    seat: 0.594,
     tall: true,
     replies: [
       "早上好，刚才那阵风把我的笔记翻到了最后一页。",
@@ -135,21 +139,8 @@ export async function loadCast(id) {
       mat.color.multiply(new T.Color(color));
       mat.shadeColorFactor.multiply(new T.Color(color));
     };
-    if (id === "aki" && mat.name.includes("Accessory")) tint(0xb76845);
     if (id === "lan" && mat.name.includes("Tops")) tint(0x24506a);
-    if (id === "rui" && mat.name.includes("Tops")) {
-      mat.color.setRGB(1.12, 1.26, 1.14);
-      mat.shadeColorFactor.setRGB(0.71, 0.99, 0.85);
-    }
-    if (id === "rui" && mat.name.includes("Bottoms")) {
-      mat.color.setRGB(0.82, 1.34, 1.08);
-    }
-    if (id === "rui" && mat.name.includes("Accessory")) {
-      mat.map = null;
-      mat.shadeMultiplyTexture = null;
-      mat.color.setHex(0x23877c);
-      mat.shadeColorFactor.setHex(0x105954);
-    }
+    if (id === "rui") academy(mat);
     if (id === "mei" && mat.name.includes("Hair")) {
       if (mat.name.includes("03")) {
         mat.map = null;
@@ -160,7 +151,9 @@ export async function loadCast(id) {
     }
   });
   if (id === "mei") pairRibbons(vrm);
+  if (id === "aki") autumn(vrm);
   if (id === "jin") director(vrm);
+  const tail = id === "yuki" ? snow(vrm) : null;
   if (["rui", "cha", "yuki", "jin"].includes(id)) {
     // Tailor the drape on the actual skinned garment. Only touch indices
     // belonging to this primitive, as the source shares position buffers.
@@ -185,13 +178,27 @@ export async function loadCast(id) {
             attr.getZ(i) * (1 - 0.38 * k),
           );
         }
+      } else if (id === "rui" && m.name.includes("_HAIR_01")) {
+        for (const i of indices) {
+          const y = attr.getY(i),
+            z = attr.getZ(i);
+          const t =
+            T.MathUtils.smoothstep(1.44 - y, 0, 0.21) *
+            T.MathUtils.smoothstep(z, -0.06, 0.045);
+          attr.setXYZ(
+            i,
+            attr.getX(i) * (1 + 0.18 * t),
+            y - 0.23 * t,
+            z + 0.035 * t,
+          );
+        }
       } else if (id === "rui" && m.name.includes("Accessory")) {
         for (const i of indices)
           attr.setXYZ(
             i,
-            attr.getX(i) * 0.45,
-            1.31 + (attr.getY(i) - 1.31) * 0.86,
-            attr.getZ(i) - 0.003,
+            attr.getX(i) * 0.78,
+            1.31 + (attr.getY(i) - 1.31) * 0.97,
+            attr.getZ(i) - 0.007,
           );
       } else if (id === "rui" && m.name.includes("Bottoms")) {
         for (const i of indices) {
@@ -199,9 +206,9 @@ export async function loadCast(id) {
             k = T.MathUtils.clamp((0.953 - y) / 0.205, 0, 1);
           attr.setXYZ(
             i,
-            attr.getX(i) * (1 - 0.1 * k),
+            attr.getX(i) * (1 + 0.055 * k),
             y - k * 0.175,
-            attr.getZ(i) * (1 - 0.11 * k),
+            attr.getZ(i) * (1 + 0.035 * k),
           );
         }
       }
@@ -211,6 +218,9 @@ export async function loadCast(id) {
   const springs = vrm.springBoneManager;
   for (const joint of [...(springs?.joints ?? [])])
     if (joint.bone.name.includes("Skirt")) springs.deleteJoint(joint);
+  const shortSeated = id === "mei" || id === "aki" || id === "cha";
+  const levelGaze = ["jin", "rui", "aki", "yuki"].includes(id);
+  const wideSleeves = shortSeated || id === "yuki";
   const base = bone("hips").position.clone();
   const face = new T.Vector3();
   let lastMode;
@@ -219,6 +229,7 @@ export async function loadCast(id) {
     const sit = motion
       ? 1 - T.MathUtils.smoothstep(motion.stand, 0, 1)
       : Number(mode === "desk");
+    tail?.(t, sit, mode);
     const desk = sit > 0,
       talk = mode === "talk";
     const change = mode !== lastMode;
@@ -251,11 +262,11 @@ export async function loadCast(id) {
       desk && !talk
         ? 0
         : (id === "mei" ? 0.105 : -0.034) + 0.015 * Math.cos(1.22 * t);
-    if (id === "jin") {
-      // Keep the frames level despite the contrapposto pose. Retain the
+    if (levelGaze) {
+      // Counteract the body tilt in close-ups. Retain the
       // existing shoulder turn and let the gaze track the viewer.
       roll = -(hip.rotation.z + bone("spine").rotation.z);
-      if (poised) {
+      if (!desk && !actor) {
         const chestYaw = bone("chest").rotation.y;
         if (mode === "face") yaw = -spec.turn - chestYaw;
         if (mode === "team") yaw = -chestYaw;
@@ -278,7 +289,7 @@ export async function loadCast(id) {
       const joint = (part) => bone(side + part);
       const tap = 0.024 * Math.sin(t * 10 * s + 1);
       joint("UpperLeg").rotation.set(
-        desk ? (id === "mei" || id === "cha" ? 1.435 : 1.565) : 0,
+        desk ? (shortSeated ? 1.435 : 1.565) : 0,
         0,
         desk
           ? 0
@@ -286,18 +297,14 @@ export async function loadCast(id) {
             ? -s * 0.046 - 0.047
             : -s * (spec.tall ? 0.076 : 0.029) - 0.025,
       );
-      joint("LowerLeg").rotation.x = desk
-        ? id === "mei" || id === "cha"
-          ? -1.515
-          : -1.645
-        : 0;
+      joint("LowerLeg").rotation.x = desk ? (shortSeated ? -1.515 : -1.645) : 0;
       joint("Foot").rotation.set(desk ? 0.08 : 0, s * 0.14, 0);
       const upper = joint("UpperArm"),
         lower = joint("LowerArm");
       upper.rotation.set(
         desk ? 0.552 : -0.088,
         0,
-        s * (desk ? 1.41 : ["mei", "yuki", "cha"].includes(id) ? 1.235 : 1.345),
+        s * (desk ? 1.41 : wideSleeves ? 1.235 : 1.345),
         "XZY",
       );
       lower.rotation.set(

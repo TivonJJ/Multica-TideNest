@@ -1,4 +1,4 @@
-// Landmarks measured in millimetres on the six VRM bind poses.
+// Landmarks measured in millimetres on the VRM bind poses.
 // The face, lids, brows, irises and mouth share the same deformation field.
 const faces = {
   jin: {
@@ -42,30 +42,30 @@ const faces = {
     iris: ["251938", "865095", "ffafbd"],
   },
   aki: {
-    eye: 1726,
-    lip: 1663,
-    chin: 1624,
-    cheek: 0.045,
-    tilt: 1.55,
-    opening: 1.08,
-    smile: 1.5,
-    width: 0.98,
-    blush: 0.065,
-    rouge: 0.15,
-    iris: ["17243b", "296580", "88d8fc"],
+    eye: 1556,
+    lip: 1498,
+    chin: 1465,
+    cheek: 0.079,
+    tilt: 0.55,
+    opening: 0.838,
+    smile: 2.15,
+    width: 0.96,
+    blush: 0.13,
+    rouge: 0.38,
+    iris: ["24333b", "35877a", "f0d987"],
   },
   rui: {
     eye: 1476,
     lip: 1416,
     chin: 1383,
-    cheek: 0.052,
-    tilt: 2.45,
-    opening: 1.035,
-    smile: 1.4,
+    cheek: 0.073,
+    tilt: 1.1,
+    opening: 0.956,
+    smile: 1.87,
     width: 1.07,
-    blush: 0.23,
+    blush: 0.176,
     rouge: 0.42,
-    iris: ["351c37", "a55645", "ffbf61"],
+    iris: ["292036", "9d5541", "ffd77d"],
   },
   mei: {
     eye: 1556,
@@ -219,13 +219,15 @@ function skin(p) {
 // faces. Narrow the last centimetres together to avoid a blunt cut.
 const fringe = {
   rui: [
-    [0, 104, 13, 1500, 2],
+    [0, 104, 15, 1500, 5],
     [104, 208, 3, 1502, 5],
     [208, 312, -19, 1502, 9],
     [312, 416, -33, 1500, 3],
     [416, 520, -46, 1498, 5],
     [520, 612, -54, 1512, 4],
-    [972, 1076, 42, 1500, 5],
+    [612, 716, -63, 1501, 10],
+    [716, 838, -77, 1467, 6],
+    [972, 1076, 38, 1500, 5],
   ],
   mei: [
     [5256, 5360, 6, 1589, 3],
@@ -236,10 +238,25 @@ const fringe = {
   ],
 };
 function softenFringe(pos, id) {
-  for (const [first, end, center, base, drop] of fringe[id]) {
+  for (const [first, end, center, base, drop] of fringe[
+    id === "aki" ? "mei" : id
+  ]) {
     for (let i = first; i < end; i++) {
       const x = pos.getX(i) * 1000,
         y = pos.getY(i) * 1000;
+      if (id === "rui" || id === "aki") {
+        // Pull the end caps of each lock to a curved point above the eyes.
+        const tip = bell(Math.max(0, y - base - 6) / 19);
+        const sweep = bell((y - base - 22) / 25);
+        const target = center + Math.sign(center) * 4;
+        pos.setXYZ(
+          i,
+          (x + (target - x) * 0.92 * tip + 5 * sweep) * 0.001,
+          (y + tip * (base - y - drop) + 0.9 * sweep) * 0.001,
+          pos.getZ(i) - 0.004 * sweep,
+        );
+        continue;
+      }
       const w = bell((y - base) / 13);
       pos.setXYZ(
         i,
@@ -257,7 +274,10 @@ export function refineFace(vrm, id) {
   vrm.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (fringe[id] && m.name.includes("_Hair_00_HAIR_01"))
+    if (
+      (fringe[id] && m.name.includes("_Hair_00_HAIR_01")) ||
+      (id === "aki" && m.name.includes("_HAIR_02"))
+    )
       softenFringe(o.geometry.attributes.position, id);
     if (m.name.includes("EyeHighlight")) o.visible = false;
     if (!/_(FACE|EYE)$|Face_00_SKIN/.test(m.name)) return;

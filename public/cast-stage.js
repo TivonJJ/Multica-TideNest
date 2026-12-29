@@ -235,7 +235,7 @@ function draw(dt) {
   camera.fov = desk ? 36 : 26;
   if (team) {
     c.set(0, 0.89, 0);
-    camera.position.set(0, 1.18, -Math.max(4.55, 8.65 / camera.aspect));
+    camera.position.set(0, 1.18, -Math.max(4.55, 9.15 / camera.aspect));
   } else if (full) {
     const h = model.spec.tall ? 1.84 : 1.69;
     c.set(0, h * 0.5, 0);
@@ -253,7 +253,7 @@ function draw(dt) {
       c.z + radius * Math.sin(angle),
     );
   } else {
-    c.y += chat ? -0.006 : 0.002;
+    c.y += chat ? -0.006 : id === "yuki" ? 0.031 : 0.002;
     const dist = (chat ? 1.44 : 1.28) * (small ? 1.33 : 1);
     camera.position.copy(c).add(new T.Vector3(chat ? -0.175 : 0, 0.05, -dist));
   }

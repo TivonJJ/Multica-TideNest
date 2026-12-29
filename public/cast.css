@@ -340,22 +340,22 @@ i {
   background: #8caa5b;
 }
 [data-id="yuki"] i {
-  background: #b89bc5;
+  background: #91b0d6;
 }
 [data-id="aki"] i {
-  background: #e6a061;
+  background: #68a39c;
 }
 body[data-cast="cha"] {
   --accent: #51713d;
   --mist: #cee3ab;
 }
 body[data-cast="yuki"] {
-  --accent: #735987;
-  --mist: #dacde4;
+  --accent: #395f8c;
+  --mist: #c7def2;
 }
 body[data-cast="aki"] {
-  --accent: #8c4b25;
-  --mist: #f8d4bc;
+  --accent: #356056;
+  --mist: #dae5d5;
 }
 @media (max-width: 390px) {
   #cast button {

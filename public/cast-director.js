@@ -1,21 +1,6 @@
 import * as T from "three";
 
-// The source is VRoid's generic HairSample_Female. Work in its bind space so
-// the material boundaries stay on the garment when the character sits down.
-function fabric(mat, fragment) {
-  const entry = "void main() {";
-  mat.vertexShader =
-    "varying vec3 fit;\n" +
-    mat.vertexShader.replace(entry, entry + "\n fit=position;");
-  const end = "gl_FragColor = vec4( col, diffuseColor.a );";
-  const at = mat.fragmentShader.lastIndexOf(end);
-  mat.fragmentShader =
-    "varying vec3 fit;\n" +
-    mat.fragmentShader.slice(0, at) +
-    fragment +
-    "\n" +
-    mat.fragmentShader.slice(at);
-}
+import { fabric } from "./cast-fabric.js";
 
 const tights = `
   if(fit.y<.9){
