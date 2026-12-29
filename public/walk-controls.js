@@ -7,6 +7,7 @@ import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
   pick,
+  openRoom,
   speak,
   simulate,
   plan,
@@ -179,6 +180,17 @@ export function walkControls({
     changed = true;
   }
   $("perspective").onclick = () => perspective(!third);
+  function nearby(p) {
+    if (visit.sports.activity || carry.active || visit.bed >= 0) return;
+    if (room(p) === "灵感室") return ["ideas", "讨论灵感"];
+    for (const [id, label] of [
+      ["whiteboard", "查看白板"],
+      ["ranking", "查看执行榜"],
+    ]) {
+      if (Math.abs(p.x - stops[id].x) < 1.95 && p.z > 6.9 && p.z < 9.19)
+        return [id, label];
+    }
+  }
   function use(key) {
     if (carry.active && !notices.open) {
       if (key === "r") {
@@ -198,6 +210,11 @@ export function walkControls({
     }
     if (!player || player.airborne || goal || notices.open || social.menu)
       return false;
+    const station = key === "e" && nearby(player.position);
+    if (station) {
+      openRoom(station[0]);
+      return true;
+    }
     const before = visit.sports.activity;
     if (!visit.use(key, player.position)) return false;
     if (key === "e" && visit.bed >= 0) notices.arrive();
@@ -559,7 +576,7 @@ export function walkControls({
         }
       : visit.commands(p);
     for (const [id, label, key] of [
-      ["use", a.e, "E"],
+      ["use", nearby(p)?.[1] ?? a.e, "E"],
       ["drink", a.f, "F"],
       ["table", a.r, "R"],
     ]) {

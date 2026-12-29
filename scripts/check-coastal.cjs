@@ -139,9 +139,22 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await shot("radio");
     await p.click("#closeMix");
     await p.click("#expand");
-    await p.click("#sceneSettings");
+    await p.waitForFunction(
+      () => document.fullscreenElement === document.documentElement,
+    );
+    await p.click("#settingsButton");
     await p.click("#closeMix");
     await p.click("#expand");
+    await p.waitForFunction(() => !document.fullscreenElement);
+    await p.evaluate(() => {
+      document.documentElement.requestFullscreen = () =>
+        Promise.reject(new Error("unsupported"));
+    });
+    await p.click("#expand");
+    await p.click("#sceneSettings");
+    await p.click("#closeMix");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector('#expand[aria-pressed="false"]');
     await p.keyboard.press("5");
     assert.equal(await p.isVisible("#viewport.walking"), false);
     await p.keyboard.press("i");

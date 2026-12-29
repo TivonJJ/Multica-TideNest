@@ -1,3 +1,4 @@
+import { teamRooms, teamSpace } from "./team-space.js";
 import { icon, settings } from "./coastal-ui.js";
 import { ground } from "./bay.js";
 import { roundtable } from "./roundtable.js";
@@ -40,7 +41,7 @@ document
 const bindPreferences = settings(true);
 for (const args of [
   ["walk", "walk", "沉浸漫游 · I"],
-  ["expand", "expand", "放大场景"],
+  ["expand", "expand", "界面全屏"],
   ["panelToggle", "members", "成员与工位"],
   ["briefs", "bell", "消息中心"],
   ["gather", "meeting", "海景会议室"],
@@ -83,19 +84,48 @@ orbit.cursor.set(0, 1.35, 0);
 orbit.addEventListener("change", () => {
   invalidate = true;
 });
-function expand(on) {
-  host.classList.toggle("expanded", on);
+// Fullscreen belongs to the document. Walking only changes the scene layout.
+const root = document.documentElement;
+const fullscreen = () => document.fullscreenElement === root;
+let fallback = false;
+function syncFullscreen() {
+  const on = fullscreen() || fallback;
   $("expand").setAttribute("aria-pressed", String(on));
-  icon("expand", on ? "shrink" : "expand", on ? "收起场景 · Esc" : "放大场景");
+  icon("expand", on ? "shrink" : "expand", on ? "退出全屏 · Esc" : "界面全屏");
+  host.classList.toggle(
+    "expanded",
+    fallback || host.classList.contains("walking"),
+  );
 }
-$("expand").onclick = () => expand(!host.classList.contains("expanded"));
+document.addEventListener("fullscreenchange", syncFullscreen);
+async function toggleFullscreen() {
+  if (fallback) fallback = false;
+  else if (fullscreen()) {
+    try {
+      await document.exitFullscreen();
+    } catch {
+      /* Browser already exited. */
+    }
+  } else {
+    try {
+      await root.requestFullscreen();
+    } catch {
+      // Embedded or unsupported browsers can still fill the available viewport.
+      fallback = true;
+    }
+  }
+  syncFullscreen();
+}
+$("expand").onclick = toggleFullscreen;
 window.addEventListener("keydown", (e) => {
   if (
     e.key === "Escape" &&
     !document.querySelector("dialog[open]") &&
-    !walk.active
+    !(panel.popover && panel.matches(":popover-open")) &&
+    !walk.active &&
+    (fullscreen() || fallback)
   )
-    expand(false);
+    toggleFullscreen();
 });
 const studio = photoStudio();
 // Composite only the denoised contact shading over the native antialiased image.
@@ -203,6 +233,7 @@ $("contact").onclick = () => {
     homeView,
   );
 };
+const rooms = teamRooms({ talk, pause: () => walk.forTalk(), available });
 const reports = briefings({
   plan,
   open: talk.open,
@@ -250,6 +281,7 @@ const social = socialControls({
 let previous,
   layoutChanged = false;
 const walk = walkControls({
+  openRoom: rooms.open,
   speak: reports.speak,
   simulate: reports.simulate,
   pick: (e) => picking.click(e),
@@ -276,7 +308,6 @@ const walk = walkControls({
   },
   enter() {
     previous = {
-      expanded: host.classList.contains("expanded"),
       focus: document.activeElement,
       target: orbit.target.clone(),
       position: camera.position.clone(),
@@ -285,12 +316,12 @@ const walk = walkControls({
       height: host.clientHeight,
     };
     drag = undefined;
-    expand(true);
+    host.classList.add("expanded");
     size();
     rebuild();
   },
   exit() {
-    expand(previous.expanded);
+    host.classList.toggle("expanded", fallback);
     size();
     if (
       host.clientWidth === previous.width &&
@@ -312,7 +343,15 @@ function renderBoard() {
   const display = meeting.session
     ? [meeting.session.title, "发言 · " + (meeting.speaker ?? "等待成员")]
     : topics;
-  villa.report(agents, !available(), display);
+  let zone = "Asia/Shanghai";
+  try {
+    const saved = localStorage.getItem("atm.coast.zone");
+    if (["Asia/Shanghai", "UTC", "America/Sao_Paulo"].includes(saved))
+      zone = saved;
+  } catch {}
+  const model = teamSpace(memberSnapshot, zone);
+  rooms.sync(model);
+  villa.report(model, !available(), display);
 }
 const meeting = roundtable({
   actors: () => actors,
@@ -335,6 +374,7 @@ bindPreferences();
 for (const id of ["walkSky", "walkSettings", "soundButton"])
   $(id).addEventListener("click", () => walk.forTalk());
 const picking = villaPicking({
+  openRoom: rooms.open,
   host,
   scene,
   camera,
@@ -821,6 +861,12 @@ function connection() {
     ? scope + (stale ? " · 快照过期" : "") + " · " + agents.length + " 人"
     : "连接中断，等待重连";
 }
+window.addEventListener("storage", (e) => {
+  if (e.key === "atm.coast.zone" && inVilla()) {
+    renderBoard();
+    invalidate = true;
+  }
+});
 const events = new EventSource("/api/events");
 events.onerror = () => {
   connected = false;
@@ -830,7 +876,7 @@ events.onerror = () => {
   $("teamPing").hidden = true;
   meeting.sync();
   if (inVilla()) {
-    villa.report(agents, true, topics);
+    renderBoard();
     invalidate = true;
   }
   connection();

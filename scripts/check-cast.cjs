@@ -54,15 +54,18 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await page.selectOption("#capacity", "20");
     await wait("house", 20);
     await page.click("#expand");
-    await page.waitForSelector("#viewport.expanded");
+    await page.waitForFunction(
+      () => document.fullscreenElement === document.documentElement,
+    );
+    assert.ok(await page.isVisible(".coastalHeader"));
     await page.mouse.move(540, 340);
     await page.mouse.down();
     await page.mouse.move(628, 361, { steps: 5 });
     await page.mouse.up();
     await page.mouse.wheel(0, -64);
-    await page.dblclick("canvas", { position: { x: 32, y: 656 } });
+    await page.dblclick("canvas", { position: { x: 32, y: 530 } });
     await page.keyboard.press("Escape");
-    await page.waitForSelector("#viewport:not(.expanded)");
+    await page.waitForSelector('#expand[aria-pressed="false"]');
     await page.click("#add");
     await wait("house", snapshot.agents.length + 1 - 20);
     await page.click("#clear");

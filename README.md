@@ -1,4 +1,4 @@
-> **ATM 中文只读版**　请先看 [当前进度与验证方式](START-HERE.md)。首次运行 `npm ci`，然后用 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start` 启动本地演示。下文保留上游说明，旧管理与派单入口已禁用。
+> **TideNest · 海滨工作室**　请先看 [当前进度与验证方式](START-HERE.md)。首次运行 `npm ci`，然后用 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start` 启动本地演示。下文保留上游说明，旧管理与派单入口已禁用。
 
 # Agent Office 3D
 
@@ -68,7 +68,7 @@ With a password set, the **whole site** requires login, and every write needs th
 | `SESSION_SECRET` | random per start | HMAC key for session cookies (set it to keep sessions across restarts) |
 | `COOKIE_SECURE` | auto | `1` forces Secure cookies (also on when the proxy sends `X-Forwarded-Proto: https`) |
 | `SESSION_HOURS` | `168` | Session length |
-| `BRAND_NAME` / `BRAND_LOGO` | `Agent Office` / `/brand/logo.svg` | Name and logo shown in the UI |
+| `BRAND_NAME` / `BRAND_LOGO` | `TideNest` / `/brand/tidenest.svg` | Name and logo shown in the UI |
 | `POLL_SECONDS` / `FAST_SECONDS` | `30` / `2` | Full read / status read intervals |
 | `ACK_FILE` / `LOOK_FILE` / `MEETING_FILE` | `data/*.json` | Local state (archived failures, outfits, meetings) |
 | `DEMO` | — | `1` = fictional agents, no Multica needed |

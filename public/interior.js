@@ -125,32 +125,29 @@ function library(p, x, z) {
     );
   }
 }
-function monitor(p, x, z, y, flip = false) {
-  const m = decor(p, x, y, z);
-  if (flip) m.rotation.y = Math.PI;
-  soft(m, ink, 0, 0.024, 0, 0.39, 0.046, 0.2);
-  box(m, ink, 0, 0.165, 0, 0.078, 0.309, 0.063);
-  soft(m, ink, 0, 0.417, 0, 0.968, 0.55, 0.08);
-  box(m, 0x376675, 0, 0.417, 0.045, 0.89, 0.48, 0.02);
-  for (let i = 0; i < 4; i++)
-    box(
-      m,
-      i % 2 ? teal : gold,
-      -0.15 + i * 0.03,
-      0.53 - i * 0.08,
-      0.058,
-      0.42 + i * 0.04,
-      0.04,
-      0.01,
-    );
-}
-function office(p) {
+function studio(p) {
   soft(p, 0xb2d5bd, 11.14, 0.014, 3.87, 5.56, 0.023, 5.49);
   soft(p, 0xc2804a, 11.16, 0.83, 3.37, 3.41, 0.17, 1.36);
   soft(p, oak, 11.16, 0.49, 3.76, 3.08, 0.61, 0.083);
   for (const s of [-1, 1]) {
     soft(p, cream, 11.16 + s * 1.31, 0.401, 3.4, 0.66, 0.802, 1.08);
-    monitor(p, 11.1 + s * 0.49, 3.45, 0.92, true);
+    const pad = decor(p, 11.16 + s * 0.72, 0.925, 3.43);
+    pad.rotation.y = s * 0.23;
+    soft(pad, cream, 0, 0, 0, 0.75, 0.025, 0.76);
+    for (let i = 0; i < 3; i++)
+      box(pad, teal, -0.06, 0.015, -0.18 + i * 0.1, 0.42, 0.004, 0.025);
+    for (let i = 0; i < 2; i++)
+      soft(
+        pad,
+        i ? gold : coral,
+        -0.15 + i * 0.3,
+        0.025,
+        0.21,
+        0.24,
+        0.022,
+        0.19,
+      );
+    box(pad, ink, 0.44, 0.02, 0, 0.04, 0.038, 0.55);
     armchair(p, 11.16 + s * 1.45, 5.09, Math.PI + s * 0.43, cream);
     library(p, 11.14 + s * 2.21, 0.49);
   }
@@ -243,7 +240,7 @@ function seaside(p) {
 }
 
 // Boards reuse the dashboard snapshot. No extra requests or local storage.
-function screen(p, x, y, z, w, h) {
+function screen(p, x, y, z, w, h, action) {
   box(p, ink, x, y, z, w + 0.12, h + 0.12, 0.12);
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
@@ -251,11 +248,13 @@ function screen(p, x, y, z, w, h) {
   canvas.height = Math.round((1024 * h) / w);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
   const surface = new T.Mesh(
     new T.PlaneGeometry(w, h),
     new T.MeshBasicMaterial({ map }),
   );
-  surface.position.set(x, y, z + 0.064);
+  surface.position.set(x, y, z + 0.09);
+  if (action) surface.userData.station = action;
   p.add(surface);
   return (paint) => {
     paint(canvas.getContext("2d"), canvas.height);
@@ -263,19 +262,99 @@ function screen(p, x, y, z, w, h) {
   };
 }
 
+function runner(p) {
+  if (typeof document === "undefined") return;
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 1024;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#124e4a";
+  c.textAlign = "center";
+  c.font = "800 166px system-ui";
+  c.fillText(
+    document.querySelector(".wordmark")?.textContent.trim() || "TideNest",
+    384,
+    810,
+    735,
+  );
+  c.globalAlpha = 0.65;
+  for (const x of [82, 461]) c.fillRect(x, 899, 225, 7);
+  c.fillStyle = "#bb6934";
+  c.beginPath();
+  c.arc(384, 902, 22, 0, Math.PI * 2);
+  c.fill();
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 8;
+  const print = new T.Mesh(
+    new T.PlaneGeometry(1.7, 2.58),
+    new T.MeshStandardMaterial({
+      map,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    }),
+  );
+  print.rotation.x = -Math.PI / 2;
+  print.position.set(0, 0.026, 6.15);
+  print.receiveShadow = true;
+  p.add(print);
+  const logo = document.querySelector(".wordmark img");
+  function stamp() {
+    if (!logo?.naturalWidth || new URL(logo.src).origin !== location.origin)
+      return;
+    c.globalAlpha = 0.95;
+    c.drawImage(logo, 128, 36, 512, 512);
+    map.needsUpdate = true;
+  }
+  if (logo?.complete) stamp();
+  else logo?.addEventListener("load", stamp, { once: true });
+}
+
 function displays(house) {
-  const board = screen(house, 11.14, 2.47, 0.35, 2.86, 1.57);
+  const leaders = screen(house, 4.47, 1.68, 6.49, 3.93, 1.93, "ranking");
+  const ideas = screen(house, 11.14, 2.47, 0.35, 2.86, 1.57, "ideas");
   const meeting = screen(house, 11.04, 2.142, -7.48, 4.21, 2.16);
   const tv = screen(house, -10.84, 2.04, 0.362, 2.89, 1.67);
-  const sign = screen(house, -4.47, 1.13, 6.59, 3.17, 1.09);
-  sign?.((c, h) => {
-    c.fillStyle = "#104947";
+  const board = screen(house, -4.47, 1.68, 6.49, 3.93, 1.93, "whiteboard");
+  const tray = decor(house, -4.47, 0.71, 6.73);
+  for (let i = 0; i < 3; i++)
+    soft(
+      tray,
+      [teal, coral, ink][i],
+      0.7 + i * 0.31,
+      0.02,
+      0,
+      0.25,
+      0.05,
+      0.05,
+    );
+  ideas?.((c, h) => {
+    c.fillStyle = "#153e47";
     c.fillRect(0, 0, 1024, h);
-    c.fillStyle = "#fff2c9";
-    c.font = "bold 197px system-ui";
-    c.fillText("A T M", 220, 211);
-    c.font = "40px system-ui";
-    c.fillText("C O A S T A L    S T U D I O", 252, 296);
+    c.fillStyle = "#fff3d5";
+    c.font = "bold 82px system-ui";
+    c.fillText("灵感室", 60, 114);
+    c.fillStyle = "#80d7c5";
+    c.font = "bold 39px system-ui";
+    c.fillText("IDEA LAB", 751, 111);
+    ["提问题", "想方案", "找风险"].forEach((label, i) => {
+      c.save();
+      c.translate(204 + i * 309, 299);
+      c.rotate([-0.07, 0.055, -0.035][i]);
+      c.fillStyle = ["#ffdc82", "#86e3cb", "#ffb28b"][i];
+      c.fillRect(-134, -105, 268, 210);
+      c.fillStyle = "#ffffff9c";
+      c.fillRect(-50, -121, 100, 34);
+      c.fillStyle = "#16434a";
+      c.font = "bold 58px system-ui";
+      c.fillText(label, -86, 21);
+      c.restore();
+    });
+    c.fillStyle = "#cdece7";
+    c.font = "bold 43px system-ui";
+    c.fillText("点击屏幕，与成员讨论灵感", 260, 506);
   });
   function horizon(c, h, title) {
     const bg = c.createLinearGradient(0, 0, 0, h);
@@ -304,13 +383,39 @@ function displays(house) {
   }
   tv?.((c, h) => horizon(c, h, "休息一下"));
   let last;
-  return (agents, stale, topics = []) => {
-    const counts = [
-      agents.length,
-      agents.filter((a) => a.work.some((w) => w.status === "running")).length,
-      agents.filter((a) => a.blocked.length).length,
-    ];
-    const key = JSON.stringify([counts, stale, topics]);
+  return (
+    {
+      counts,
+      todos,
+      todosPartial: partial,
+      ranking,
+      wins,
+      losses,
+      ratio,
+      visible,
+      partial: limited,
+    },
+    stale,
+    topics = [],
+  ) => {
+    const lines = todos
+      ?.slice(0, 3)
+      .map((t) => t.title || t.identifier || "未命名任务");
+    const top = ranking.slice(0, 3);
+    const key = JSON.stringify([
+      counts,
+      stale,
+      topics,
+      lines,
+      todos?.length,
+      partial,
+      top,
+      wins,
+      losses,
+      ratio,
+      visible,
+      limited,
+    ]);
     if (last === key) return;
     last = key;
     meeting?.((c, h) => {
@@ -335,44 +440,132 @@ function displays(house) {
       c.fillStyle = "#80cfbe";
       c.fillRect(53, 384, 150, 9);
     });
-    board?.((c, h) => {
-      c.fillStyle = "#0d3841";
+    leaders?.((c, h) => {
+      c.fillStyle = "#fffced";
       c.fillRect(0, 0, 1024, h);
-      c.fillStyle = "#f8eed0";
-      c.font = "bold 72px system-ui";
-      c.fillText("全员概览", 60, 112);
-      c.font = "40px system-ui";
-      c.fillText(stale ? "快照过期" : "ATM", 768, 107);
-      counts.forEach((n, i) => {
-        c.fillStyle = ["#d4f5f5", "#78e4bc", "#ffbb6b"][i];
-        const x = 65 + i * 318;
-        c.font = "bold 125px system-ui";
-        c.fillText(n, x, 333);
-        c.font = "48px system-ui";
-        c.fillText(["成员", "执行中", "阻塞"][i], x, 431);
-        c.fillRect(x, 482, 208, 8);
+      c.fillStyle = "#12685f";
+      c.font = "bold 59px system-ui";
+      c.fillText("今日执行榜", 42, 84);
+      c.fillText("成功率", 708, 84);
+      c.fillStyle = "#cdded2";
+      c.fillRect(632, 46, 4, h - 92);
+      c.fillRect(42, 113, 540, 4);
+      c.fillRect(680, 113, 296, 4);
+      if (!top.length) {
+        c.font = "bold 44px system-ui";
+        c.fillStyle = "#57766f";
+        c.fillText(visible ? "今日暂无执行结果" : "历史未载入", 45, 250);
+      }
+      top.forEach(({ rank, name, wins }, i) => {
+        const y = 186 + i * 100;
+        c.fillStyle = "#154746";
+        c.font = "bold 44px system-ui";
+        let label = Array.from(name).slice(0, 24);
+        while (label.length && c.measureText(label.join("") + "…").width > 355)
+          label.pop();
+        c.fillText(
+          rank + "  " + label.join("") + (label.join("") === name ? "" : "…"),
+          43,
+          y,
+        );
+        c.textAlign = "right";
+        c.fillText(wins, 580, y);
+        c.textAlign = "left";
+        c.fillStyle = "#dee8db";
+        c.fillRect(43, y + 18, 537, 14);
+        c.fillStyle = ["#efab50", "#3cae9e", "#77afcd"][i];
+        c.fillRect(43, y + 18, (537 * wins) / Math.max(1, top[0].wins), 14);
       });
+      c.fillStyle = "#08796a";
+      c.font = "bold 97px system-ui";
+      c.fillText(ratio, 690, 239, 285);
+      c.font = "bold 47px system-ui";
+      c.fillText("成功  " + (visible ? wins : "—"), 690, 321, 284);
+      c.fillStyle = "#bd5d31";
+      c.fillText("失败  " + (visible ? losses : "—"), 690, 398, 284);
+      c.fillStyle = stale ? "#ad4927" : "#608077";
+      c.font = "bold 34px system-ui";
+      c.fillText(
+        stale
+          ? "快照过期 · 等待同步"
+          : limited
+            ? "按成功次数 · 部分记录"
+            : "按成功次数 · 点击查看全部",
+        43,
+        h - 37,
+      );
+    });
+    board?.((c, h) => {
+      c.fillStyle = "#fffced";
+      c.fillRect(0, 0, 1024, h);
+      c.fillStyle = "#12685f";
+      c.font = "bold 59px system-ui";
+      c.fillText(
+        "待办  " + (todos ? todos.length + (partial ? "+" : "") : ""),
+        42,
+        84,
+      );
+      c.fillText("全员概览", 679, 84);
+      c.fillStyle = "#cdded2";
+      c.fillRect(632, 46, 4, h - 92);
+      c.fillRect(42, 113, 540, 4);
+      c.fillRect(680, 113, 296, 4);
+      if (!lines?.length) {
+        c.font = "bold 45px system-ui";
+        c.fillStyle = "#57766f";
+        c.fillText(todos ? "暂无待办" : "待办未载入", 48, 245);
+      }
+      lines?.forEach((text, i) => {
+        const y = 201 + i * 92;
+        c.lineWidth = 6;
+        c.strokeStyle = "#509586";
+        c.strokeRect(47, y - 35, 34, 34);
+        c.font = "bold 47px system-ui";
+        c.fillStyle = "#154746";
+        let line = Array.from(text).slice(0, 32);
+        while (line.length && c.measureText(line.join("") + "…").width > 482)
+          line.pop();
+        c.fillText(line.join("") + (line.join("") === text ? "" : "…"), 104, y);
+      });
+      counts.forEach((n, i) => {
+        const y = 203 + i * 94;
+        c.fillStyle = "#385758";
+        c.font = "bold 46px system-ui";
+        c.fillText(["成员", "执行中", "阻塞"][i], 680, y);
+        c.fillStyle = ["#16414c", "#08796a", "#c8562c"][i];
+        c.font = "bold 68px system-ui";
+        c.textAlign = "right";
+        c.fillText(n, 973, y, 134);
+        c.textAlign = "left";
+      });
+      c.fillStyle = stale ? "#ad4927" : "#608077";
+      c.font = "bold 34px system-ui";
+      c.fillText(
+        stale ? "快照过期 · 等待同步" : "点击白板查看全部",
+        43,
+        h - 37,
+      );
     });
   };
 }
 export function interiors(p) {
   const slide = partitions(p);
   seaside(p);
-  office(p);
+  studio(p);
+  runner(p);
   lounge(p);
   soft(p, 0xffdfab, 0, 0.013, 0.5, 2.12, 0.019, 14.9);
   for (const s of [-1, 1]) {
     box(p, oak, s * 0.965, 0.024, 0.5, 0.017, 0.004, 13.53);
-    flowers(p, s * 2.63, 6.21, 1.23);
+    flowers(p, s * 2.02, 6.18, 0.91);
     flowers(p, s * 2.51, -6.13, 1.52);
     armchair(p, s * 4.92, -6.47, s * 0.48 + Math.PI, teal);
     disc(p, cream, s * 3.84, 0.31, -6.5, 0.74, 0.64);
   }
-  soft(p, oak, -4.47, 0.342, 6.48, 3.66, 0.69, 0.83);
+  soft(p, oak, -4.47, 0.342, 6.48, 3.98, 0.69, 0.83);
   light(box(p, cream, -4.47, 0.512, 6.898, 3.42, 0.043, 0.015));
-  soft(p, teal, 4.59, 0.348, 6.54, 2.74, 0.694, 0.99);
-  for (let j = -1; j <= 1; j++)
-    soft(p, cream, 4.59 + j * 0.87, 0.74, 6.54, 0.854, 0.17, 0.96);
+  soft(p, teal, 4.47, 0.342, 6.48, 3.98, 0.69, 0.83);
+  light(box(p, cream, 4.47, 0.512, 6.898, 3.42, 0.043, 0.015));
   const flock = decor(p, 0, 0, 0);
   for (let i = 0; i < 6; i++) {
     const bird = group(

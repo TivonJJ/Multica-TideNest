@@ -30,6 +30,7 @@ export function villaPicking({
   inVilla,
   solo,
   talk,
+  openRoom,
   redraw,
 }) {
   const $ = (id) => document.getElementById(id);
@@ -37,10 +38,24 @@ export function villaPicking({
     bubble = $("chirp"),
     point = new T.Vector3();
   const visible = nameDisplay($("walkNames"), redraw, $("showNames"));
-  const creatures = [];
+  const interactables = [];
   scene.traverse((o) => {
-    if (o.userData.animal) creatures.push(o);
+    if (o.userData.animal || o.userData.station) interactables.push(o);
   });
+  const boards = interactables.filter((o) => o.userData.station);
+  const sight = new T.Raycaster();
+  function behindBoard(head) {
+    if (!walk.active || !boards.length) return false;
+    sight.setFromCamera(
+      {
+        x: (2 * head.x) / host.clientWidth - 1,
+        y: 1 - (2 * head.y) / host.clientHeight,
+      },
+      camera,
+    );
+    const hit = sight.intersectObjects(boards, false)[0];
+    return hit && hit.point.project(camera).z < head.z;
+  }
   const buttons = new Map();
   let start, cry, timer, pending;
   function cancel() {
@@ -126,6 +141,7 @@ export function villaPicking({
       .filter(
         ({ head: p }) =>
           Math.abs(p.z) <= 1 &&
+          !behindBoard(p) &&
           p.x >= 0 &&
           p.x <= width &&
           p.y >= 0 &&
@@ -219,11 +235,16 @@ export function villaPicking({
           };
     const who = actors().filter((v) => v.agent.id !== "local:visitor");
     const roots = who.map((v) => v.body);
-    if (inVilla()) roots.push(...creatures);
+    if (inVilla()) roots.push(...interactables);
     const target = pickObject(camera, pointer, roots);
     if (!target) {
       cancel();
       return false;
+    }
+    if (target.userData.station) {
+      cancel();
+      openRoom(target.userData.station);
+      return true;
     }
     if (target.userData.animal) {
       cancel();

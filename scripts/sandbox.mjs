@@ -93,6 +93,10 @@ try {
   const snapshot = await (
     await context.request.get(url + "/api/office")
   ).json();
+  if (check) {
+    if (!Array.isArray(snapshot.todos)) throw Error("未能加载待办快照");
+    console.log("已验证待办快照，只检查数据格式");
+  }
   if (chat && !snapshot.chatEnabled) throw Error("对话入口未启用");
   if (!!snapshot.tasksEnabled !== (chat && process.argv.includes("--tasks")))
     throw Error("待办模式不匹配");
