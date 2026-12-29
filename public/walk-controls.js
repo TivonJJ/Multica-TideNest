@@ -188,6 +188,15 @@ export function walkControls({
     }
   }
   return {
+    layoutChanged() {
+      if (!player) return;
+      pause();
+      if (!plan.free(player.position))
+        player = visitor(
+          plan,
+          matchMedia("(prefers-reduced-motion: reduce)").matches,
+        );
+    },
     get active() {
       return !!player;
     },

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { shapes } from "./island.js";
-const { mesh, box, soft, oval, round, group, plant } = shapes;
+const { mesh, box, soft, oval, round, group } = shapes;
 const shell = 0xfff6e7,
   timber = 0xb97b45,
   brass = 0xd09b51;
@@ -24,9 +24,9 @@ function glow(item) {
 }
 const elevation = (x) =>
   4.26 +
-  1.74 / (1 + Math.exp((Math.abs(x) - 3.82) * 3.4)) -
-  0.34 * Math.max(0, Math.abs(x) - 8.25) ** 2;
-const lip = (x) => -2.8 + 0.033 * x * x;
+  1.74 / (1 + Math.exp((Math.abs(x) - 7.3) * 3.4)) -
+  0.34 * Math.max(0, Math.abs(x) - 13.22) ** 2;
+const lip = (x) => -6.84 + 0.016 * x * x;
 // Continuous raised clerestory over the central axis, sweeping into both wings.
 function vault(parent) {
   const facets = 112;
@@ -35,7 +35,7 @@ function vault(parent) {
     const positions = [],
       indices = [];
     for (let i = 0; i <= facets; i++) {
-      const x = 9.65 * ((2 * i) / facets - 1),
+      const x = 14.6 * ((2 * i) / facets - 1),
         y = elevation(x) + offset;
       const pts = [
         [y, z0(x)],
@@ -56,91 +56,92 @@ function vault(parent) {
     return mesh(parent, g, color, 0, 0, 0, 1, 1, 1);
   };
   section(
-    () => -5.8,
-    () => -5.45,
+    () => -9.25,
+    () => -8.92,
     shell,
     0,
     0.34,
   );
   section(
-    () => -5.45,
-    () => -4.48,
+    () => -8.92,
+    () => -8.04,
     timber,
     -0.04,
     0.14,
   );
-  pane(section(() => -4.48, lip, shell, -0.05, 0.055));
+  pane(section(() => -8.04, lip, shell, -0.05, 0.055));
   // Complete the cutaway roof over the visitor only in first person.
   const canopy = group(parent, 0, 0, 0);
   canopy.name = "canopy";
   canopy.visible = false;
-  const cover = section(lip, () => 4.98, shell, -0.05, 0.055);
+  const cover = section(lip, () => 8.46, shell, -0.05, 0.055);
   pane(cover);
   canopy.add(cover);
   canopy.add(
     section(
-      () => 4.98,
-      () => 5.23,
+      () => 8.46,
+      () => 8.8,
       shell,
       0,
       0.29,
     ),
   );
-  for (let i = -11; i <= 11; i++) {
-    const x = i * 0.85;
+  for (let i = -16; i <= 16; i++) {
+    const x = i * 0.88;
     box(
       canopy,
       timber,
       x,
       elevation(x) - 0.155,
-      (lip(x) + 4.98) / 2,
+      (lip(x) + 8.46) / 2,
       0.079,
       0.174,
-      4.98 - lip(x),
+      8.46 - lip(x),
     );
   }
   section((x) => lip(x) - 0.32, lip, shell, 0, 0.315);
   section(lip, (x) => lip(x) + 0.008, brass, -0.305, 0.063);
   glow(section(lip, (x) => lip(x) + 0.01, shell, -0.27, 0.023));
-  for (let i = -11; i <= 11; i++) {
-    const x = 0.85 * i,
-      depth = lip(x) + 4.49;
+  for (let i = -16; i <= 16; i++) {
+    const x = 0.88 * i,
+      depth = lip(x) + 8.05;
     box(
       parent,
       timber,
       x,
       elevation(x) - 0.155,
-      -4.48 + depth / 2,
+      -8.04 + depth / 2,
       0.079,
       0.174,
       depth,
     );
   }
   for (const s of [-1, 1]) {
-    for (const z of [-5.14, -2.67]) {
-      const x = 3.44 * s,
+    for (const z of [-8.29, -6.25]) {
+      const x = 7.31 * s,
         h = elevation(x) - 0.12;
       mesh(parent, round, shell, x, h / 2, z, 0.216, h, 0.216);
       mesh(parent, round, brass, x, 0.189, z, 0.238, 0.383, 0.238);
     }
-    for (const z of [-4.49, -2.98, -0.32, 2.32, 4.72]) {
+    for (const z of [-8.22, -5.3, -2.7, 0, 2.7, 5.3, 8.22]) {
       const h = 3.89;
-      mesh(parent, round, shell, s * 9.37, h / 2, z, 0.328, h, 0.328);
+      mesh(parent, round, shell, s * 14.32, h / 2, z, 0.328, h, 0.328);
     }
-    soft(parent, shell, s * 9.39, 3.89, -0.12, 0.49, 0.31, 10.16);
-    box(parent, timber, s * 9.39, 3.7, -0.12, 0.41, 0.09, 10.12);
-    pane(box(parent, shell, s * 9.39, 1.85, 0.02, 0.032, 3.7, 9.57));
+    soft(parent, shell, s * 14.34, 3.89, -0.12, 0.49, 0.31, 17.32);
+    box(parent, timber, s * 14.34, 3.7, -0.12, 0.41, 0.09, 17.28);
+    pane(box(parent, shell, s * 14.34, 1.85, 0.02, 0.032, 3.7, 16.7));
   }
 }
 function pendant(p, x, y, z) {
-  const top = elevation(x) - 0.18;
+  const top = elevation(x + p.position.x) - 0.18;
   mesh(p, round, brass, x, (top + y) / 2, z, 0.026, top - y, 0.026);
   mesh(p, round, brass, x, y + 0.18, z, 0.14, 0.167, 0.14);
   glow(oval(p, shell, x, y, z, 0.36, 0.36, 0.36));
 }
-function flowers(p, x, z, k) {
+export function flowers(p, x, z, k) {
   const root = group(p, x, 0, z);
   root.scale.setScalar(k);
+  root.userData.solid = true;
   mesh(root, round, shell, 0, 0.242, 0, 0.632, 0.484, 0.632);
   for (let i = 0; i < 10; i++) {
     const stem = group(root, 0, 0.4, 0);
@@ -191,50 +192,44 @@ function flowers(p, x, z, k) {
 export function pavilion(p) {
   vault(p);
   for (const s of [-1, 1]) {
-    // Timber piers and full-height glazing facing the beach.
-    for (const x of [4.47, 5.9, 7.34, 8.79])
-      box(p, timber, s * x, 2.086, -4.66, 0.089, 4.17, 0.123);
-    pane(box(p, shell, s * 6.41, 2, -4.69, 5.8, 4, 0.063));
-    box(p, shell, s * 6.54, 1.86, -4.12, 4.56, 3.72, 0.24);
-    for (let i = -9; i <= 9; i++)
-      box(p, 0xd6a471, s * 6.54 + 0.228 * i, 1.85, -3.974, 0.141, 3.7, 0.071);
-    // Elevated terrace and twin reflecting pools beside the entry.
-    soft(p, shell, 7.97 * s, 0.015, 5.62, 5.66, 0.27, 2.61);
-    soft(p, 0x3faeaf, 7.97 * s, 0.158, 5.61, 5.33, 0.026, 2.31);
+    for (let i = 0; i <= 4; i++)
+      box(p, timber, s * (8 + i * 1.56), 2.07, -8.34, 0.09, 4.14, 0.11);
+    pane(box(p, shell, s * 11.15, 2, -8.34, 6.3, 4, 0.06));
+    const x = s * 11.05;
+    box(p, shell, x, 1.92, -7.82, 5.12, 3.84, 0.24);
+    for (let i = -11; i <= 11; i++)
+      box(p, 0xce9561, x + i * 0.221, 1.92, -7.67, 0.14, 3.84, 0.088);
+    soft(p, shell, x, 0.02, 9.35, 7.6, 0.28, 2.13);
+    soft(p, 0x39bebc, x, 0.165, 9.35, 7.28, 0.035, 1.84);
     for (let i = -1; i <= 1; i++) {
-      const spot = s * 7.97 + i * 1.53;
-      mesh(p, round, shell, spot, 0.253, 5.68, 0.787, 0.215, 0.787);
-      flowers(p, spot, 5.68, 0.86);
+      const spot = x + i * 2.03;
+      mesh(p, round, shell, spot, 0.2, 9.35, 1.04, 0.3, 1.04);
+      flowers(p, spot, 9.35, 1.12);
     }
-    if (s < 0) flowers(p, -3.84, 3.79, 1.32);
-    else flowers(p, 8.48, 3.79, 1.32);
-    flowers(p, s * 8.61, -3.24, 1.16);
-    // Deck loungers and sunshade
-    for (const x of [1.46, 2.47]) {
-      const bed = group(p, s * x, 0, -6.61);
-      bed.rotation.y = -s * 0.19;
-      soft(bed, timber, 0, 0.144, 0, 0.855, 0.274, 2.14);
-      soft(bed, shell, 0, 0.316, 0, 0.833, 0.181, 2.08);
-      soft(bed, 0x55b7ab, 0, 0.52, 0.648, 0.82, 0.16, 0.79).rotation.x = -0.41;
-    }
+    flowers(p, 13.57 * s, -7.08, 1.25);
+    flowers(p, 7.25 * s, 7.21, 1.53);
   }
-  // Shallow radial steps and long brass nosings.
-  for (let i = 0; i < 4; i++) {
-    const z = 4.92 - i * 0.31,
-      y = -0.048 - i * 0.11;
+  // Brass edge to the curved front steps.
+  for (let i = 0; i < 3; i++) {
+    const y = -0.1 - i * 0.12;
+    mesh(p, round, shell, 0, y, 8.67, 13.5 + i * 0.65, 0.19, 3.6 + i * 0.87);
     mesh(
       p,
       round,
-      shell,
+      brass,
       0,
-      y - 0.08,
-      z,
-      9.41 + i * 0.57,
-      0.167,
-      2.63 + i * 1.43,
+      y + 0.03,
+      8.67,
+      13.55 + i * 0.65,
+      0.028,
+      3.65 + i * 0.87,
     );
-    mesh(p, round, 0xe4ba84, 0, y, z, 9.39 + i * 0.57, 0.042, 2.6 + i * 1.43);
   }
+  cafe(p);
+  conference(p);
+}
+function cafe(base) {
+  const p = group(base, -4.62, 0, -3.65);
   for (let i = -1; i <= 1; i++) {
     pendant(p, -6.38 + i * 1.082, 2.61 + (i % 2) * 0.208, -2.17);
     soft(p, timber, -6.51, 1.83 + (i + 1) * 0.572, -3.712, 3.97, 0.084, 0.46);
@@ -256,6 +251,9 @@ export function pavilion(p) {
   soft(p, 0xa16038, -7.45, 1.72, -1.599, 0.554, 0.45, 0.047);
   for (let i = 0; i < 3; i++)
     mesh(p, round, shell, -6.6 + i * 0.42, 1.409, -1.918, 0.199, 0.24, 0.199);
+}
+function conference(base) {
+  const p = group(base, 4.94, 0, -4.55);
   for (const r of [0.693, 0.975]) {
     const hoop = mesh(p, ring, brass, 6.111, 3.19 - r * 0.57, 0.43, r, r, r);
     hoop.rotation.x = Math.PI / 2;
@@ -282,10 +280,4 @@ export function pavilion(p) {
   }
   const vase = group(p, 6.1, 1.04, 0.432);
   flowers(vase, 0, 0, 0.458);
-  for (const s of [-1, 1])
-    for (let j = -1; j <= 1; j++) {
-      const root = group(p, 1.676 * s, 0.739, 1.72 * j + 0.512);
-      mesh(root, round, shell, 0, 0.121, 0, 0.19, 0.237, 0.19);
-      oval(root, 0x469459, 0, 0.312, 0, 0.274, 0.233, 0.274);
-    }
 }

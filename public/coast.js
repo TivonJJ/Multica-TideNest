@@ -1,4 +1,5 @@
-import { floorPlan, seatPosition } from "./walk.js";
+import { floorPlan, seatPosition, villaCapacity } from "./walk.js";
+import { interiors, workIslands } from "./interior.js";
 import { pavilion } from "./pavilion.js";
 import * as T from "three";
 import { shapes, workstation } from "./island.js";
@@ -46,19 +47,19 @@ export function coast(scene) {
   scene.fog = new T.Fog(0xd5f7ff, 20, 74);
   scene.add(new T.HemisphereLight(0xfdf7ef, 0xfbd4b3, 1.57));
   const sun = new T.DirectionalLight(0xfff0d2, 1.83);
-  sun.position.set(-8, 13, 5);
+  sun.position.set(-13, 23, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.radius = 4;
   sun.shadow.normalBias = 0.012;
   sun.shadow.bias = -0.00022;
   Object.assign(sun.shadow.camera, {
-    left: -14,
-    right: 14,
-    top: 12,
-    bottom: -12,
+    left: -21,
+    right: 21,
+    top: 18,
+    bottom: -18,
     near: 0.5,
-    far: 45,
+    far: 60,
   });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun);
@@ -84,11 +85,13 @@ export function coast(scene) {
   );
   sea.position.y = -0.64;
   scene.add(sea);
+  const ripples = group(scene, 0, 0, 0),
+    boats = [];
   for (let i = 0; i < 255; i++) {
     const x = Math.sin(i * 127.1) * 24,
-      z = -9 - ((i * 3.81) % 20);
+      z = -13 - ((i * 3.81) % 20);
     oval(
-      scene,
+      ripples,
       i % 3 === 0 ? 0xaffaf6 : 0x69d9df,
       x,
       -0.64,
@@ -109,11 +112,12 @@ export function coast(scene) {
       oval(cloud, 0xfffdf7, j * 1.07, 0, 0, 2.95, 2.1 - 0.71 * Math.abs(j), 2);
   }
   for (const [x, z] of [
-    [-12.9, -23],
-    [13.2, -24],
-    [0.34, -12.48],
+    [-10.9, -32],
+    [9.9, -33],
+    [1.92, -15.94],
   ]) {
     const boat = group(scene, x, -0.52, z);
+    boats.push(boat);
     if (Math.abs(x) < 1) boat.scale.setScalar(0.91);
     oval(boat, 0x39291d, 0, 0.104, 0, 1.942, 0.176, 0.68);
     oval(boat, 0x81edd9, 0, -0.104, 0, 2.67, 0.011, 0.96);
@@ -147,42 +151,42 @@ export function coast(scene) {
       0,
       -0.665 - i * 0.002,
       0,
-      37 + i * 0.64,
+      53 + i * 0.64,
       0.084,
-      20.05 + i * 0.57,
+      30.05 + i * 0.57,
     );
     edge.rotation.y = 0.032 * i;
   }
-  oval(land, 0xf5cc90, 0, -1.067, 0, 44, 1.4, 25);
+  oval(land, 0xf5cc90, 0, -1.067, 0, 58, 1.4, 32);
   for (const s of [-1, 1]) {
-    palm(land, s * 12.14, -4.2, 1.89);
-    palm(land, s * 11.71, 3.12, 1.55);
-    palm(land, s * 4.67, -7.3, 1.16);
+    palm(land, s * 17.94, -5.9, 2.18);
+    palm(land, s * 17.91, 4.62, 1.72);
+    palm(land, s * 10.36, -12.28, 1.43);
   }
   const deck = group(scene, 0, 0, 0);
-  soft(deck, cream, 0, -0.319, -0.15, 21.43, 0.54, 11.51);
-  for (let i = -18; i <= 13; i++)
+  soft(deck, cream, 0, -0.319, -0.15, 30.73, 0.54, 18.44);
+  for (let i = -21; i <= 21; i++)
     box(
       deck,
       i % 3 ? 0xdca974 : 0xe2b386,
       0,
       -0.093,
       i * 0.418,
-      21.35,
+      30.66,
       0.184,
-      0.412,
+      0.417,
     );
   const house = group(scene, 0, 0, 0);
   pavilion(house);
-  soft(house, 0xf5dcaf, 0, 0.009, 0.27, 1.88, 0.017, 7.37);
+  const lounge = group(house, -5.04, 0, 2.25);
   // Sofa and coffee counter
-  soft(house, 0xe9ce99, -6.15, 0.01, 1.45, 4.83, 0.018, 4.12);
-  soft(house, green, -7.61, 0.41, 1.43, 1.57, 0.68, 3.8);
-  soft(house, green, -8.24, 0.89, 1.43, 0.36, 1.13, 3.81);
+  soft(lounge, 0xe9ce99, -6.15, 0.01, 1.45, 4.83, 0.018, 4.12);
+  soft(lounge, green, -7.61, 0.41, 1.43, 1.57, 0.68, 3.8);
+  soft(lounge, green, -8.24, 0.89, 1.43, 0.36, 1.13, 3.81);
   for (let i = -1; i <= 1; i++) {
-    soft(house, 0xffe8be, -7.51, 0.75, 1.43 + i * 1.21, 1.22, 0.26, 1.17);
+    soft(lounge, 0xffe8be, -7.51, 0.75, 1.43 + i * 1.21, 1.22, 0.26, 1.17);
     soft(
-      house,
+      lounge,
       i ? gold : green,
       -7.82,
       1.139,
@@ -193,63 +197,27 @@ export function coast(scene) {
     ).rotation.z = 0.25;
   }
   for (const z of [-0.46, 3.35])
-    soft(house, green, -7.6, 0.68, z, 1.49, 0.76, 0.29);
-  cylinder(house, oak, -5.42, 0.34, 1.4, 0.72, 0.67);
-  cylinder(house, cream, -5.42, 0.69, 1.4, 1.66, 0.09);
-  cylinder(house, cream, -5.48, 0.84, 1.4, 0.23, 0.25);
-  oval(house, green, -5.48, 1.04, 1.4, 0.51, 0.38, 0.5);
-  soft(house, oak, -6.14, 0.59, -1.98, 4, 1.18, 1.1);
-  soft(house, cream, -6.14, 1.23, -1.98, 4.15, 0.13, 1.16);
-  soft(house, 0x335453, -7.43, 1.65, -1.95, 0.73, 0.76, 0.68);
+    soft(lounge, green, -7.6, 0.68, z, 1.49, 0.76, 0.29);
+  cylinder(lounge, oak, -5.42, 0.34, 1.4, 0.72, 0.67);
+  cylinder(lounge, cream, -5.42, 0.69, 1.4, 1.66, 0.09);
+  cylinder(lounge, cream, -5.48, 0.84, 1.4, 0.23, 0.25);
+  oval(lounge, green, -5.48, 1.04, 1.4, 0.51, 0.38, 0.5);
+  const cafe = group(house, -4.62, 0, -3.65);
+  soft(cafe, oak, -6.14, 0.59, -1.98, 4, 1.18, 1.1);
+  soft(cafe, cream, -6.14, 1.23, -1.98, 4.15, 0.13, 1.16);
+  soft(cafe, 0x335453, -7.43, 1.65, -1.95, 0.73, 0.76, 0.68);
   for (let i = -1; i <= 1; i++) {
-    cylinder(house, cream, -6.17 + i * 0.95, 0.44, -0.97, 0.09, 0.88);
-    cylinder(house, gold, -6.17 + i * 0.95, 0.87, -0.97, 0.61, 0.16);
+    cylinder(cafe, cream, -6.17 + i * 0.95, 0.44, -0.97, 0.09, 0.88);
+    cylinder(cafe, gold, -6.17 + i * 0.95, 0.87, -0.97, 0.61, 0.16);
   }
-  // Conference room with a clear doorway and screen, placeholder graphics only.
-  const glass = new T.MeshPhysicalMaterial({
-    color: 0x91e5f9,
-    transparent: true,
-    opacity: 0.17,
-    depthWrite: false,
-  });
-  // The entry-side opening is in line with the aisle behind both desk rows.
-  function partition(x, z, width, depth) {
-    const pane = box(house, cream, x, 1.71, z, width, 3.42, depth);
-    pane.material = glass;
-    pane.castShadow = false;
-    for (const y of [0.055, 3.39])
-      box(house, oak, x, y, z, width + 0.025, 0.09, depth + 0.025);
-    for (const y of [1.06, 1.15])
-      box(house, cream, x, y, z, width + 0.008, 0.024, depth + 0.008);
-  }
-  for (const [a, b] of [
-    [-4.69, 2.4],
-    [4.1, 4.7],
-  ]) {
-    partition(3.88, (a + b) / 2, 0.045, b - a);
-    for (const z of [a, b]) box(house, oak, 3.88, 1.71, z, 0.085, 3.42, 0.085);
-  }
-  partition(6.63, 4.7, 5.5, 0.045);
-  soft(house, 0x355262, 6.11, 2.04, -3.72, 3.88, 2, 0.14);
-  soft(house, 0x96e5d5, 6.11, 2.04, -3.633, 3.66, 1.78, 0.04);
-  for (let i = 0; i < 5; i++)
-    soft(
-      house,
-      i === 4 ? gold : cream,
-      5.1 + i * 0.51,
-      1.56 + i * 0.09,
-      -3.59,
-      0.34,
-      0.46 + i * 0.18,
-      0.025,
-    );
-  soft(house, 0xa3c8b2, 6.1, 0.01, 0.43, 5.1, 0.02, 5.1);
-  cylinder(house, oak, 6.1, 0.47, 0.43, 0.67, 0.94);
-  cylinder(house, cream, 6.1, 0.95, 0.43, 3.38, 0.155, 2.08);
+  const meeting = group(house, 4.94, 0, -4.55);
+  soft(meeting, 0xa3c8b2, 6.1, 0.01, 0.43, 5.1, 0.02, 5.1);
+  cylinder(meeting, oak, 6.1, 0.47, 0.43, 0.67, 0.94);
+  cylinder(meeting, cream, 6.1, 0.95, 0.43, 3.38, 0.155, 2.08);
   for (const s of [-1, 1]) {
     for (let i = -1; i <= 1; i++) {
       soft(
-        house,
+        meeting,
         green,
         6.1 + i * 1.22,
         0.54,
@@ -259,7 +227,7 @@ export function coast(scene) {
         0.82,
       );
       soft(
-        house,
+        meeting,
         green,
         6.1 + i * 1.22,
         0.85,
@@ -268,21 +236,41 @@ export function coast(scene) {
         0.89,
         0.2,
       );
-      cylinder(house, oak, 6.1 + i * 1.22, 0.27, 0.43 + s * 1.34, 0.23, 0.54);
+      cylinder(meeting, oak, 6.1 + i * 1.22, 0.27, 0.43 + s * 1.34, 0.23, 0.54);
     }
-    const desk = group(house, 2 * s, 0, 0);
-    soft(desk, 0xf6d5a4, 0, 0.7, 0, 1.14, 0.08, 5.27);
-    for (const z of [-2.4, 2.4]) soft(desk, cream, 0, 0.35, z, 0.76, 0.7, 0.12);
   }
-  // Read the actual geometry once, including glass, posts, chairs and loungers.
-  house.updateWorldMatrix(true, true);
-  const footprints = [];
-  house.traverse((obj) => {
-    if (!obj.isMesh) return;
-    const bounds = new T.Box3().setFromObject(obj);
-    if (bounds.max.y > 0.12 && bounds.min.y < 2.05) footprints.push(bounds);
-  });
-  return { house, plan: floorPlan(footprints) };
+  const rooms = interiors(house);
+  const islands = workIslands(house);
+  const plan = {};
+  let seats = -1;
+  function furnish(count) {
+    const n = Math.min(count, villaCapacity);
+    if (n === seats) return false;
+    seats = n;
+    islands(n);
+    house.updateWorldMatrix(true, true);
+    const footprints = [];
+    function collect(obj) {
+      if (!obj.visible || obj.userData.decor) return;
+      if (obj.isMesh || obj.userData.solid) {
+        const bounds = new T.Box3().setFromObject(obj);
+        if (bounds.max.y > 0.12 && bounds.min.y < 2.05) footprints.push(bounds);
+      } else obj.children.forEach(collect);
+    }
+    collect(house);
+    Object.assign(plan, floorPlan(footprints, n));
+    return true;
+  }
+  furnish(6);
+  function update(t, position) {
+    rooms.update(t, position);
+    ripples.position.x = Math.sin(t * 0.43) * 0.31;
+    boats.forEach((boat, i) => {
+      boat.position.y = -0.52 + Math.sin(t * 1.45 + i) * 0.043;
+      boat.rotation.z = Math.sin(t * 0.83 + i) * 0.048;
+    });
+  }
+  return { house, plan, furnish, update, report: rooms.report };
 }
 export function seated(p, a, index, style) {
   const { x, z } = seatPosition(index);

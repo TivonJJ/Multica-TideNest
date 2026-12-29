@@ -1,34 +1,43 @@
-// XZ floor plan in metres. Reserve each seat even if the roster changes mid-walk.
+// Floor coordinates in metres. The first six retain their original desks.
+// Add a second pair of islands, then extend all four toward the sea and lobby.
+export const villaCapacity = 20;
 export function seatPosition(i) {
-  return { x: i < 3 ? -2.88 : 2.88, z: ((i % 3) - 1) * 1.72 };
+  const bank = i < 12 ? Math.floor(i / 3) : i % 4;
+  const x = (bank % 2 ? 1 : -1) * (bank < 2 ? 2.88 : 6.58);
+  const z = (i < 12 ? (i % 3) - 1 : i < 16 ? -2 : 2) * 1.72;
+  return { x, z };
 }
 export function deskVisit(i) {
   const { x, z } = seatPosition(i);
-  // Look across the desk at the face, just clear of the monitor.
   const side = Math.sign(x);
   return {
-    x: side * 1.14,
+    x: x - side * 1.74,
     z: z + 0.94,
     yaw: -side * Math.atan2(1.74, 0.94),
     pitch: -0.095,
   };
 }
 export const stops = {
-  entry: { x: 0, z: 4.95, yaw: 0, pitch: -0.07 },
-  lounge: { x: -5.17, z: 3.17, yaw: 0.54, pitch: -0.18 },
-  meeting: { x: 6.1, z: 3.85, yaw: 0, pitch: -0.09 },
-  terrace: { x: 0, z: -6.2, yaw: 0, pitch: -0.08 },
+  entry: { x: 0, z: 7.85, yaw: 0, pitch: -0.08 },
+  lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
+  cafe: { x: -10.83, z: -3.13, yaw: 0.13, pitch: -0.08 },
+  meeting: { x: 11.05, z: -1.08, yaw: 0, pitch: -0.065 },
+  office: { x: 10.98, z: 6.37, yaw: 0, pitch: -0.06 },
+  terrace: { x: 0, z: -9.45, yaw: 0, pitch: -0.14 },
 };
+export const doors = [
+  { start: -2.72, end: -0.66 },
+  { start: 4.7, end: 6.76 },
+];
 export function room({ x, z }) {
-  if (z < -4.85) return "海景露台";
-  if (x > 3.88 && z < 4.7) return "会议室";
-  if (x < -3.88 && z < 4.7) return "休息室";
-  return z > 3.6 ? "别墅入口" : "办公区";
+  if (z < -8.35) return "海景露台";
+  if (x > 8) return z < 0 ? "会议室" : "我的办公室";
+  if (x < -8) return z < 0 ? "咖啡吧" : "休息室";
+  return z > 5.3 ? "别墅入口" : "办公区";
 }
-
 // Expand the obstacles by the visitor's half-width. The same clearance
 // applies to manual walking, jumping and every segment of a planned route.
-export function floorPlan(footprints) {
+export function floorPlan(footprints, seats) {
   const margin = 0.23;
   const walls = footprints.map(({ min, max }) => ({
     left: min.x - margin,
@@ -36,7 +45,7 @@ export function floorPlan(footprints) {
     back: min.z - margin,
     front: max.z + margin,
   }));
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < seats; i++) {
     const { x, z } = seatPosition(i);
     walls.push({
       left: x - 0.63,
@@ -47,14 +56,14 @@ export function floorPlan(footprints) {
   }
   // The terrace only extends through the central opening.
   walls.push(
-    { left: -10, right: -3.12, back: -8, front: -4.4 },
-    { left: 3.12, right: 10, back: -8, front: -4.4 },
+    { left: -16, right: -7.48, back: -14, front: -8.05 },
+    { left: 7.48, right: 16, back: -14, front: -8.05 },
   );
   function free({ x, z }) {
     return (
-      Math.abs(x) <= 9.05 &&
-      z >= -7.42 &&
-      z <= 5.22 &&
+      Math.abs(x) <= 13.93 &&
+      z >= -12.32 &&
+      z <= 8.03 &&
       !walls.some(
         (w) => x >= w.left && x <= w.right && z >= w.back && z <= w.front,
       )
@@ -96,10 +105,19 @@ export function floorPlan(footprints) {
       for (const z of [w.back - 0.015, w.front + 0.015])
         if (free({ x, z })) corners.push({ x, z });
   }
+  const links = new Map();
+  function neighbors(p) {
+    if (!links.has(p))
+      links.set(
+        p,
+        corners.filter((q) => q !== p && clear(p, q)),
+      );
+    return links.get(p);
+  }
   function route(from, to) {
     if (!free(from) || !free(to)) return [];
     if (clear(from, to)) return [to];
-    const nodes = [from, ...corners, to];
+
     const cost = new Map([[from, 0]]),
       previous = new Map(),
       seen = new Set();
@@ -119,10 +137,14 @@ export function floorPlan(footprints) {
         return path;
       }
       seen.add(current);
-      for (const p of nodes) {
+      const candidates =
+        current === from
+          ? corners.filter((p) => clear(from, p))
+          : neighbors(current);
+      for (const p of [...candidates, to]) {
         if (seen.has(p)) continue;
         const d = best + Math.hypot(current.x - p.x, current.z - p.z);
-        if (d < (cost.get(p) ?? Infinity) && clear(current, p)) {
+        if (d < (cost.get(p) ?? Infinity) && (p !== to || clear(current, p))) {
           cost.set(p, d);
           previous.set(p, current);
         }

@@ -2,10 +2,15 @@
 
 > 新场景方向见[海滨阳光房、六位 Q 版角色与第一人称互动](docs/atm/04-coastal-villa.md)。已接入形象工作室和独立别墅布局预览，默认办公室仍可运行。
 
+## 2026-12-29 · 20 人同层别墅
+
+- 在形象工作室选择“别墅预览”。1 至 20 人共用一层，人数更多时随选人切换分组。合影仍按六人分组。办公室屏幕取全员快照汇总，会议室最多显示两个进行中的议题。未启用任何业务写入。
+- 仅在本机 DEMO 服务运行时执行 `NODE_PATH="$(npm root -g)" PORT=3050 HEADED=1 node scripts/check-villa.cjs`，用模拟快照检查扩缩容与第 20 席带路。房间和可变工位见 public/interior.js，工位坐标和寻路见 public/walk.js。更多细节见[新版实景](docs/atm/04-coastal-villa.md)。
+
 ## 2026-12-29 · 海滨别墅漫游
 
 - 在形象工作室选成员，打开“别墅预览”后点“亲自走走”或在预览区按 5。WASD、空格和鼠标可自由移动、跳跃与环视。点下方目的地可自动带路，Esc 退出。详见[实拍与操作说明](docs/atm/04-coastal-villa.md)。
-- 运行本机 DEMO 演示服务后用 `NODE_PATH="$(npm root -g)" PORT=3050 node scripts/check-walk.cjs` 验证漫游。默认使用无头 Chromium 和减少动态偏好。设置 HEADED=1 可用 Playwright 独立临时窗口检查常规动画与鼠标锁定，不连接个人浏览器。可设置 SHOTS 指向已有的临时目录。下一步先完成林的近距离互动样例，核对可见距离和遮挡，再扩展六人。投影仍为占位图案，未接真实任务。
+- 运行本机 DEMO 演示服务后用 `NODE_PATH="$(npm root -g)" PORT=3050 node scripts/check-walk.cjs` 验证漫游。默认使用无头 Chromium 和减少动态偏好。设置 HEADED=1 可用 Playwright 独立临时窗口检查常规动画与鼠标锁定，不连接个人浏览器。可设置 SHOTS 指向已有的临时目录。下一步先完成林的近距离互动样例，核对可见距离和遮挡，再扩展六人。投影使用当前看板已有的会议标题，未实测真实工作区。
 
 ## 2026-12-29 · 形象工作室
 
