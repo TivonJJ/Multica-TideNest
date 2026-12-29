@@ -3,7 +3,10 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
 (async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--enable-unsafe-swiftshader"],
+  });
   try {
     const page = await browser.newPage({ reducedMotion: "reduce" });
     const errors = [];
@@ -22,12 +25,24 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     const start = await chosen();
     const i = start === "侧分" ? 1 : 0;
     await page.locator("#presets button").nth(i).click();
+    await page.click("button[data-view=face]");
+    await wait("face", 1);
+    await page.click("#face button:text('鹅蛋脸')");
+    await page.click("#expression button:text('月牙笑')");
     const edited = await chosen();
     assert.notEqual(edited, start);
     await page.click("#save");
     await page.reload();
     await wait("one", 1);
     assert.equal(await chosen(), edited);
+    assert.equal(
+      await page.locator("#face [aria-pressed=true]").innerText(),
+      "鹅蛋脸",
+    );
+    assert.equal(
+      await page.locator("#expression [aria-pressed=true]").innerText(),
+      "月牙笑",
+    );
     await page.click("#reset");
     await page.click("#save");
     assert.equal(await chosen(), start);

@@ -39,17 +39,17 @@ function surface(p, key, color, build, roughness = 0.68) {
 
 // Each ring specifies height, lateral radius, depth radius, forward offset,
 // fabric fold amplitude and ambient occlusion, from the bottom to the top.
-export function tailor(p, color, rings, folds = 7, face = false) {
+export function tailor(p, color, rings, folds = 7) {
   return surface(
     p,
-    JSON.stringify([rings, folds, face]),
+    JSON.stringify([rings, folds]),
     color,
     () => {
       const g = new T.BufferGeometry(),
         positions = [],
         colors = [],
         indices = [];
-      const count = face ? 64 : 32;
+      const count = 32;
       rings.forEach(([y, w, d = w, z = 0, f = 0, light = 1], j) => {
         for (let i = 0; i < count; i++) {
           const a = (i * Math.PI * 2) / count;
@@ -59,21 +59,8 @@ export function tailor(p, color, rings, folds = 7, face = false) {
           const x = Math.sin(a) * w * r;
           const depth = Math.cos(a) * d * r + z;
           positions.push(x, y, depth);
-          const blush =
-            face && depth < 0
-              ? Math.exp(
-                  -(
-                    ((Math.abs(x) - 0.219) / 0.081) ** 2 +
-                    ((y + 0.081) / 0.048) ** 2
-                  ),
-                )
-              : 0;
           const shade = light * (1 + 0.5 * (r - 1));
-          colors.push(
-            shade * (1 + 0.16 * blush),
-            shade * (1 - 0.54 * blush),
-            shade * (1 - 0.44 * blush),
-          );
+          colors.push(shade, shade, shade);
           if (j) {
             const m = (j - 1) * count + i,
               n = (j - 1) * count + ((i + 1) % count);
@@ -87,7 +74,7 @@ export function tailor(p, color, rings, folds = 7, face = false) {
       g.computeVertexNormals();
       return g;
     },
-    face ? 0.61 : 0.75,
+    0.75,
   );
 }
 
@@ -101,8 +88,8 @@ export function strand(parent, color, points, radius, taper = true) {
       const curve = new T.CatmullRomCurve3(
         points.map((pt) => new T.Vector3(...pt)),
       );
-      const n = points.length * 4,
-        sides = taper ? 12 : 7;
+      const n = points.length * (taper && radius > 0.04 ? 7 : 4),
+        sides = taper && radius > 0.04 ? 22 : 10;
       const geo = new T.TubeGeometry(curve, n, radius, sides, false);
       const pos = geo.attributes.position,
         colors = [];
@@ -110,18 +97,24 @@ export function strand(parent, color, points, radius, taper = true) {
         const t = i / n;
         const center = curve.getPointAt(t);
         const width = taper
-          ? 0.026 + 0.974 * Math.pow(Math.sin(Math.PI * t ** 0.79), 0.71)
+          ? 0.008 + 0.992 * Math.pow(Math.sin(Math.PI * t ** 0.79), 0.79)
           : 1;
         for (let j = 0; j <= sides; j++) {
           const k = i * (sides + 1) + j;
           const pt = new T.Vector3()
             .fromBufferAttribute(pos, k)
             .lerp(center, 1 - width);
+          if (taper && radius > 0.04) {
+            const wave = Math.sin((5 * j * 2 * Math.PI) / sides + 0.76 * t);
+            pt.sub(center)
+              .multiplyScalar(1 + 0.024 * wave)
+              .add(center);
+          }
           pos.setXYZ(k, pt.x, pt.y, pt.z);
           const c = taper
             ? 0.68 +
               0.32 * Math.sin(Math.PI * t) +
-              0.07 * Math.cos((j * Math.PI * 2) / 3)
+              0.104 * Math.cos((j * 10 * Math.PI) / sides + 0.76 * t)
             : 1;
           colors.push(c, c, c);
         }
@@ -129,7 +122,7 @@ export function strand(parent, color, points, radius, taper = true) {
       geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
       return geo;
     },
-    taper ? 0.46 : 0.72,
+    taper ? 0.53 : 0.72,
   );
 }
 
@@ -170,7 +163,25 @@ export function sculptHair(head, hair, cut) {
         [x * 0.94, -0.134, z + 0.04],
       );
     }
+    if (!bob) {
+      lock(
+        0.042,
+        [s * 0.26, 0.285, -0.199],
+        [s * 0.326, 0.194, -0.197],
+        [s * 0.344, 0.086, -0.174],
+        [s * 0.317, -0.022, -0.166],
+      );
+    }
     if (bob) {
+      lock(
+        0.067,
+        [s * 0.191, 0.32, -0.179],
+        [s * 0.282, 0.219, -0.252],
+        [s * 0.341, 0.03, -0.212],
+        [s * 0.391, -0.111, -0.172],
+        [s * 0.35, -0.224, -0.186],
+        [s * 0.287, -0.244, -0.186],
+      );
       for (let k = 0; k < 5; k++) {
         const z = -0.091 + 0.087 * k;
         lock(
@@ -193,8 +204,8 @@ export function sculptHair(head, hair, cut) {
           [s * 0.483, 0.244, z],
           [s * 0.429, 0.031, z],
           [s * 0.516, -0.189, z],
-          [s * 0.483, -0.347, z - 0.058],
-          [s * 0.39, -0.368, z - 0.09],
+          [s * (0.483 + 0.033 * k), -0.347 + 0.026 * k, z - 0.058],
+          [s * (0.387 + 0.023 * k), -0.368 + 0.039 * k, z - 0.09],
         );
       }
     }
@@ -251,6 +262,37 @@ export function sculptHair(head, hair, cut) {
       [-0.231, 0.145, -0.294],
       [-0.286, 0.08, -0.248],
     );
+    sweep(
+      0.036,
+      [-0.103, 0.36, -0.185],
+      [0.019, 0.427, -0.301],
+      [0.172, 0.321, -0.361],
+      [0.292, 0.232, -0.329],
+      [0.42, 0.259, -0.248],
+    );
+    sweep(
+      0.039,
+      [-0.089, 0.296, -0.19],
+      [-0.168, 0.357, -0.324],
+      [-0.299, 0.254, -0.297],
+      [-0.392, 0.195, -0.206],
+    );
+    if (twins) {
+      sweep(
+        0.048,
+        [-0.119, 0.292, -0.206],
+        [-0.046, 0.29, -0.335],
+        [0.077, 0.173, -0.34],
+        [0.181, 0.161, -0.303],
+      );
+      sweep(
+        0.039,
+        [-0.124, 0.26, -0.27],
+        [-0.101, 0.209, -0.337],
+        [-0.119, 0.127, -0.348],
+        [-0.188, 0.09, -0.322],
+      );
+    }
     if (!bob && !twins) {
       sweep(
         0.056,

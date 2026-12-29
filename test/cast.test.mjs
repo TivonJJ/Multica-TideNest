@@ -102,3 +102,20 @@ test("沙盒衣橱拒绝跨源和陌生成员，逐人保存、跨重启恢复�
   assert.equal(store.get("a"), null);
   assert.deepEqual(await readdir(dir), []);
 });
+
+test("旧版衣橱保留原搭配并补齐脸型和表情，未知值或只传一项时拒绝写入", async () => {
+  const { currentStyle } = await import("../public/cast.js");
+  const agent = { id: "a", portrait: 2, localWardrobe: true };
+  const { face, expression, ...legacy } = defaultStyle(agent);
+  legacy.hair = founders[3][5];
+  assert.equal(validStyle(legacy), true);
+  assert.deepEqual(currentStyle({ ...agent, style: legacy }), {
+    face,
+    expression,
+    ...legacy,
+  });
+  assert.equal(validStyle({ ...legacy, face }), false);
+  assert.equal(validStyle({ ...legacy, expression }), false);
+  assert.equal(validStyle({ ...legacy, expression, face: "invalid" }), false);
+  assert.equal(validStyle({ ...legacy, expression: "invalid", face }), false);
+});
