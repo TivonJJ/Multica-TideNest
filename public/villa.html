@@ -183,30 +183,51 @@
         </form>
       </aside>
     </main>
-    <dialog id="talk" aria-labelledby="talkTitle">
-      <button id="talkClose" aria-label="关闭对话">×</button>
-      <h2 id="talkTitle">成员对话</h2>
-      <small id="talkMode"></small>
-      <label>发送给<select id="recipient"></select></label>
-      <label>关联阻塞<select id="blockers"></select></label>
-      <div id="issueInfo" hidden></div>
-      <div id="transcript" role="log" aria-label="本次会话"></div>
-      <div class="prompts">
-        <button id="askWhy">询问阻塞原因</button
-        ><button id="decide">填写决策</button>
+    <dialog id="talk" aria-label="面对面对话">
+      <div class="talkBar">
+        <span class="talkLocation"><i></i><span id="talkPlace"></span></span>
+        <button
+          id="showHistory"
+          aria-pressed="false"
+          aria-controls="transcript"
+        >
+          对话记录
+        </button>
+        <button id="talkClose" aria-label="退出对话">
+          退出 <kbd>Esc</kbd>
+        </button>
       </div>
-      <textarea
-        id="draftMessage"
-        aria-label="消息"
-        maxlength="2000"
-        rows="3"
-        placeholder="输入给这位成员的消息…"
-      ></textarea>
-      <small id="talkStatus" role="status"></small>
-      <div class="talkActions">
-        <label><input id="freshChat" type="checkbox" />新建会话</label>
-        <button id="sendMessage" disabled>发送到 Multica</button>
-      </div>
+      <section class="exchange">
+        <div class="speaker">
+          <select id="recipient" aria-label="对话成员"></select>
+          <span id="talkState"></span>
+        </div>
+        <div id="transcript" role="log" aria-label="本次会话"></div>
+        <div id="topic">
+          <label
+            >阻塞<select id="blockers" aria-label="关联阻塞"></select
+          ></label>
+          <div id="issueInfo" hidden></div>
+        </div>
+        <div class="prompts">
+          <button id="askProgress">问问进度</button>
+          <button id="askWhy">询问阻塞原因</button>
+          <button id="decide">填写决策</button>
+          <label><input id="freshChat" type="checkbox" />新会话</label>
+        </div>
+        <div class="compose">
+          <textarea
+            id="draftMessage"
+            aria-label="消息"
+            maxlength="2000"
+            rows="2"
+            placeholder="说点什么…"
+          ></textarea>
+          <button id="sendMessage" disabled>发送到 Multica</button>
+        </div>
+        <small id="talkStatus" role="status"></small>
+        <small id="talkMode"></small>
+      </section>
     </dialog>
     <dialog id="mix" aria-labelledby="mixTitle">
       <form method="dialog">

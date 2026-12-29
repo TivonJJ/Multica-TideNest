@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import { defaultStyle, visitorProfile } from "../public/cast.js";
 import { animate, figure } from "../public/island.js";
-import { reactFace } from "../public/face.js";
+import { reactFace, speakingMouth } from "../public/face.js";
 import { expressionFor } from "../public/social.js";
 import { stuntStage } from "../public/stunt.js";
 import { carryRig } from "../public/carry.js";
@@ -98,5 +98,28 @@ test("抱摔小场景可重复播放，不持有办公模型", () => {
     }
     if (i) assert.equal(s.scene.children.length, count);
     count = s.scene.children.length;
+  }
+});
+
+test("对话口型跟随脸部曲面，保留眨眼并恢复三种原始表情", () => {
+  for (const expression of ["soft", "crescent", "grin"]) {
+    const { head, eyes } = figure(new T.Group(), "talk", {
+      ...actor.style,
+      expression,
+    });
+    const old = head.children.slice();
+    const meshes = new Set();
+    for (let i = 0; i <= 60; i++) {
+      speakingMouth(head, i / 60);
+      assert.equal(old.filter((obj) => !obj.visible).length, 1);
+      assert.ok(eyes.every((eye) => eye.visible));
+      meshes.add(head.children.at(-1).geometry);
+    }
+    assert.equal(meshes.size, 7);
+    speakingMouth(head);
+    assert.deepEqual(
+      head.children.filter((obj) => obj.visible),
+      old,
+    );
   }
 });

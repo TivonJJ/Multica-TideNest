@@ -35,15 +35,19 @@ const path = require("node:path");
     await p.route("**/api/sandbox-chat", async (r) => {
       const body = r.request().postDataJSON();
       if (body.op === "send") sent.push(body);
+      const active = sent.some((m) => m.agentId === body.agentId);
       await r.fulfill({
         json:
           body.op === "issue"
             ? { description: "海报需要确认交付规格，等待负责人决定。" }
             : body.op === "history"
               ? {
-                  active: !!sent.length,
-                  messages: sent.length
-                    ? [{ role: "assistant", content: "模拟回复 · 收到" }]
+                  active,
+                  messages: active
+                    ? [
+                        { role: "user", content: "请说明阻塞原因" },
+                        { role: "assistant", content: "模拟回复 · 收到" },
+                      ]
                     : [],
                 }
               : { sent: true },
@@ -58,6 +62,7 @@ const path = require("node:path");
           (await response.text()) +
           `
 window.fixture = {
+  lens(){return [...camera.position.toArray(),...camera.quaternion.toArray(),...orbit.target.toArray()]},
   animal(kind){
     for(const name of ["cat","dog","lizard"])scene.getObjectByName(name).visible=false;
     const root=scene.getObjectByName(kind);
@@ -69,9 +74,13 @@ window.fixture = {
     const box=canvas.getBoundingClientRect();
     return [box.left+(1+p.x)*box.width/2,box.top+(1-p.y)*box.height/2];
   },
+  talkOnSofa(){
+    talk.open("test-3");
+    closeUp.draw(performance.now());
+  },
   async sofa(){
     const {breaks}=await import("./villa-life.js");
-    const v=actors[3],seat=breaks[1];
+    const v=actors.find(a=>a.agent.id==="test-3"),seat=breaks[1];
     Object.assign(v.motion,{...seat,at:seat,goal:seat,stand:0});
     animate(v,1,0);
     camera.position.set(-9.24,1.58,6.62);
@@ -85,7 +94,7 @@ window.fixture = {
     });
     await p.goto(url + "/villa.html");
     await p.waitForFunction(() => window.feed?.onmessage);
-    const agents = ["乔", "澄", "林", "夏", "宁", "周", "悠", "安"].map(
+    const agents = ["乔", "澄", "林", "夏", "宁", "周", "悠", "安", "苏"].map(
       (name, i) => ({
         name,
         id: "test-" + i,
@@ -115,12 +124,16 @@ window.fixture = {
     await shot("office");
     const badge = p.locator("#names button.blocked"),
       box = await badge.boundingBox();
+    const before = await p.evaluate(() => window.fixture.lens());
     await badge.click();
+    await p.waitForSelector('#talkPlace:text-is("工位")');
     await p.click("#askWhy");
     assert.ok(await p.isDisabled("#sendMessage"));
     assert.match(await p.inputValue("#draftMessage"), /阻塞/);
     await shot("preview");
     await p.click("#talkClose");
+    await p.waitForSelector("#viewport:not(.conversing)");
+    assert.deepEqual(await p.evaluate(() => window.fixture.lens()), before);
     await p.uncheck("#showNames");
     await p.waitForSelector("#names", { state: "hidden" });
     await p.mouse.click(box.x + box.width / 2, box.y + box.height + 18);
@@ -133,12 +146,29 @@ window.fixture = {
     await p.waitForSelector('#issueInfo:text("交付规格")');
     await p.click("#askWhy");
     assert.equal(sent.length, 0);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
     await p.click("#sendMessage");
     await p.waitForSelector('#transcript .assistant:has-text("模拟回复")');
+    await p.waitForTimeout(700);
+    await shot("reply");
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    assert.ok(await p.isHidden("#transcript .user"));
+    await p.click("#showHistory");
+    await p.waitForSelector("#transcript .user");
+    await p.keyboard.press("Escape");
+    assert.ok(await p.isVisible("#talk[open]"));
+    assert.ok(await p.isHidden("#transcript .user"));
     assert.equal(sent.length, 1);
     assert.equal(sent[0].agentId, "test-3");
     assert.equal(sent[0].issueId, "issue3");
+    await p.selectOption("#recipient", "test-5");
+    await p.waitForSelector('#talkPlace:text-is("远程连线")');
+    assert.equal(await p.locator("#transcript .assistant").count(), 0);
+    await p.click("#askProgress");
+    assert.equal(sent.length, 1);
+    await shot("remote");
     await p.selectOption("#recipient", "test-0");
+    await p.waitForSelector('#talkPlace:text-is("工位")');
     await p.waitForSelector("#issueInfo", { state: "hidden" });
     assert.equal(await p.inputValue("#draftMessage"), "");
     await p.click("#talkClose");
@@ -207,8 +237,29 @@ window.fixture = {
         );
     }
     await p.waitForSelector("#chirp", { state: "hidden" });
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.selectOption("#members", "test-3");
+    await p.click("#contact");
+    await p.waitForSelector('#talkPlace:text-is("工位")');
+    await p.click("#askWhy");
+    await shot("mobile");
+    assert.ok(
+      await p.evaluate(
+        () => document.querySelector("#talk").scrollWidth <= innerWidth,
+      ),
+    );
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#viewport:not(.conversing)");
+    await p.setViewportSize({ width: 1366, height: 820 });
+    await p.waitForFunction(
+      () => document.querySelector("#viewport canvas").clientWidth > 900,
+    );
     await p.evaluate(() => window.fixture.sofa());
     await shot("sofa");
+    await p.evaluate(() => window.fixture.talkOnSofa());
+    await p.waitForSelector('#talkPlace:text-is("休息")');
+    assert.equal(await p.inputValue("#recipient"), "test-3");
+    await shot("lounge-talk");
     assert.deepEqual(errors, []);
     console.log(
       "姓名、点选人物、只读草稿、模拟对话、全周旋转、平移及姓名偏好通过",
