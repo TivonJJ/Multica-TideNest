@@ -9,7 +9,44 @@ import { tailor } from "./sculpt.js";
 import { counter, tables, lounges, ground, beachY } from "./bay.js";
 const { mesh, round, oval, group } = shapes;
 
+// Share garment geometry and materials, leaving the player's joints intact.
+function hangOutfit(rack, v, style) {
+  rack.clear();
+  const omit = new Set([
+    v.neck,
+    v.waist,
+    v.head,
+    ...v.limbs.map((l) => l.wrist),
+  ]);
+  function garment(part) {
+    const copy = part.clone(false);
+    for (const child of part.children)
+      if (!omit.has(child)) copy.add(garment(child));
+    return copy;
+  }
+  const top = garment(v.spine);
+  top.position.set(-0.192, 1.095, 0);
+  top.scale.set(1.19, 1.36, 0.54);
+  rack.add(top);
+  for (const [i, leg] of v.limbs.entries()) {
+    const shoe = leg.ankle.clone();
+    shoe.position.set(-0.31 + i * 0.267, 0.27, 0.021);
+    shoe.rotation.set(0, 0, 0);
+    rack.add(shoe);
+    shapes.soft(
+      rack,
+      style.pants,
+      0.405,
+      0.266 + i * 0.096,
+      0,
+      0.431,
+      0.109,
+      0.412,
+    );
+  }
+}
 export function visitorBody(scene, house, camera, play) {
+  const rack = house.getObjectByName("pool-outfit");
   const root = group(scene, 0, 0, 0);
   root.visible = false;
   const activities = activityModels(root);
@@ -23,6 +60,7 @@ export function visitorBody(scene, house, camera, play) {
     regular = figure(root, "visitor", style);
     regular.body.name = "visitor-casual";
     sunHat(regular, style);
+    if (rack) hangOutfit(rack, regular, style);
     water = figure(root, "visitor", {
       ...style,
       accessory: "none",
@@ -78,6 +116,7 @@ export function visitorBody(scene, house, camera, play) {
     const bed = lounges[visit.bed];
     const a = visit.sports.activity;
     const swimming = a?.type === "pool";
+    if (rack) rack.visible = swimming;
     water.body.visible = swimming || a?.type === "shower" || !!a?.game || !!bed;
     regular.body.visible = !water.body.visible;
     const v = water.body.visible ? water : regular;
@@ -268,6 +307,7 @@ export function visitorBody(scene, house, camera, play) {
       root.visible = false;
     },
     reset() {
+      if (rack) rack.visible = false;
       facing = undefined;
       previousCup = undefined;
       transfer = 0;

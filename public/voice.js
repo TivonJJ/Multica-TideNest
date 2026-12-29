@@ -19,7 +19,11 @@ export function cues(reply) {
       .getVoices()
       .filter((v) => v.localService && /^zh/i.test(v.lang));
     if (!voices.length) {
-      button.textContent = "无本机中文语音";
+      enabled = false;
+      button.setAttribute("aria-pressed", "false");
+      document.getElementById("talkStatus").textContent = "暂无本机中文语音";
+      button.title = "重试开启语音";
+      button.setAttribute("aria-label", button.title);
       return;
     }
     const seed = Array.from(id).reduce((s, c) => s + c.codePointAt(0), 0);
@@ -51,7 +55,8 @@ export function cues(reply) {
     stop();
     enabled = !enabled;
     button.setAttribute("aria-pressed", String(enabled));
-    button.textContent = enabled ? "语音开" : "语音关";
+    button.title = enabled ? "关闭语音" : "开启语音";
+    button.setAttribute("aria-label", button.title);
     if (enabled) say(document.getElementById("recipient").value, "test");
   };
   window.addEventListener("blur", stop);

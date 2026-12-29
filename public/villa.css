@@ -437,7 +437,7 @@ kbd {
 #reply {
   color: white;
   font-size: 13px;
-  padding: 7px 13px;
+  padding: 8px 13px;
   text-align: left;
 }
 #bayActions {
@@ -1019,44 +1019,178 @@ body:has(#talk[open]) {
   padding: clamp(14px, 3vw, 34px);
   font-size: 14px;
 }
-.talkBar button,
-.talkLocation,
-.prompts button {
-  border: 1px solid #ffffff50;
-  background: #12383ab8;
-  color: white;
-  border-radius: 24px;
-  backdrop-filter: blur(12px);
-  padding: 8px 16px;
-}
+/* Soft enamel controls on the villa's cream, jade and amber palette. */
 .talkLocation {
   margin-right: auto;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  background: #153c40cc;
+  color: #fffbee;
+  border-radius: 20px;
+  padding: 8px 15px;
+  border: 1px solid #e1fff549;
+  box-shadow: 0 3px 0 #10323275;
 }
 .talkLocation i {
-  height: 8px;
-  width: 8px;
-  background: #9fe4c7;
+  height: 9px;
+  width: 9px;
+  background: #93ffd5;
+  border-radius: 50%;
+  box-shadow: 0 0 9px #77f0c980;
+}
+#talk svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+#talk button,
+.sheet button,
+.meetingCard button {
+  --top: #fffdf0;
+  --bottom: #f5e6ca;
+  --lip: #c9a679;
+  --ink: #305651;
+  display: inline-flex;
+  justify-content: center;
+  gap: 6px;
+  align-items: center;
+  font-weight: 650;
+  color: var(--ink);
+  background: linear-gradient(var(--top), var(--bottom));
+  border: 1px solid #fff8dcbb;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 2px 0 #ffffff90,
+    inset 0 -2px 4px #b78a4b19,
+    0 3px 0 var(--lip),
+    0 6px 10px #0f212e38;
+  transition:
+    transform 0.12s,
+    filter 0.12s;
+}
+#talk .talkBar button {
+  width: 43px;
+  height: 42px;
+  flex: none;
+  padding: 0;
   border-radius: 50%;
 }
-.talkBar button:hover,
-.prompts button:hover,
-#showHistory[aria-pressed="true"] {
-  background: #1a645e;
+#talk #talkClose {
+  --top: #ffa875;
+  --bottom: #f3754d;
+  --lip: #ad4a2b;
+  --ink: white;
 }
-#talkClose kbd {
-  margin-left: 6px;
+#talk #talkClose svg {
+  stroke-width: 3;
+}
+#talk #voice[aria-pressed="false"] {
+  position: relative;
+}
+#talk #voice[aria-pressed="false"]::after {
+  content: "";
+  position: absolute;
+  transform: rotate(-45deg);
+  width: 24px;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 -2px #fff2d9;
+}
+#talk button[aria-pressed="true"],
+#talk #sendMessage,
+.sheet .primary,
+.meetingCard #conferenceAsk,
+.meetingCard button[aria-pressed="true"] {
+  --top: #42c8af;
+  --bottom: #168d80;
+  --lip: #0a6259;
+  --ink: #fffdf4;
+  text-shadow: 0 1px 2px #10554f50;
+}
+#talk button:not(:disabled):hover,
+.sheet button:not(:disabled):hover,
+.meetingCard button:not(:disabled):hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+#talk button:not(:disabled):active,
+.sheet button:not(:disabled):active,
+.meetingCard button:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 4px #142a2533,
+    0 1px 0 var(--lip);
+}
+#talk :focus-visible {
+  outline: 3px solid #ffd67f;
+  outline-offset: 3px;
+}
+#talk button:disabled {
+  opacity: 0.75;
+}
+#talk #sendMessage {
+  width: 48px;
+  height: 46px;
+  flex: none;
+  border-radius: 16px;
+  margin: 0 2px 3px;
+  padding: 0;
+}
+#sendMessage svg {
+  width: 25px;
+  height: 25px;
+  filter: drop-shadow(0 1px 1px #0a443d60);
+}
+#talk #sendMessage:disabled {
+  --lip: #789f93;
+  --top: #abcfc3;
+  --bottom: #80ab9f;
+  opacity: 1;
+}
+#talk #sendMessage[aria-busy="true"] svg {
+  display: none;
+}
+#talk #sendMessage[aria-busy="true"]::after {
+  content: "";
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 3px solid #fff8;
+  border-top-color: white;
+  animation: busySend 1s linear infinite;
+}
+@keyframes busySend {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .exchange {
   width: min(44vw, 550px);
   margin: auto 8vw auto auto;
-  padding: 16px 0 clamp(20px, 9vh, 95px);
+  padding: 16px 6px clamp(20px, 9vh, 95px);
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 #talk select {
-  padding: 0;
-  background: transparent;
+  padding: 3px 27px 3px 9px;
+  border-radius: 12px;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, #ffe3a1 50%) right 14px center/6px
+      6px no-repeat,
+    linear-gradient(135deg, #ffe3a1 50%, transparent 50%) right 8px center/6px
+      6px no-repeat,
+    #0827244a;
+  box-shadow:
+    inset 0 2px 4px #0b272533,
+    0 1px #ffffff24;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
@@ -1079,7 +1213,7 @@ body:has(#talk[open]) {
   white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
-  color: #e6f8f3;
+  color: #bff9e5;
 }
 #transcript,
 #issueInfo {
@@ -1094,10 +1228,13 @@ body:has(#talk[open]) {
   line-height: 1.65;
   font-size: clamp(16px, 1.35vw, 20px);
   border-radius: 5px 22px 22px;
-  background: #fffdf5f5;
+  background: linear-gradient(#fffef6, #fff3db);
+  border: 2px solid #fff9ed;
   color: #113c38;
   padding: 18px 22px;
-  box-shadow: 0 12px 42px #041f2224;
+  box-shadow:
+    0 4px 0 #d6b289,
+    0 10px 32px #041f2245;
 }
 #transcript p {
   margin: 0;
@@ -1127,7 +1264,9 @@ body:has(#talk[open]) {
 }
 #topic {
   padding: 10px 16px;
-  background: #152e32a8;
+  background: linear-gradient(#214449d9, #153939e0);
+  border: 1px solid #ffefcc50;
+  box-shadow: 0 3px #082a2a75;
   border-radius: 14px;
   backdrop-filter: blur(12px);
 }
@@ -1153,31 +1292,127 @@ body:has(#talk[open]) {
   font-size: 13px;
 }
 .prompts button {
-  padding: 7px 13px;
+  padding: 8px 13px;
 }
 .prompts label {
   cursor: pointer;
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-left: auto;
   white-space: nowrap;
+  color: #fffbed;
+  font-weight: 600;
+  padding: 6px 10px;
+  background: #123c39bb;
+  border-radius: 21px;
 }
-#talk .prompts input {
-  accent-color: #226e62;
+#talk .prompts input,
+.sheet input[type="checkbox"] {
+  appearance: none;
+  cursor: pointer;
+  position: relative;
+  flex: none;
+  width: 35px;
+  height: 21px;
+  margin: 0;
+  border-radius: 14px;
+  background: #6c8c88;
+  box-shadow:
+    inset 0 3px 5px #123e3c55,
+    0 1px 1px #ffffff54;
+}
+#talk .prompts input:checked,
+.sheet input[type="checkbox"]:checked {
+  background: #30c1a2;
+}
+#talk .prompts input::before,
+.sheet input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(#fffdf2, #fcd794);
+  box-shadow:
+    inset 0 1px white,
+    0 1px 3px #10353280;
+  transition: transform 0.14s;
+}
+#talk .prompts input:checked::before,
+.sheet input[type="checkbox"]:checked::before {
+  transform: translateX(14px);
+}
+#talk .prompts svg {
+  width: 17px;
+  height: 17px;
+}
+#talk .prompts #decide {
+  --bottom: #ffce7a;
+  --top: #ffe9ae;
+  --lip: #c48247;
+  --ink: #7b4926;
+}
+@media (max-width: 720px) {
+  #talk .talkBar button {
+    width: 37px;
+    height: 37px;
+  }
+  #talk .prompts button {
+    padding: 7px 9px;
+    gap: 4px;
+  }
+  #talk .prompts svg {
+    width: 15px;
+    height: 15px;
+  }
+  #talk .prompts label {
+    padding: 5px 7px;
+  }
+  #talk .prompts {
+    gap: 7px;
+  }
+  #talk #sendMessage {
+    height: 42px;
+    width: 42px;
+  }
+  #talk .speaker {
+    gap: 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #talk button,
+  #talk .prompts input::before,
+  .sheet input[type="checkbox"]::before {
+    transition: none;
+  }
+  #talk #sendMessage[aria-busy="true"]::after {
+    animation: none;
+  }
 }
 .compose {
-  align-items: flex-end;
-  border-radius: 21px;
-  background: #fffefaed;
-  padding: 10px;
-  box-shadow: 0 6px 24px #04201c21;
+  align-items: center;
+  border-radius: 24px;
+  background: linear-gradient(#fffef3, #f8eacf);
+  border: 2px solid #fff4de;
+  padding: 9px;
+  box-shadow:
+    0 4px 0 #c6a47b,
+    0 9px 24px #041f2236;
 }
 #draftMessage {
   font: inherit;
   font-size: 16px;
   color: #183a36;
-  background: transparent;
-  border: 0;
-  padding: 6px 8px;
+  background: #fffdf4;
+  box-shadow:
+    inset 0 3px 6px #825a2c26,
+    0 1px 0 white;
+  border: 1px solid #e9d9bb;
+  border-radius: 15px;
+  padding: 11px 14px;
   flex: 1;
   min-width: 0;
   resize: none;
@@ -1186,17 +1421,13 @@ body:has(#talk[open]) {
   outline: none;
 }
 .compose:focus-within {
-  box-shadow: 0 0 0 3px #a3efdace;
+  box-shadow:
+    0 0 0 3px #ffcf76,
+    0 5px 0 #b18e61,
+    0 10px 20px #08271b4d;
 }
-#sendMessage {
-  border-radius: 13px;
-  background: #126e65;
-  color: white;
-  font-weight: 600;
-  white-space: nowrap;
-}
-#sendMessage:disabled {
-  opacity: 0.75;
+#draftMessage:focus-visible {
+  outline: none;
 }
 #talkMode,
 #talkStatus {
@@ -1213,8 +1444,13 @@ body:has(#talk[open]) {
 .speaker {
   align-self: flex-start;
   border-radius: 17px;
-  padding: 3px 14px;
-  background: #123736b3;
+  padding: 4px 12px 4px 6px;
+  background: linear-gradient(#235c59eb, #143c3bea);
+  border: 1px solid #b9eddb66;
+  box-shadow:
+    inset 0 2px #ffffff21,
+    0 3px 0 #0a2e2eac,
+    0 6px 16px #0d272934;
   max-width: 100%;
   backdrop-filter: blur(12px);
 }
@@ -1255,7 +1491,7 @@ body:has(#talk[open]) {
 }
 @media (max-height: 620px) {
   .exchange {
-    padding: 6px 0 16px;
+    padding: 6px 5px 16px;
     gap: 7px;
   }
   @media (orientation: landscape) {
@@ -1372,31 +1608,33 @@ body:has(#talk[open]) {
   gap: 12px;
   margin: 14px 0;
 }
-.sheet input[type="checkbox"] {
-  accent-color: #127266;
-  width: 17px;
-  height: 17px;
-}
+
 .sheet input:not([type]),
 .meetingCard input,
 .meetingCard textarea {
   border-radius: 12px;
   padding: 12px;
   color: #143f3a;
-  background: #fffefa;
+  background: #fffdf6;
   font: inherit;
   width: 100%;
-  border: 1px solid #b7cfc5;
+  border: 1px solid #e3d5b9;
+  box-shadow:
+    inset 0 3px 6px #7648111c,
+    0 1px 0 white;
 }
 .shut {
   float: right;
   background: transparent;
   color: #336c65;
 }
-.sheet .primary,
-.meetingCard #conferenceAsk {
-  background: #156b60;
-  color: white;
+
+.sheet select {
+  background: linear-gradient(#fffaf0, #f6e9cf);
+  border: 1px solid #ede2c8;
+  box-shadow:
+    0 2px #ceb38c,
+    inset 0 2px white;
 }
 .sheet .primary {
   width: 100%;

@@ -1,10 +1,12 @@
 # ATM 重装后从这里继续
 
+> [泳池衣架](docs/atm/07-coastal-sports.md) · 下水挂衣，上岸取回。被抛入池的员工保留原装。[对话控件](docs/atm/12-dialogue.md) · 纸飞机发送，右上角可切换记录、语音或退出。
+
 > [海景会议、成员汇报和时间天气](docs/atm/13-villa-day.md) · 别墅右栏或漫游按 G 打开。成员可走到身边汇报，会议可切换发言人、插话、追问、导出纪要。默认只演练。仅 npm run sandbox:tasks 支持额外确认后在 atm-sandbox 创建不自动启动的积压待办。
 
 > [面对面对话](docs/atm/12-dialogue.md) · 点人物或姓名进入所在场景的近景，点对话里的名字换人。Esc 收起记录、退出并恢复视角。
 
-> [姓名、点选与沙盒对话](docs/atm/11-contact.md) · 默认显示姓名，可全局隐藏。左键自由环绕，右键平移。点人、点姓名或面对成员按 E 选「对话」。普通入口只读，`npm run sandbox:chat` 单独开启 atm-sandbox 真实对话，点「发送到 Multica」才提交。
+> [姓名、点选与沙盒对话](docs/atm/11-contact.md) · 默认显示姓名，可全局隐藏。左键自由环绕，右键平移。点人、点姓名或面对成员按 E 选「对话」。普通入口只读，`npm run sandbox:chat` 单独开启 atm-sandbox 真实对话，点纸飞机图标才提交。
 
 > [动作轮盘、收线与擂台操作](docs/atm/10-wheel.md) · 按 5 漫游，G 带路，长按 E 划选，松开执行。F 甩竿、提竿、按住收线，张力过高及时松开。擂台支持数字键和 J、K、L。
 

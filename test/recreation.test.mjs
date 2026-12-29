@@ -211,21 +211,30 @@ test("动物轮换走沙滩与办公室的空闲通道，路线不穿工位和�
 });
 test("下水、冲洗、打球和躺椅共用泳装，退出恢复自选造型", () => {
   const scene = new T.Scene();
-  const body = visitorBody(scene, new T.Group(), new T.PerspectiveCamera());
+  const { house } = coast(scene);
+  const rack = house.getObjectByName("pool-outfit");
+  const body = visitorBody(scene, house, new T.PerspectiveCamera());
   body.dress(defaultStyle(visitorProfile));
   const visit = beachVisit(() => {});
   const draw = (p) => body.render(p, visit, true, 1, 0.033, false);
   const casual = scene.getObjectByName("visitor-casual"),
     swim = scene.getObjectByName("visitor-swim");
-  for (const dest of ["pool", "shower", "volley", "beach"]) {
+  for (const dest of ["pool", "terrace", "shower", "volley", "beach"]) {
     const p = { ...stops[dest], height: 0 };
     draw(p);
     assert.ok(visit.use("e", p));
     draw(p);
     assert.ok(swim?.visible && !casual?.visible);
+    assert.equal(rack.visible, dest === "pool" || dest === "terrace");
+    assert.equal(
+      rack.children[0].children[0].geometry,
+      casual.children[0].children[0].geometry,
+    );
+    assert.ok(!rack.getObjectByName("visitor-swim"));
     visit.use(dest === "beach" ? "e" : "r", p);
     draw(p);
     assert.ok(casual.visible && !swim.visible);
+    assert.ok(!rack.visible);
   }
 });
 test("持续拉紧会断线，长时间不收线会脱钩，退出清除收线状态", () => {
