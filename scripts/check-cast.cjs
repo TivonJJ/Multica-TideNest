@@ -57,7 +57,8 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await page.waitForFunction(
       () => document.fullscreenElement === document.documentElement,
     );
-    assert.ok(await page.isVisible(".coastalHeader"));
+    await page.waitForSelector("#sceneSettings");
+    assert.ok(await page.isHidden(".coastalHeader"));
     await page.mouse.move(540, 340);
     await page.mouse.down();
     await page.mouse.move(628, 361, { steps: 5 });
@@ -66,6 +67,8 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await page.dblclick("canvas", { position: { x: 32, y: 530 } });
     await page.keyboard.press("Escape");
     await page.waitForSelector('#expand[aria-pressed="false"]');
+    assert.ok(await page.isVisible(".coastalHeader"));
+    assert.ok(await page.isHidden("#sceneSettings"));
     await page.click("#add");
     await wait("house", snapshot.agents.length + 1 - 20);
     await page.click("#clear");

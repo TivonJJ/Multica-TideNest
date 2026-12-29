@@ -263,6 +263,9 @@ footer {
   height: 100dvh;
   z-index: 10;
 }
+body:has(#viewport.expanded) > .coastalHeader {
+  display: none;
+}
 body:has(#viewport.expanded) {
   overflow: hidden;
 }

@@ -288,7 +288,7 @@ html:not(.home) #panelToggle,
     width: 19px;
     height: 19px;
   }
-  html:not(.home) #viewport:not(.expanded) #villaTools {
+  html:not(.home) #viewport #villaTools {
     top: 53px;
   }
 }
