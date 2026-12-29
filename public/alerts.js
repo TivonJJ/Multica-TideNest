@@ -1,7 +1,9 @@
+import { radio, tone } from "./radio.js";
 import { monitor, names, quiet } from "./events.js";
 const $ = (id) => document.getElementById(id);
 export function alerts() {
-  const read = monitor(),
+  const station = radio(),
+    read = monitor(),
     muted = new Set(),
     dialog = $("sounds");
   let audio,
@@ -9,14 +11,14 @@ export function alerts() {
     groupUntil = 0,
     successUntil = 0,
     hide,
-    playing = [],
+    playing = new Set(),
     people = new Map(),
     roster = "";
   const toggle = $("audio-toggle"),
     button = $("audio-settings");
   function stop() {
     for (const node of playing) node.stop();
-    playing = [];
+    playing.clear();
   }
   function disable() {
     enabled = false;
@@ -50,30 +52,8 @@ export function alerts() {
     const level = Number($("volume").value) / 100;
     if (!level) return;
     stop();
-    const [frequency, duration] = {
-      start: [640, 0.055],
-      blocked: [340, 0.18],
-      failure: [165, 0.27],
-      success: [800, 0.095],
-    }[kind];
-    for (const delay of kind === "success" ? [0, 0.15] : [0]) {
-      const node = audio.createOscillator(),
-        gain = audio.createGain(),
-        at = audio.currentTime + delay;
-      node.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(level * 0.14, at + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-      node.connect(gain).connect(audio.destination);
-      node.start(at);
-      node.stop(at + duration + 0.01);
-      playing.push(node);
-      node.onended = () => {
-        node.disconnect();
-        gain.disconnect();
-        playing = playing.filter((n) => n !== node);
-      };
-    }
+    station.duck();
+    tone(audio, kind, level, playing);
   }
   button.onclick = () => dialog.showModal();
   toggle.onclick = async () => {

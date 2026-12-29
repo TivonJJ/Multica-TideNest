@@ -1,5 +1,5 @@
 import { sculptFace } from "./face.js";
-import { tailor, strand, sculptHair } from "./sculpt.js";
+import { tailor, strand, sculptHair, hatHair } from "./sculpt.js";
 import { appearance, defaultStyle } from "./cast.js";
 import { motion, activity, legPose } from "./motion.js";
 import * as T from "three";
@@ -289,7 +289,8 @@ export function figure(p, id, style, portrait = false) {
   const head = group(spine, 0, headHeight, -0.014);
   head.scale.set(0.837, 0.957, 0.908);
   const eyes = sculptFace(head, style);
-  sculptHair(head, hair, cut);
+  if (accessory === "straw") hatHair(group(head, 0, 0, 0), hair, cut);
+  else sculptHair(head, hair, cut);
   if (cut === "bun") oval(head, hair, 0, 0.492, 0.143, 0.438, 0.367, 0.4);
   if (accessory === "beret") {
     const hat = group(head, 0, 0.403, 0.008);

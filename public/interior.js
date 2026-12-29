@@ -233,7 +233,8 @@ function seaside(p) {
       0.006,
       0.03,
     );
-  for (const s of [-1, 1]) {
+  {
+    const s = 1;
     for (const x of [4.51, 5.81]) {
       const bed = group(p, s * x, 0, -11.16);
       bed.rotation.y = -s * 0.15;

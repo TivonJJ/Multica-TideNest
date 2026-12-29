@@ -167,7 +167,7 @@ export function socialControls({
     const d = Math.hypot(camera.position.x - x, camera.position.z - z);
     return d >= 0.87 && d <= 1.32 && ["desk", "coffee", "sea"].includes(phase);
   }
-  function open() {
+  function open(holding = false) {
     if (!current || action || target()?.agent.id !== current.agent.id)
       return false;
     openId = current.agent.id;
@@ -176,11 +176,14 @@ export function socialControls({
     $("extra").open = false;
     $("partner").textContent =
       current.agent.name + " · " + labels[current.motion.phase];
-    const shake = canShake(current);
+    const shake = !holding && canShake(current);
+    chat.querySelector('[data-gesture="slap"]').disabled = holding;
     chat.querySelector('[data-gesture="shake"]').disabled = !shake;
-    $("gestureHint").textContent = shake
-      ? "仅本地动画 · Esc 返回"
-      : "握手需在工位旁或站立时靠近，可先挥手";
+    $("gestureHint").textContent = holding
+      ? "请先放下咖啡再做手部接触动作"
+      : shake
+        ? "仅本地动画 · Esc 返回"
+        : "握手需在工位旁或站立时靠近，可先挥手";
     chat.querySelector("button").focus({ preventScroll: true });
     return true;
   }

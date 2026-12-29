@@ -34,7 +34,7 @@
       <button
         id="audio-settings"
         aria-haspopup="dialog"
-        aria-label="提示音设置"
+        aria-label="音乐与提示音设置" title="音乐与提示音设置"
       >
         静音
       </button>
@@ -43,7 +43,8 @@
     <dialog id="sounds" aria-labelledby="sounds-title">
       <form method="dialog">
         <button class="dismiss">关闭 ×</button>
-        <h2 id="sounds-title">提示音设置</h2>
+        <h2 id="sounds-title">音乐与提示音</h2>
+        <fieldset id="radio"></fieldset>
         <p>每次打开默认静音。只有聚焦的页面会播放提示音。</p>
         <button type="button" id="audio-toggle" aria-pressed="false">
           开启提示音
