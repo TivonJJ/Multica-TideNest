@@ -42,7 +42,32 @@ export function villaPicking({
     if (o.userData.animal) creatures.push(o);
   });
   const buttons = new Map();
-  let start, cry, timer;
+  let start, cry, timer, pending;
+  function cancel() {
+    clearTimeout(pending?.timer);
+    pending = null;
+  }
+  function choose(id) {
+    const double = pending?.id === id;
+    cancel();
+    if (double) {
+      talk(id, false);
+      return;
+    }
+    pending = {
+      id,
+      timer: setTimeout(() => {
+        pending = null;
+        if (
+          !document.querySelector("dialog[open]") &&
+          actors().some((v) => v.agent.id === id)
+        )
+          talk(id, true);
+      }, 300),
+    };
+  }
+  window.addEventListener("blur", cancel);
+  window.addEventListener("keydown", cancel);
   function feedPet() {
     const kind = cry?.userData.animal;
     if (!cry?.visible || !["cat", "dog"].includes(kind)) return;
@@ -114,7 +139,11 @@ export function villaPicking({
       let b = buttons.get(a.id);
       if (!b) {
         b = document.createElement("button");
-        b.onclick = () => talk(a.id);
+        b.onclick = (e) => {
+          if (e.detail !== 0) return choose(a.id);
+          cancel();
+          talk(a.id, true);
+        };
         names.append(b);
         buttons.set(a.id, b);
       }
@@ -191,8 +220,12 @@ export function villaPicking({
     const roots = who.map((v) => v.body);
     if (inVilla()) roots.push(...creatures);
     const target = pickObject(camera, pointer, roots);
-    if (!target) return false;
+    if (!target) {
+      cancel();
+      return false;
+    }
     if (target.userData.animal) {
+      cancel();
       const kind = target.userData.animal;
       if (cry === target && ["dog", "cat"].includes(kind)) {
         feedPet();
@@ -208,7 +241,7 @@ export function villaPicking({
         bubble.hidden = true;
       }, 1450);
       redraw();
-    } else talk(who.find((v) => v.body === target).agent.id);
+    } else choose(who.find((v) => v.body === target).agent.id);
     return true;
   }
   canvas.addEventListener("pointerdown", (e) => {
@@ -222,8 +255,14 @@ export function villaPicking({
       start = null;
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (start && !walk.active && e.button === 0 && e.detail < 2) click(e);
+    if (start && !walk.active && e.button === 0) click(e);
     start = null;
   });
-  return { frame, click };
+  return {
+    frame,
+    click,
+    get memberClick() {
+      return !!pending;
+    },
+  };
 }

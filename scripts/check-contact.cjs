@@ -34,6 +34,33 @@ const path = require("node:path");
     });
     await p.route("**/api/sandbox-chat", async (r) => {
       const body = r.request().postDataJSON();
+      if (body.op === "sessions")
+        return r.fulfill({
+          json: {
+            sessions: [
+              {
+                handle: "one",
+                title: "潮汐湾 · 入口尺寸",
+                at: "2026-10-12T02:00:00Z",
+              },
+              {
+                handle: "two",
+                title: "海景办公室宣传海报",
+                archived: true,
+                at: "2026-09-10T03:14:00Z",
+              },
+            ],
+          },
+        });
+      if (body.op === "transcript")
+        return r.fulfill({
+          json: {
+            messages: body.before
+              ? [{ role: "user", content: "上次验收的结果如何？" }]
+              : [{ role: "assistant", content: "已记录，等待周五复核。" }],
+            before: body.before ? null : "prev",
+          },
+        });
       if (body.op === "send") sent.push(body);
       const active = sent.some((m) => m.agentId === body.agentId);
       await r.fulfill({
@@ -111,7 +138,30 @@ window.fixture = {
     const feed = (chatEnabled) =>
       p.evaluate(
         (data) => window.feed.onmessage({ data: JSON.stringify(data) }),
-        { agents, chatEnabled, demo: !chatEnabled, sandbox: chatEnabled },
+        {
+          agents,
+          chatEnabled,
+          demo: !chatEnabled,
+          sandbox: chatEnabled,
+          recent: [
+            {
+              agentId: "test-3",
+              id: "r",
+              status: "completed",
+              completedAt: "2026-09-11T06:00:00Z",
+              issueId: "i",
+            },
+          ],
+          issues: [
+            {
+              id: "i",
+              agentId: "test-3",
+              title: "海湾开放日邀请函",
+              identifier: "ATM-1",
+              status: "done",
+            },
+          ],
+        },
       );
     const shot = async (name) => {
       if (process.env.SHOTS)
@@ -127,6 +177,14 @@ window.fixture = {
       box = await badge.boundingBox();
     const before = await p.evaluate(() => window.fixture.lens());
     await badge.click();
+    await p.waitForSelector("#talk.drawer[open]");
+    assert.equal(await p.isVisible("#viewport.conversing"), false);
+    assert.match(await p.innerText("#memberNow"), /确认宣传海报尺寸/);
+    await p.click('[data-tab="runs"]');
+    await p.waitForSelector("#memberInfo:has-text('海湾开放日邀请函')");
+    await shot("runs");
+    await p.keyboard.press("Escape");
+    await p.click("#toggleView");
     await p.waitForSelector('#talkPlace:text-is("工位")');
     await p.click("#askWhy");
     assert.ok(await p.isDisabled("#sendMessage"));
@@ -138,13 +196,32 @@ window.fixture = {
     await p.uncheck("#showNames");
     await p.waitForSelector("#names", { state: "hidden" });
     await p.mouse.click(box.x + box.width / 2, box.y + box.height + 18);
-    await p.waitForSelector("#talk[open]");
+    await p.waitForSelector("#talk.drawer[open]");
     assert.equal(await p.inputValue("#recipient"), "test-3");
     await p.click("#talkClose");
+    await p.mouse.dblclick(box.x + box.width / 2, box.y + box.height + 18);
+    await p.waitForSelector("#viewport.conversing");
+    await p.click("#talkClose");
+    await p.waitForSelector("#viewport:not(.conversing)");
+    assert.deepEqual(await p.evaluate(() => window.fixture.lens()), before);
     await p.check("#showNames");
     await feed(true);
     await badge.click();
     await p.waitForSelector('#issueInfo:text("交付规格")');
+    await p.waitForSelector("#talk.drawer[open]");
+    await shot("drawer");
+    await p.click('[data-tab="sessions"]');
+    await p.waitForSelector(".archiveItem");
+    await shot("sessions");
+    await p.click(".archiveItem");
+    await p.click(".older");
+    await p.waitForSelector("#memberInfo:has-text('上次验收')");
+    await p.keyboard.press("Escape");
+    await p.click('[data-tab="chat"]');
+    assert.match(await p.inputValue("#draftMessage"), /阻塞/);
+    await p.click("#talkClose");
+    await badge.dblclick();
+    await p.waitForSelector("#viewport.conversing");
     await p.click("#askWhy");
     assert.equal(sent.length, 0);
     await p.emulateMedia({ reducedMotion: "no-preference" });
@@ -163,6 +240,13 @@ window.fixture = {
     await p.waitForTimeout(700);
     await shot("reply");
     await p.emulateMedia({ reducedMotion: "reduce" });
+    assert.ok(await p.isHidden("#transcript .user"));
+    await p.click("#toggleView");
+    await p.waitForSelector("#talk.drawer #transcript .user");
+    assert.ok(await p.isVisible("#transcript .assistant"));
+    await shot("drawer-reply");
+    await p.click("#toggleView");
+    await p.waitForSelector("#viewport.conversing");
     assert.ok(await p.isHidden("#transcript .user"));
     await p.click("#showHistory");
     await p.waitForSelector("#transcript .user");
@@ -256,6 +340,16 @@ window.fixture = {
     await p.waitForSelector('#talkPlace:text-is("工位")');
     await p.click("#askWhy");
     await shot("mobile");
+    await p.click("#toggleView");
+    await p.waitForSelector("#talk.drawer[open]");
+    assert.match(await p.inputValue("#draftMessage"), /阻塞/);
+    assert.ok(
+      await p.evaluate(() => {
+        const box = document.querySelector("#talk .exchange");
+        return box.scrollWidth <= box.clientWidth;
+      }),
+    );
+    await shot("drawer-mobile");
     assert.ok(
       await p.evaluate(
         () => document.querySelector("#talk").scrollWidth <= innerWidth,
@@ -275,7 +369,7 @@ window.fixture = {
     await shot("lounge-talk");
     assert.deepEqual(errors, []);
     console.log(
-      "姓名、点选人物、只读草稿、模拟对话、全周旋转、平移及姓名偏好通过",
+      "单击抽屉、双击近景、执行、历史分页、只读草稿、模拟对话、全周旋转、平移及姓名偏好通过",
     );
   } finally {
     await browser.close();

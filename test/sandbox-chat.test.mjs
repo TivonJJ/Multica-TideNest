@@ -34,6 +34,11 @@ function setup(create) {
   const service = conversationService(
     "sandbox",
     async (path, body) => {
+      if (path === "chat/sessions?status=all") return fixture.sessions;
+      if (path.includes("/messages/page?")) {
+        fixture.pagePath = path;
+        return fixture.page;
+      }
       if (!body) return fixture.history;
       writes.push({ path, body });
       if (path === "chat/sessions") {
@@ -227,4 +232,57 @@ test("会议引用须匹配最新发送回执，不把旧回复、失败或错�
   assert.equal((await history()).replyTo, null);
   f.history.at(-1).chat_session_id = "s2";
   assert.equal((await f.post({ op: "history" })).code, 502);
+});
+
+test("历史会话隔离成员、工作区、分页游标和发送目标，拒绝外部会话 ID", async () => {
+  const f = setup();
+  const base = {
+    id: "prior",
+    workspace_id: "sandbox",
+    agent_id: "a",
+    title: "海报 https://example.invalid",
+    status: "archived",
+    updated_at: "2026-01-02T01:02:03Z",
+  };
+  f.sessions = [
+    base,
+    { ...base, id: "foreign", workspace_id: "elsewhere" },
+    { ...base, id: "else", agent_id: "b" },
+  ];
+  const list = await f.post({ op: "sessions" });
+  assert.equal(list.data.sessions.length, 1);
+  const [item] = list.data.sessions;
+  assert.equal(item.title, "海报 [链接]");
+  assert.equal(item.archived, true);
+  assert.ok(item.handle && !JSON.stringify(list.data).includes("prior"));
+  const read = { op: "transcript", handle: item.handle };
+  for (const patch of [
+    { agentId: "b" },
+    { handle: "prior" },
+    { before: "external" },
+  ])
+    assert.equal((await f.post({ ...read, ...patch })).code, 502);
+  f.page = {
+    messages: [
+      { chat_session_id: "prior", role: "assistant", content: "token=hidden" },
+      { chat_session_id: "prior", role: "tool", content: "private" },
+    ],
+    has_more: true,
+    next_cursor: { id: "m1", created_at: "2026-01-02T01:02:03Z" },
+  };
+  const first = await f.post(read);
+  assert.ok(first.data.before);
+  assert.deepEqual(first.data.messages, [
+    { role: "assistant", content: "[已隐藏]", at: null },
+  ]);
+  await f.post({ ...read, before: first.data.before });
+  assert.match(f.pagePath, /before_id=m1/);
+  f.page.messages[0].chat_session_id = "foreign";
+  assert.equal((await f.post(read)).code, 502);
+  f.sessions = [];
+  assert.equal((await f.post(read)).code, 502);
+  assert.deepEqual(f.writes, []);
+  await f.post(send);
+  assert.equal(f.writes[0].path, "chat/sessions");
+  assert.equal(f.writes[1].path, "chat/sessions/s1/messages");
 });
