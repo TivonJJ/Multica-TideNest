@@ -67,7 +67,8 @@ const path = require("node:path");
           path: path.join(process.env.SHOTS, "day-" + name + ".png"),
         });
     };
-    await p.goto(url + "/villa.html");
+    const vrm = process.env.CHARACTERS === "vrm";
+    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
     await p.waitForFunction(() => window.feed?.onmessage);
     const agents = ["乔", "小夏", "周", "桃子", "禾", "黎", "朵"].map(
       (name, i) => ({
@@ -104,6 +105,7 @@ const path = require("node:path");
       );
     };
     await feed();
+    if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.click("button[data-view=house]");
     await p.click("#settingsButton");
     await p.selectOption("#dayTime", "night");

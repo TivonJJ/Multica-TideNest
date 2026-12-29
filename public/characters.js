@@ -75,13 +75,13 @@ export const characters = {
     style: look(
       "heart",
       "soft",
-      "twins",
+      "long",
       "pinafore",
       "fox",
       0xece4ed,
       0xfffcf8,
       0xdde6fc,
-      0xf3bacc,
+      0xad1c3a,
     ),
   },
   aki: {
@@ -168,9 +168,21 @@ export function characterProfile(agent) {
 // Keep a session copy for browsers where local storage is unavailable.
 export function characterRegistry(storage = () => localStorage) {
   const assigned = new Map();
-  return (roster) => {
+  const key = (a) => "atm.character.v1." + a.id;
+  function assign(a, id, save = true) {
+    if (!Object.hasOwn(characters, id))
+      throw new RangeError("Unknown character");
+    assigned.set(a.id, id);
+    a.characterId = id;
+    if (save && !a.trial)
+      try {
+        storage().setItem(key(a), id);
+        return true;
+      } catch {}
+    return false;
+  }
+  function bind(roster) {
     const usage = new Map(ids.map((id) => [id, 0]));
-    const key = (a) => "atm.character.v1." + a.id;
     for (const a of roster) {
       if (!assigned.has(a.id) && !a.trial) {
         try {
@@ -188,14 +200,12 @@ export function characterRegistry(storage = () => localStorage) {
         let i = hash(a.id) % 6;
         while (usage.get(ids[i]) !== min) i = (i + 1) % ids.length;
         const selected = ids[i];
-        assigned.set(a.id, selected);
+        assign(a, selected);
         usage.set(selected, min + 1);
-        if (!a.trial)
-          try {
-            storage().setItem(key(a), selected);
-          } catch {}
       }
       a.characterId = assigned.get(a.id);
     }
-  };
+  }
+  bind.assign = assign;
+  return bind;
 }

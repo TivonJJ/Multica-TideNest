@@ -1,4 +1,9 @@
-import { characterRegistry, characterProfile } from "./characters.js";
+import { voiceProfile, setTone } from "./voice.js";
+import {
+  characters,
+  characterRegistry,
+  characterProfile,
+} from "./characters.js";
 import { teamRooms, teamSpace } from "./team-space.js";
 import { icon, settings } from "./coastal-ui.js";
 import { ground } from "./bay.js";
@@ -129,6 +134,9 @@ window.addEventListener("keydown", (e) => {
     toggleFullscreen();
 });
 const studio = photoStudio();
+const studioLights = studio.children
+  .filter((o) => o.isLight)
+  .map((o) => [o, o.intensity]);
 // Composite only the denoised contact shading over the native antialiased image.
 const ao = renderer.extensions.has("EXT_color_buffer_float")
   ? new GTAOPass(
@@ -145,6 +153,18 @@ if (ao) ao.output = GTAOPass.OUTPUT.Off;
 function renderView(world) {
   // Camera movement alone does not change the sun's shadow map.
   renderer.shadowMap.autoUpdate = !inVilla();
+  if (world === studio && alternative) {
+    // Keep the warm backdrop, but match the soft light in the VRM fitting room.
+    for (const [light, intensity] of studioLights)
+      light.intensity = light.isHemisphereLight ? 0.94 : intensity * 0.46;
+    try {
+      renderer.render(world, camera);
+    } finally {
+      for (const [light, intensity] of studioLights)
+        light.intensity = intensity;
+    }
+    return;
+  }
   renderer.render(world, camera);
   if (!ao || walk.active) return;
   const skip = [];
@@ -236,7 +256,12 @@ $("contact").onclick = () => {
   );
 };
 const rooms = teamRooms({ talk, pause: () => walk.forTalk(), available });
-const portrait = noticePortrait(renderer, () => memberSnapshot.agents ?? []);
+const castPool = () => alternative;
+const portrait = noticePortrait(
+  renderer,
+  () => memberSnapshot.agents ?? [],
+  castPool,
+);
 const reports = briefings({
   portrait,
   plan,
@@ -270,6 +295,7 @@ const reports = briefings({
   redraw: () => (invalidate = true),
 });
 const social = socialControls({
+  castPool,
   onTalk: reports.speak,
   plan,
   visitorStyle,
@@ -289,6 +315,7 @@ function openRoom(id) {
   else rooms.open(id);
 }
 const walk = walkControls({
+  castPool,
   portrait,
   onPlayback(track, progress) {
     villa.play(track, progress);
@@ -391,15 +418,17 @@ const characterMode = $("characterMode"),
 let alternative,
   loadingCast = false;
 function refreshCast() {
-  const enabled =
-    characterMode.value === "vrm" && mode === "house" && !walk.active;
+  const enabled = characterMode.value === "vrm";
+  syncIdentity();
   function changed(state, note = "") {
+    if (host.dataset.characters !== state && !inVilla() && !closeUp.active)
+      size();
     host.dataset.characters = state;
     characterStatus.textContent = note;
     renderer.shadowMap.needsUpdate = true;
     invalidate = true;
   }
-  if (!enabled || !actors.length) {
+  if (!enabled) {
     alternative?.dispose();
     alternative = null;
     changed("q");
@@ -499,12 +528,16 @@ function size() {
     scene.fog.near = distance + 6;
     scene.fog.far = distance + 55;
   } else if (mode === "face") {
-    const d = Math.max(2.51, 2.45 / span);
+    const d = alternative
+      ? Math.max(1.32, 1.19 / span)
+      : Math.max(2.51, 2.45 / span);
     camera.position.set(0, 1.68, d);
     camera.lookAt(0, 1.59, 0);
   } else {
     const distance = solo()
-      ? Math.max(5.25, 2.84 / span)
+      ? alternative
+        ? Math.max(4.03, 2.59 / span)
+        : Math.max(5.25, 2.84 / span)
       : Math.max(5.6, 11.92 / span);
     camera.position.set(0, 1.12 + distance * 0.029, distance);
     camera.lookAt(0, 1.01, 0);
@@ -605,6 +638,7 @@ function rebuild() {
         stride: 0,
       };
     }
+    v.studioMode = inVilla() ? null : mode;
     v.style = style;
     v.agent = a;
     actors.push(v);
@@ -701,20 +735,23 @@ renderer.setAnimationLoop((ms) => {
   for (const v of actors) {
     if (!inVilla()) v.motion.yaw = Math.PI + yaw;
     animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
-    if (!inVilla()) pose(v);
-    else v.body.position.y += ground(v.motion.z, v.motion.x);
-    // The dialogue lens poses its speaker below. Two different head
-    // directions in the same frame would keep triggering hair inertia.
+    if (inVilla()) v.body.position.y += ground(v.motion.z, v.motion.x);
+    else if (!v.cast) pose(v);
+  }
+  if (inVilla() && !closeUp.active) {
+    social.update(walk.canGreet, dt);
+    villa.swivelChairs(actors);
+  }
+  // Sample the shared rig only after gestures and facial cues have settled.
+  for (const v of actors) {
     if (!closeUp.active || v.agent.id !== closeUp.memberId)
       v.cast?.pose(reduce.matches ? 1 : ms / 1000);
+    v.alignHand?.();
+    v.alignHand = undefined;
   }
   if (closeUp.active) {
     closeUp.draw(ms);
     return;
-  }
-  if (inVilla()) {
-    social.update(walk.canGreet, dt);
-    villa.swivelChairs(actors);
   }
   if (meeting.session) {
     meeting.draw(ms);
@@ -787,8 +824,52 @@ founders.forEach(([name], portrait) => {
     }),
   );
 });
+function syncIdentity() {
+  const visible = !homeView && !!active;
+  $("identity").hidden = !visible;
+  $("editor").hidden = !visible || (characterMode.value === "vrm" && !dirty);
+  if (!visible) return;
+  $("studioMode").value = characterMode.value;
+  $("studioMode").disabled = busy || dirty;
+  $("characterPreset").disabled = busy || dirty || active === visitorProfile;
+  $("characterPreset").value = active.characterId;
+  $("toneRow").hidden = active === visitorProfile || active.trial;
+  $("memberTone").value = voiceProfile(active.id).tone;
+  $("identityHint").textContent =
+    active === visitorProfile
+      ? "漫游主角为岚。Q 版可单独搭配服装。"
+      : active.trial
+        ? "模拟成员 · 仅本页有效"
+        : dirty
+          ? "保存或重置当前装扮后再换角色。"
+          : "角色和语气自动保存在本机。Q 版优先使用已保存的装扮。";
+}
+for (const [id, c] of Object.entries(characters)) {
+  $("characterPreset").add(
+    new Option(c.name + " · " + (c.gender === "female" ? "女" : "男"), id),
+  );
+}
+$("studioMode").onchange = () => {
+  characterMode.value = $("studioMode").value;
+  characterMode.dispatchEvent(new Event("change"));
+};
+$("characterPreset").onchange = () => {
+  if (!active || active === visitorProfile || busy || dirty) return;
+  const saved = bindCharacters.assign(active, $("characterPreset").value);
+  select(active);
+  if (!saved) $("identityHint").textContent = "角色仅本页有效";
+};
+$("memberTone").onchange = () => {
+  try {
+    setTone(active.id, $("memberTone").value);
+    $("identityHint").textContent = "已保存。在对话里打开语音可听本机提示。";
+  } catch {
+    $("memberTone").value = voiceProfile(active.id).tone;
+    $("identityHint").textContent = "本机存储不可用，语气未保存";
+  }
+};
 function controls() {
-  $("editor").hidden = !active;
+  syncIdentity();
   $("clear").hidden = !examples.length;
   $("myLook").disabled = busy;
   $("add").disabled = busy || examples.length >= 36;
@@ -945,6 +1026,17 @@ function connection() {
     : "连接中断，等待重连";
 }
 window.addEventListener("storage", (e) => {
+  if (
+    e.key?.startsWith("atm.character.v1.") &&
+    Object.hasOwn(characters, e.newValue)
+  ) {
+    const agent = roster().find((a) => "atm.character.v1." + a.id === e.key);
+    if (agent) {
+      bindCharacters.assign(agent, e.newValue, false);
+      if (!dirty && active === agent) select(active);
+      else rebuild();
+    }
+  }
   if (e.key === "atm.coast.zone" && inVilla()) {
     renderBoard();
     invalidate = true;
@@ -968,7 +1060,6 @@ events.onmessage = (e) => {
   const data = JSON.parse(e.data);
   memberSnapshot = data;
   const resetReports = !connected || stale;
-  walk.snapshot(data, !connected || stale);
   meetings = data.meetings ?? [];
   topics = meetings
     .filter((m) => m.status === "in_progress")
@@ -981,6 +1072,7 @@ events.onmessage = (e) => {
         (a.portrait ?? 6) - (b.portrait ?? 6) || a.id.localeCompare(b.id),
     );
   bindCharacters(roster());
+  walk.snapshot(data, !connected || stale);
   scope = data.sandbox ? "atm-sandbox" : data.demo ? "演示" : "当前工作区";
   stale = data.stale;
   connected = true;

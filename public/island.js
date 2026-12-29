@@ -147,7 +147,7 @@ export function figure(p, id, style, portrait = false) {
   const legColor = fittedSkirt
     ? 0x302a39
     : skirt
-      ? accessory === "fox" || accessory === "headband"
+      ? accessory === "headband"
         ? 0xf5eeed
         : tone
       : pants;
@@ -358,8 +358,11 @@ export function figure(p, id, style, portrait = false) {
         [0.21, 0.072, 0.05],
         [0.31, 0.008, 0.008],
       ]);
-      oval(ear, accent, 0, 0.129, -0.069, 0.114, 0.23, 0.045);
+      oval(ear, 0xf3bacc, 0, 0.129, -0.069, 0.114, 0.23, 0.045);
+      if (side === 1) continue;
       const flower = group(head, side * 0.396, 0.23, -0.151);
+      oval(flower, warm, -0.012, -0.112, 0, 0.013, 0.166, 0.013);
+      oval(flower, accent, -0.012, -0.196, 0, 0.036, 0.069, 0.036);
       for (let j = 0; j < 5; j++) {
         const a = j * Math.PI * 0.4;
         oval(
@@ -375,18 +378,24 @@ export function figure(p, id, style, portrait = false) {
       }
       oval(flower, warm, 0, 0, -0.024, 0.055, 0.055, 0.051);
     }
-    strand(
-      spine,
-      hair,
-      [
-        [0, 0.036, 0.124],
-        [0.248, 0.052, 0.406],
-        [0.461, 0.173, 0.505],
-        [0.453, 0.362, 0.443],
-        [0.384, 0.491, 0.432],
-      ],
-      0.155,
-    );
+    for (const [side, height] of [
+      [1, 0.5],
+      [-1, 0.54],
+      [-1, 0.22],
+    ]) {
+      strand(
+        spine,
+        hair,
+        [
+          [0, 0.036, 0.124],
+          [side * 0.24, 0.02, 0.405],
+          [side * 0.486, height * 0.23, 0.492],
+          [side * 0.49, height * 0.67, 0.446],
+          [side * 0.43, height, 0.422],
+        ],
+        0.112,
+      );
+    }
   }
   if (accessory === "beret") {
     const hat = group(head, 0, 0.403, 0.008);
@@ -544,7 +553,7 @@ export function figure(p, id, style, portrait = false) {
     if (!swim)
       oval(
         knee,
-        fittedSkirt ? legColor : ivory,
+        fittedSkirt || accessory === "fox" ? legColor : ivory,
         0,
         -0.309,
         0,
@@ -555,6 +564,17 @@ export function figure(p, id, style, portrait = false) {
     const ankle = group(knee, 0, -0.36, 0);
     if (swim) {
       oval(ankle, tone, 0, 0.008, -0.049, 0.186, 0.141, 0.292);
+    } else if (accessory === "fox" || (suit && cut === "bun")) {
+      const pearl = accessory === "fox",
+        shoe = pearl ? ivory : 0x292237;
+      oval(ankle, shoe, 0, -0.004, -0.108, 0.244, 0.121, 0.298);
+      oval(ankle, shoe, 0, 0.035, 0.015, 0.192, 0.112, 0.192);
+      oval(ankle, warm, 0, -0.019, 0.052, 0.064, 0.094, 0.069);
+      oval(ankle, warm, 0, 0.054, -0.165, 0.069, 0.035, 0.042);
+      if (pearl) {
+        oval(ankle, warm, 0, 0.099, 0, 0.176, 0.032, 0.172);
+        oval(ankle, ivory, 0, 0.069, -0.171, 0.039, 0.035, 0.035);
+      }
     } else {
       tailor(ankle, ivory, [
         [-0.065, 0.01, 0.019, -0.068],
@@ -727,6 +747,7 @@ export function animate(v, t, dt) {
   const pace = 0.9 + (v.seed % 7) * 0.035;
   const typing = work && (phase * pace) % 6 < 4.5;
   const thinking = work && !typing;
+  v.thinking = thinking;
   const weight = walk && dt ? 1 : 0;
   if (v.locks)
     v.locks.rotation.z +=

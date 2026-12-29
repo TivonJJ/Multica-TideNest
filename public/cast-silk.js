@@ -170,7 +170,8 @@ export function sleeveVeil(anchor, side) {
     colors = [],
     faces = [],
     gather = [],
-    wind = [];
+    wind = [],
+    fold = [];
   const rows = 27,
     cols = 20;
   for (let i = 0; i <= rows; i++) {
@@ -194,6 +195,7 @@ export function sleeveVeil(anchor, side) {
         0.018 * Math.sin(Math.PI * u);
       points.push(x, y, z);
       gather.push(-side * 0.61 * length, 0.196 * length, 0.056 * length);
+      fold.push(-side * 0.76 * length, 0.217 * length, -0.069 * length);
       wind.push(side * 0.016 * t * t, 0.023 * t * t, 0.052 * t * t);
       const value = 0.867 + 0.124 * wave;
       if (!j || j === cols || i === rows) colors.push(0.98, 0.859, 0.695, 0.85);
@@ -214,7 +216,7 @@ export function sleeveVeil(anchor, side) {
   geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
   geometry.setIndex(faces);
   geometry.morphTargetsRelative = true;
-  geometry.morphAttributes.position = [gather, wind].map(
+  geometry.morphAttributes.position = [gather, wind, fold].map(
     (values) => new T.Float32BufferAttribute(values, 3),
   );
   const veil = new T.Mesh(
@@ -228,9 +230,10 @@ export function sleeveVeil(anchor, side) {
   );
   veil.name = side > 0 ? "SnowSleeveRight" : "SnowSleeveLeft";
   anchor.add(veil);
-  return (sit, t) => {
+  return (sit, t, raised = 0) => {
     veil.morphTargetInfluences[0] = sit;
     veil.morphTargetInfluences[1] =
-      (1 - sit) * Math.sin(t * 1.79 + side * 0.59);
+      (1 - sit) * (1 - raised) * Math.sin(t * 1.79 + side * 0.59);
+    veil.morphTargetInfluences[2] = raised * (1 - sit);
   };
 }

@@ -423,6 +423,7 @@ function expressionGroup({ profile, hair, accessory, mouthY }, kind) {
 }
 
 export function reactFace(head, kind = null) {
+  head.userData.mood = kind;
   const state = masks.get(head);
   if (!state || state.kind === kind) return;
   if (state.current) state.current.visible = false;

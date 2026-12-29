@@ -1,3 +1,4 @@
+import { characters } from "./characters.js";
 import { carryRig } from "./carry.js";
 import { walkStep, jogStep } from "./motion.js";
 import { court } from "./recreation.js";
@@ -45,22 +46,26 @@ function hangOutfit(rack, v, style) {
     );
   }
 }
-export function visitorBody(scene, house, camera, play) {
+export function visitorBody(scene, house, camera, play, castPool) {
   const rack = house.getObjectByName("pool-outfit");
   const root = group(scene, 0, 0, 0);
   root.visible = false;
-  const activities = activityModels(root);
-  const carry = carryRig(root, play);
-  let regular, water, signature;
+  const activities = activityModels(root, castPool);
+  const carry = carryRig(root, play, castPool);
+  let regular, water, signature, wardrobe;
   function dress(style) {
     const key = JSON.stringify(style);
     if (signature === key) return;
-    if (regular) root.remove(regular.body, water.body);
+    if (regular) {
+      regular.cast?.dispose();
+      water.cast?.dispose();
+      root.remove(regular.body, water.body);
+    }
     signature = key;
     regular = figure(root, "visitor", style);
     regular.body.name = "visitor-casual";
     sunHat(regular, style);
-    if (rack) hangOutfit(rack, regular, style);
+    wardrobe = style;
     water = figure(root, "visitor", {
       ...style,
       accessory: "none",
@@ -70,7 +75,12 @@ export function visitorBody(scene, house, camera, play) {
     });
     water.body.name = "visitor-swim";
     for (const v of [regular, water]) {
-      v.agent = { work: [], blocked: [] };
+      v.agent = {
+        work: [],
+        blocked: [],
+        characterId: v === water ? "sport" : "lan",
+      };
+      v.performer = true;
       v.motion = { stand: 1, stride: 0 };
     }
   }
@@ -116,7 +126,19 @@ export function visitorBody(scene, house, camera, play) {
     const bed = lounges[visit.bed];
     const a = visit.sports.activity;
     const swimming = a?.type === "pool";
-    if (rack) rack.visible = swimming;
+    if (rack) {
+      const style = castPool?.() ? characters.lan.style : wardrobe;
+      if (swimming && rack.userData.style !== style) {
+        // Use the corresponding folded outfit even after a poolside switch.
+        const dressed =
+          style === wardrobe
+            ? regular
+            : figure(new T.Group(), "visitor", style);
+        hangOutfit(rack, dressed, style);
+        rack.userData.style = style;
+      }
+      rack.visible = swimming;
+    }
     water.body.visible = swimming || a?.type === "shower" || !!a?.game || !!bed;
     regular.body.visible = !water.body.visible;
     const v = water.body.visible ? water : regular;
@@ -168,6 +190,10 @@ export function visitorBody(scene, house, camera, play) {
         limb.shoulder.rotation.x += 0.13 * lean;
       }
     }
+    // The adult rig's collar is at the old eye height. Keep the body
+    // behind the view without moving the camera through nearby walls.
+    if (!third && !a?.game && castPool?.())
+      v.body.translateZ(swimming ? 0.11 : 0.21);
     if (bed) {
       v.spine.rotation.x = 0.79;
       v.head.rotation.x = -0.41;
@@ -191,6 +217,8 @@ export function visitorBody(scene, house, camera, play) {
         limb.elbow.rotation.x = 0.17;
       }
     }
+    const adult = !!castPool?.();
+    cup.scale.setScalar(adult ? 0.73 : 1);
     cup.visible = visit.cup !== "bag";
     if (previousCup === "bag" || !cup.visible) transfer = 0;
     else if (
@@ -207,6 +235,7 @@ export function visitorBody(scene, house, camera, play) {
       const sip = reduce ? 0 : drink;
       arm.shoulder.rotation.z = (bed ? 0.44 : 0.26) - sip * (bed ? 0.58 : 0.41);
       arm.shoulder.rotation.x = (bed ? 0.41 : 1.27) + sip * 0.4;
+      if (adult && !bed) arm.shoulder.rotation.x -= 0.24 * (1 - sip);
       arm.elbow.rotation.x = 1.02 + 0.43 * sip;
       arm.wrist.rotation.x =
         -v.spine.rotation.x - arm.shoulder.rotation.x - arm.elbow.rotation.x;
@@ -221,15 +250,27 @@ export function visitorBody(scene, house, camera, play) {
         );
       cup.rotation.set(0, 0, 0);
     }
+    v.offset = bed ? -0.39 : swimming ? -0.34 : undefined;
+    const sample = () => castPool?.()?.present(v, t);
+    activities(visit.sports, v, dt, sample);
+    carry.render(v, p, reduce);
+    if (a?.type !== "fishing") sample();
+    if (v.cast && visit.cup === "hand") {
+      v.cast.hands[1].getWorldPosition(cup.position);
+      cup.position.add(
+        target
+          .set(-0.053, -0.073, -0.038)
+          .applyAxisAngle(T.Object3D.DEFAULT_UP, facing),
+      );
+    }
     if (transfer > 0) {
       transfer = Math.max(0, transfer - dt);
       const progress = T.MathUtils.smoothstep(transfer, 0, 0.33);
       cup.position.lerp(origin, progress);
       cup.position.y += 0.12 * Math.sin(progress * Math.PI);
     }
-    activities(visit.sports, v, dt);
-    carry.render(v, p, reduce);
     v.head.visible = third;
+    v.cast?.firstPerson(!third && !a?.game);
     if (a?.game) {
       v.head.visible = true;
       camera.position.set(
@@ -242,7 +283,7 @@ export function visitorBody(scene, house, camera, play) {
     }
     const eye = new T.Vector3(
       base.x,
-      swimming ? 0.57 : y + (bed ? 1.36 : 1.55),
+      swimming ? 0.57 : y + (bed ? 1.36 : v.cast ? 1.65 : 1.55),
       base.z,
     );
     if (swimming) {
@@ -295,6 +336,7 @@ export function visitorBody(scene, house, camera, play) {
     );
     if (distance < 0.83) {
       v.head.visible = false;
+      v.cast?.firstPerson(true);
       camera.rotation.set(p.pitch, p.yaw, 0, "YXZ");
     } else camera.position.copy(target).addScaledVector(back, distance);
   }

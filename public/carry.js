@@ -7,7 +7,7 @@ const { group, oval } = shapes;
 const { smoothstep: step, lerp } = T.MathUtils;
 
 // The live actor is never reparented. One temporary rig keeps its outfit throughout the throw.
-export function carryRig(parent, play) {
+export function carryRig(parent, play, castPool) {
   const root = group(parent, 0, 0, 0);
   root.visible = false;
   const spray = group(root, 0, 0, 0);
@@ -21,11 +21,13 @@ export function carryRig(parent, play) {
     const { style, agent } = v;
     const guest = figure(cast, agent.id, style);
     guest.motion = { x: 0, z: 0, yaw: 0, phase: "stand", stand: 1, stride: 0 };
-    guest.agent = { work: [], blocked: [] };
+    guest.agent = { work: [], blocked: [], characterId: agent.characterId };
+    guest.performer = true;
     held = { id: agent.id, name: agent.name, guest, cast, age: 0 };
   }
   function release() {
     if (!held) return;
+    held.guest.cast?.dispose();
     root.remove(held.cast);
     root.visible = false;
     held = null;
@@ -99,6 +101,7 @@ export function carryRig(parent, play) {
       l.shoulder.rotation.x = 1.03 + 0.9 * kick;
       l.elbow.rotation.x = 0.65;
     });
+    castPool?.()?.present(actor, age);
     const splash = T.MathUtils.clamp((t - 1.21) / 0.93, 0, 1);
     spray.visible = !reduce && splash > 0 && splash < 1;
     if (spray.visible)

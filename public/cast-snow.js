@@ -2,7 +2,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { silkSkirt, sleeveVeil } from "./cast-silk.js";
 import * as T from "three";
 import { fabric, mount } from "./cast-fabric.js";
-import { hosiery } from "./cast-hosiery.js";
+import { fitPumps } from "./cast-pumps.js";
 
 // A continuous coat of fur, with short overlapping tips along the silhouette.
 // Build each sweep once. Its bone can move without updating the vertex buffers.
@@ -17,8 +17,8 @@ function fur(points, radius) {
   const xyz = [],
     colors = [],
     indices = [];
-  const base = new T.Color(0xb6c7f2),
-    tip = new T.Color(0xfff9f2);
+  const base = new T.Color(0xb0a5d6),
+    tip = new T.Color(0xfff8ff);
   for (let i = 0; i <= n; i++) {
     const t = i / n,
       c = curve.getPointAt(t);
@@ -84,7 +84,7 @@ function fur(points, radius) {
     new T.MeshStandardMaterial({
       vertexColors: true,
       roughness: 1,
-      emissive: 0x8289a1,
+      emissive: 0x626481,
       side: T.DoubleSide,
     }),
   );
@@ -106,10 +106,10 @@ const robe = `
     float fold=.5+.5*cos(173.*a+15.*h+31.*fit.z);
     silk=mix(silk,vec3(.988,.775,.733),.29*(1.-smoothstep(.29,.38,a)));
     silk*=.9+.14*fold;
-    if(trim<.017)silk=vec3(.985,.969,.97);
+    if(trim<.017)silk=vec3(.39,.012,.052);
     if(abs(trim-.012)<.0015 || trim<.0025)silk=thread;
   }else{
-    float neck=1.262+.016*sin(min(a*28.,3.14))-.032*smoothstep(.069,.12,a);
+    float neck=1.25+.055*smoothstep(.0,.111,a)-.041*smoothstep(.1,.156,a);
     float trim=neck-h;
     if(trim<0.)discard;
     float waist=1.16-.03*smoothstep(.0,.096,a);
@@ -121,7 +121,11 @@ const robe = `
     if(trim<.006||seam<.006)silk=border;
     if(trim<.003||seam<.0025)silk=thread;
     if(trim>.011 && trim<.017) silk=vec3(.99,.982,.951);
-    if(abs(trim-.014)<.001 && cos(a*530.)>.28)silk=thread;
+    float wrap=abs(h-1.237+.71*fit.x);
+    if(trim<.011||wrap<.007)silk=vec3(.37,.009,.047);
+    if(trim<.002||abs(wrap-.008)<.0018)silk=thread;
+    if(h<waist) silk=mix(vec3(.125,.008,.058),vec3(.54,.015,.05),.5+.42*cos((h-waist)*360.));
+    if(seam<.002)silk=thread;
   }
   col=silk*light+vec3(.095)*pow(facing,11.);
 `;
@@ -175,12 +179,107 @@ function tailor(o, name) {
     }
   }
 }
-// Bake each ornament into one mesh. The smaller hairpin is worn slightly
-// higher and only the large blossom carries chains of pearls.
+// Layered locks along the nape and cheeks. The tapered sections keep the
+// hair off the collar while the shared hair controller moves each layer.
+function silverLocks(vrm) {
+  const layers = [];
+  const base = mount(vrm, "head", new T.Group());
+  const crown = new T.Mesh(
+    new T.SphereGeometry(1, 32, 22),
+    new T.MeshBasicMaterial({ color: 0xc2bdd7 }),
+  );
+  crown.scale.set(0.094, 0.111, 0.095);
+  crown.position.set(0, 1.539, 0.042);
+  base.add(crown);
+  const mat = new T.MeshBasicMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  for (const side of [-1, 1]) {
+    const joint = new T.Bone();
+    joint.name = "HairJointSilver" + side;
+    joint.userData.sway = 0.52;
+    joint.position.set(side * 0.072, 1.558, 0.072);
+    base.add(joint);
+    const gather = [];
+    const xyz = [],
+      rgb = [],
+      idx = [];
+    for (let j = 0; j < 10; j++) {
+      const front = j >= 8;
+      const u = j / 7,
+        phase = j * 2.42 + side;
+      const length = front
+        ? 0.39 + 0.084 * (j - 8)
+        : 0.816 - 0.129 * u + 0.1 * Math.cos(phase);
+      for (let k = 0; k <= 32; k++) {
+        const t = k / 32,
+          drop = length * t;
+        const grow = T.MathUtils.smoothstep(t, 0, 0.16);
+        const wave = Math.sin(10 * t + phase) * 0.024 * t;
+        const x = front
+          ? 0.102 + 0.013 * Math.sin(9 * t) + 0.015 * (j - 8)
+          : (0.008 + 0.09 * u) * (1 + 0.79 * Math.sin(3.5 * t)) + 0.046 * t;
+        const z = front
+          ? -0.033 - 0.116 * T.MathUtils.smoothstep(t, 0, 0.66)
+          : 0.119 -
+            0.093 * u * u +
+            (0.143 + 0.056 * u) * T.MathUtils.smoothstep(t, 0, 0.54);
+        const radius =
+          (front ? 0.014 : 0.035) *
+          Math.min(1, 0.48 + 6 * t) *
+          Math.pow(1 - t * t, 0.71);
+        for (let l = 0; l < 12; l++) {
+          const angle = (l * Math.PI) / 6;
+          const k0 = xyz.length / 3,
+            k1 = l === 11 ? k0 - 11 : k0 + 1;
+          xyz.push(
+            side *
+              (x * (0.66 + 0.34 * grow) +
+                wave +
+                radius * Math.cos(angle) -
+                0.072) +
+              0.05 * t * t,
+            0.007 - drop + 0.037 * (1 - grow),
+            z * (0.61 + 0.39 * grow) +
+              wave +
+              radius * 0.64 * Math.sin(angle) -
+              0.072,
+          );
+          const pull = front ? 0 : T.MathUtils.smoothstep(t, 0, 0.44);
+          gather.push(-0.022 * side * pull, 0.208 * pull * t, -0.114 * pull);
+          const shade =
+            0.58 +
+            0.17 * grow +
+            0.067 * Math.cos(angle * 3) +
+            0.056 * Math.cos(phase + 6 * t) -
+            0.1 * t +
+            0.14 * Math.exp(-((t - 0.14) ** 2) * 190);
+          rgb.push(shade * 0.92, shade * 0.91, shade * 1.13);
+          if (k) idx.push(k0 - 12, k0, k1, k1, k1 - 12, k0 - 12);
+        }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    g.morphTargetsRelative = true;
+    g.morphAttributes.position = [new T.Float32BufferAttribute(gather, 3)];
+    const lock = new T.Mesh(g, mat);
+    joint.add(lock);
+    layers.push(lock.morphTargetInfluences);
+  }
+  return (sit) => {
+    for (const weights of layers) weights[0] = sit;
+  };
+}
+
 function jewels(vrm) {
   const gold = 0xe6bb79,
     white = 0xfff9ea,
-    jade = 0x89acdc;
+    jade = 0xbe1a36;
   const pieces = [];
   function bead(x, y, z, w, h, d, color, angle = 0) {
     const g = new T.SphereGeometry(1, 10, 8);
@@ -202,7 +301,7 @@ function jewels(vrm) {
         0.335 * r,
         0.55 * r,
         0.21 * r,
-        pink ? 0xefd6ef : white,
+        pink ? 0xb52a42 : white,
         a,
       );
       bead(
@@ -225,71 +324,62 @@ function jewels(vrm) {
         vertexColors: true,
         roughness: 0.35,
         metalness: 0.08,
-        emissive: 0x706771,
+        emissive: 0x361c24,
       }),
     );
     pieces.length = 0;
     return mesh;
   }
   const hair = mount(vrm, "head", new T.Group());
-  for (const s of [-1, 1]) {
-    const y = s === 1 ? 1.588 : 1.557;
-    bead(s * 0.106, y + 0.009, -0.045, 0.008, 0.048, 0.006, gold, -s * 0.94);
-    bead(s * 0.129, y + 0.033, -0.047, 0.009, 0.022, 0.006, jade, -s * 0.83);
-    bead(s * 0.141, y + 0.016, -0.043, 0.006, 0.025, 0.006, gold, -s * 1.39);
-    flower(s * 0.101, y, -0.067, s === 1 ? 0.019 : 0.026, true);
-    flower(s * 0.125, y + 0.005, -0.065, 0.014, false);
-    flower(s * 0.115, y - 0.015, -0.064, 0.012, false);
-    if (s === 1) continue;
-    hair.add(assemble());
-    const pivot = new T.Bone();
-    pivot.name = "HairJointPearls";
-    pivot.userData.sway = 1.26;
-    pivot.position.set(-0.122, y - 0.014, -0.064);
-    hair.add(pivot);
-    for (let j = 0; j < 2; j++) {
-      const x = s * (0.117 + j * 0.012),
-        h = 0.081 - 0.029 * j;
-      bead(x, y - 0.015 - h / 2, -0.064, 0.00096, h / 2, 0.00096, gold);
-      for (let i = 0; i < 4; i++)
-        bead(
-          x,
-          y - 0.022 - i * h * 0.23,
-          -0.065,
-          0.0036,
-          0.0038,
-          0.0036,
-          i % 2 ? gold : white,
-        );
-      bead(x, y - 0.02 - h, -0.065, 0.0058, 0.011, 0.0056, jade);
-      bead(x, y - 0.032 - h, -0.065, 0.0026, 0.003, 0.0026, gold);
-    }
-    const pearls = assemble();
-    pearls.position.copy(pivot.position).negate();
-    pivot.add(pearls);
-  }
-  hair.add(assemble());
-  const pendant = mount(vrm, "upperChest", new T.Group());
-  // Flared collar with a scalloped pearl edge.
-  for (let j = 0; j < 42; j++) {
-    const a = (j * Math.PI) / 21;
-    const x = Math.sin(a),
-      z = -Math.cos(a);
-    bead(0.037 * x, 1.36, 0.01 + 0.037 * z, 0.004, 0.005, 0.004, white);
-    bead(0.037 * x, 1.367, 0.01 + 0.037 * z, 0.003, 0.0016, 0.003, gold);
+  // A single vermilion hairpin, with two free-hanging tassels.
+  bead(-0.114, 1.574, -0.047, 0.003, 0.073, 0.003, gold, 1.05);
+  for (const [angle, size] of [
+    [0.42, 0.026],
+    [0.99, 0.033],
+    [1.68, 0.026],
+    [2.43, 0.018],
+  ]) {
     bead(
-      0.04 * x,
-      1.353 - 0.003 * Math.cos(a * 14),
-      0.01 + 0.039 * z,
+      -0.104 - size * 0.61 * Math.sin(angle),
+      1.559 + size * 0.61 * Math.cos(angle),
+      -0.067,
+      0.008,
+      size,
       0.003,
-      0.004,
-      0.003,
-      white,
+      0xaf1434,
+      angle,
     );
   }
-  flower(0, 1.353, -0.034, 0.011, false);
-  bead(0, 1.337, -0.043, 0.003, 0.008, 0.003, gold);
-  bead(0, 1.324, -0.055, 0.004, 0.006, 0.004, jade);
+  bead(-0.106, 1.559, -0.072, 0.006, 0.006, 0.005, gold);
+  hair.add(assemble());
+  const pivot = new T.Bone();
+  pivot.name = "HairJointTassel";
+  pivot.userData.sway = 1.15;
+  pivot.position.set(-0.118, 1.56, -0.071);
+  hair.add(pivot);
+  for (const i of [0, 1]) {
+    const x = -0.005 - i * 0.01,
+      h = 0.081 + i * 0.043;
+    bead(x, -h / 2 + 0.004, 0, 0.001, h / 2 + 0.006, 0.001, gold);
+    bead(x, -h, 0, 0.0038, 0.005, 0.004, white);
+    bead(x, -h - 0.018, 0, 0.004, 0.017, 0.004, 0xa31836);
+  }
+  pivot.add(assemble());
+  const pendant = mount(vrm, "upperChest", new T.Group());
+  for (let i = 0; i < 40; i++) {
+    const a = (i * Math.PI) / 20;
+    bead(
+      0.037 * Math.sin(a),
+      1.356,
+      0.01 - 0.037 * Math.cos(a),
+      0.0035,
+      0.0026,
+      0.0035,
+      0x791630,
+    );
+  }
+  bead(0, 1.342, -0.036, 0.004, 0.012, 0.004, gold);
+  bead(0, 1.327, -0.052, 0.005, 0.01, 0.005, 0xbe1f36);
   pendant.add(assemble());
   const clasp = mount(vrm, "chest", new T.Group());
   for (const s of [-1, 1]) {
@@ -362,16 +452,29 @@ export function snow(vrm) {
     tailor(o, name);
     if (!name.includes("_HAIR_")) return;
     const pos = o.geometry.attributes.position;
-    for (const i of new Set(o.geometry.index.array)) {
+    const index = o.geometry.index.array;
+    for (let j = 0; j < index.length; j += 3) {
+      if (index[j] >= 5623 && index[j] < 8039)
+        index[j + 1] = index[j + 2] = index[j];
+    }
+    for (const i of new Set(index)) {
       const x = pos.getX(i),
         y = pos.getY(i),
         z = pos.getZ(i);
       if (i < 273) {
         const top = T.MathUtils.smoothstep(y, 1.535, 1.67);
-        pos.setXYZ(i, x * (1 - 0.1 * top), y + 0.032 * top, z);
-      } else if (i >= 5623 && i < 8039) {
-        const t = T.MathUtils.smoothstep(1.54 - y, 0, 0.23);
-        pos.setXYZ(i, x * (1 + 0.06 * t), y - 0.155 * t, z + 0.069 * t);
+        pos.setXYZ(i, x * (1 + 0.13 * top), y + 0.039 * top, z);
+      } else if (i < 675) {
+        const fringe = 1 - T.MathUtils.smoothstep(y, 1.47, 1.625);
+        pos.setXYZ(
+          i,
+          x - 0.045 * fringe,
+          y + 0.031 * fringe,
+          z + 0.011 * fringe,
+        );
+      } else if (i < 1387) {
+        const t = 1 - T.MathUtils.smoothstep(y, 1.44, 1.552);
+        pos.setXYZ(i, x * (1 + 0.066 * t), y - 0.09 * t, z - 0.019 * t);
       }
     }
   });
@@ -387,25 +490,16 @@ export function snow(vrm) {
         m,
         `
       float l=clamp(sqrt(max(col.b,0.))*2.55,.0,1.);
-      col=mix(vec3(.435,.384,.492),vec3(1.06,.981,.857),l);
+      col=mix(vec3(.278,.245,.425),vec3(.979,.946,1.08),l);
       col*=.89+.11*smoothstep(1.19,1.52,fit.y);
     `,
       );
     if (m.name.includes("_HAIR_02"))
-      fabric(m, "col=mix(vec3(.74,.29,.41),vec3(1.,.77,.74),col.r);");
+      fabric(m, "col=mix(vec3(.52,.068,.139),vec3(1.,.55,.63),col.r);");
     if (m.name.includes("Tops")) fabric(m, robe);
-    if (m.name.includes("Body_00_SKIN")) hosiery(m, "pearl");
-    if (m.name.includes("Shoes"))
-      fabric(
-        m,
-        `float heel=fit.y-.09*fit.z;
-    float edge=fit.y+.65*abs(abs(fit.x)-.055);
-    vec3 shoe=vec3(.923,.976,1.);
-    if(heel<.033||edge>.142)shoe=vec3(.548,.607,.817);
-    if(abs(edge-.142)<.004||abs(heel-.033)<.003||fit.y>.164)shoe=vec3(.92,.743,.505);
-    col=shoe*(.69+.33*abs(normal.z));`,
-      );
   }
+  const gatherHair = silverLocks(vrm);
+  fitPumps(vrm);
   jewels(vrm);
   const anchor = mount(vrm, "hips", new T.Group());
   const drape = silkSkirt(anchor);
@@ -419,29 +513,73 @@ export function snow(vrm) {
   tail.name = "SnowTail";
   tail.position.set(0, 0.987, 0.078);
   anchor.add(tail);
-  tail.add(
-    fur(
-      [
-        [0, 0, 0],
-        [-0.074, -0.127, 0.162],
-        [-0.257, -0.24, 0.267],
-        [-0.426, -0.16, 0.26],
-        [-0.474, 0.038, 0.205],
-        [-0.435, 0.176, 0.19],
-      ],
-      (t) => 0.004 + 0.14 * Math.sin(Math.PI * (0.09 + 0.91 * t)) ** 0.73,
-    ),
-  );
-  return (t, sit, mode, step) => {
+  const plumes = [
+    [
+      [0, 0, 0],
+      [-0.084, -0.17, 0.215],
+      [-0.301, -0.204, 0.282],
+      [-0.421, 0.038, 0.219],
+      [-0.392, 0.283, 0.221],
+      [-0.477, 0.425, 0.213],
+    ],
+    [
+      [0, 0, 0],
+      [0.072, -0.163, 0.232],
+      [0.313, -0.223, 0.239],
+      [0.454, -0.025, 0.215],
+      [0.387, 0.191, 0.251],
+      [0.404, 0.328, 0.249],
+    ],
+    [
+      [0, 0, 0],
+      [-0.016, -0.22, 0.292],
+      [-0.171, -0.389, 0.307],
+      [-0.432, -0.356, 0.276],
+      [-0.542, -0.166, 0.232],
+    ],
+  ].map((path, i) => {
+    const plume = new T.Bone();
+    plume.name = "FoxPlume" + i;
+    plume.add(
+      fur(
+        path,
+        (t) =>
+          0.002 +
+          (i === 2 ? 0.098 : 0.119) *
+            Math.sin(Math.PI * (0.065 + 0.935 * t)) ** 0.81,
+      ),
+    );
+    tail.add(plume);
+    return plume;
+  });
+  return (t, sit, mode, step, actor) => {
+    gatherHair(sit);
     drape(sit, step, t);
-    for (const veil of veils) veil(sit, t);
+    // Fold the plumes to either side before the hips reach the seat.
+    tail.position.z = 0.078 - 0.071 * sit;
+    for (const [i, p] of plumes.entries()) {
+      p.rotation.set(
+        -0.08 * Math.sin(t * 1.36 + i) - 0.21 * sit,
+        0,
+        0.088 * Math.cos(t * 1.43 + i * 2.14),
+      );
+      p.scale.set(0.838 - 0.23 * sit, 0.838 - 0.37 * sit, 0.838 - 0.566 * sit);
+    }
+    // Fold each train back toward its own cuff as the arm rises. Without
+    // this, the whole length of the veil projects out past the fingertips.
+    for (const [i, veil] of veils.entries()) {
+      const arm = actor?.limbs[i].shoulder.rotation;
+      const raised = arm ? Math.max(Math.abs(arm.x), Math.abs(arm.z)) : 0;
+      const gather = T.MathUtils.smoothstep(raised, 0.51, 1.27);
+      veil(sit, t, gather);
+    }
     // Keep the tip within the group portrait and below the dialogue crop.
-    const turn = mode === "team" ? 0.68 : 0.02;
+    const turn = mode === "team" ? 0.52 : 0.02;
     const lower = mode === "talk" ? 0.3 * (1 - sit) : 0;
     tail.rotation.set(
-      0.08 * Math.cos(t * 1.8),
-      turn + 0.08 * Math.sin(t * 1.53) - 0.89 * sit,
-      lower - 0.07 + 0.38 * sit + 0.067 * Math.cos(t * 1.53),
+      (1 - sit) * 0.08 * Math.cos(t * 1.8),
+      (1 - sit) * (turn + 0.08 * Math.sin(t * 1.53)),
+      lower - 0.07 + 0.067 * Math.cos(t * 1.53),
     );
   };
 }

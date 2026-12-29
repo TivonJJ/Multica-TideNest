@@ -33,13 +33,13 @@ const faces = {
     lip: 1421,
     chin: 1389,
     cheek: 0.131,
-    tilt: 4.4,
-    opening: 0.83,
-    smile: 1.2,
-    width: 1.03,
-    blush: 0.15,
-    rouge: 0.31,
-    iris: ["251938", "865095", "ffafbd"],
+    tilt: 8.3,
+    opening: 0.665,
+    smile: 2.25,
+    width: 1.14,
+    blush: 0.115,
+    rouge: 0.59,
+    iris: ["290f24", "d94226", "ffdf6a"],
   },
   aki: {
     eye: 1556,
@@ -133,7 +133,8 @@ function sculpt(x, y, z, p) {
     const taper = bell((y - p.chin - 14) / 22) * Math.min(1, a / 34) * front;
     return [
       (x + dx - 4.3 * Math.sign(x) * taper) * 0.001,
-      (y + dy - 6.2 * jaw - 3.6 * chin * bell(x / 18)) * 0.001,
+      (y + dy + mouth * x * 0.075 - 6.2 * jaw - 3.6 * chin * bell(x / 18)) *
+        0.001,
       (z + 4.5 * nose - 2.8 * jaw) * 0.001,
     ];
   }
@@ -202,7 +203,7 @@ function eyes(p) {
  float ray=.5+.24*sin(37.*angle+1.5*r)+.23*sin(53.*angle-3.*r);
  dye=mix(dye,${light},arc*(.58+.39*ray));
  dye=mix(dye,${deep}*.63,smoothstep(.76,.96,r)*.89);
- dye=mix(dye,${deep}*.53,1.-smoothstep(.36,.44,length((q+vec2(0.,.04))*vec2(1.14,.94))));
+ dye=mix(dye,${deep}*.53,1.-smoothstep(.36,.44,length((q+vec2(0.,.04))*vec2(${p === faces.yuki ? "2.15,.71" : "1.14,.94"}))));
  dye+=vec3(.14,.13,.19)*exp(-19.*dot(q+vec2(.17,.39),q+vec2(.17,.39)));
  vec2 glint=q+vec2(.43,.27);
  float bright=1.-smoothstep(.136,.17,length(glint));
@@ -232,6 +233,17 @@ function skin(p) {
  col=mix(col,vec3(.295,.046,.085),.33*exp(-dot(lidShadow,lidShadow)));
  float mark=length((uv-vec2(.672,.667))*vec2(.85,1.));
  col=mix(col,vec3(.082,.022,.041),.9*(1.-smoothstep(.0028,.0044,mark)));
+ `
+     : ""
+ }
+ ${
+   p === faces.yuki
+     ? `
+ vec2 foxShadow=(faceUV-vec2(.19,.563))/vec2(.078,.021);
+ col=mix(col,vec3(.632,.026,.083),.46*exp(-dot(foxShadow,foxShadow)));
+ vec2 mark=(faceUV-vec2(.207,.605))/vec2(.027,.009);
+ mark.y+=mark.x*.63;
+ col=mix(col,vec3(.731,.022,.042),.84*(1.-smoothstep(.6,1.,length(mark))));
  `
      : ""
  }

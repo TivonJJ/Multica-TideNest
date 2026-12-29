@@ -222,6 +222,30 @@
           ><button id="clear" hidden>移除模拟成员</button>
         </div>
         <a href="/cast.html" class="cast-preview">海滨试衣间 · 3D 角色样板 ↗</a>
+        <section id="identity" hidden>
+          <div class="row">
+            <label for="studioMode">画风</label>
+            <select id="studioMode">
+              <option value="q">Q 版</option>
+              <option value="vrm">成人比例 · 二次元</option>
+            </select>
+          </div>
+          <div class="row">
+            <label for="characterPreset">角色</label>
+            <select id="characterPreset"></select>
+          </div>
+          <div class="row" id="toneRow">
+            <label for="memberTone">本机语气</label>
+            <select id="memberTone">
+              <option value="auto">随成员分配</option>
+              <option value="soft">轻柔</option>
+              <option value="bright">明快</option>
+              <option value="calm">从容</option>
+              <option value="low">低沉</option>
+            </select>
+          </div>
+          <small id="identityHint" role="status"></small>
+        </section>
         <form id="editor" hidden>
           <fieldset>
             <legend>套用造型</legend>

@@ -64,6 +64,7 @@ function pose(v, camera, hand, action, dt, turn) {
     (1 - T.MathUtils.smoothstep(age, 1.46, 1.94));
   const oscillation = Math.sin(age * 11) * weight;
   if (kind === "shake") {
+    v.rise = m.stand + (1 - m.stand) * weight;
     camera.rotation.x += (1 - m.stand) * 0.146 * weight;
     v.body.position.y += (1 - m.stand) * 0.24 * weight;
     v.limbs.forEach(({ hip, knee, ankle }) => {
@@ -80,13 +81,17 @@ function pose(v, camera, hand, action, dt, turn) {
     shoulder.rotation.z = mix(0.18, -0.28, weight);
     wrist.rotation.x = -shoulder.rotation.x - elbow.rotation.x;
     // Follow the actual palm in world space, including the rise and shake.
-    const contact = wrist.localToWorld(new T.Vector3(0, -0.036, -0.055));
-    const origin = new T.Vector3(0.31, -0.38, -0.04)
-      .applyQuaternion(camera.quaternion)
-      .add(camera.position);
-    hand.position.lerpVectors(origin, contact, weight);
-    hand.lookAt(origin);
-    hand.visible = weight > 0.01;
+    v.alignHand = () => {
+      const contact = v.cast
+        ? v.cast.hands[1].getWorldPosition(new T.Vector3())
+        : wrist.localToWorld(new T.Vector3(0, -0.036, -0.055));
+      const origin = new T.Vector3(0.31, -0.38, -0.04)
+        .applyQuaternion(camera.quaternion)
+        .add(camera.position);
+      hand.position.lerpVectors(origin, contact, weight);
+      hand.lookAt(origin);
+      hand.visible = weight > 0.01;
+    };
   } else if (kind === "slap" || kind === "scold") {
     const bounce = Math.max(0, age - 0.44);
     const recoil = bounce ? Math.sin(15 * bounce) * Math.exp(-3.2 * bounce) : 0;
@@ -106,16 +111,20 @@ function pose(v, camera, hand, action, dt, turn) {
       v.head.rotation.y += 0.2 * oscillation;
     }
     if (kind === "slap" && age < 0.72) {
-      const spot = v.head.localToWorld(new T.Vector3(-0.29, -0.055, -0.32));
-      const from = new T.Vector3(0.62, -0.31, -0.28)
-        .applyQuaternion(camera.quaternion)
-        .add(camera.position);
-      const swing =
-        T.MathUtils.smoothstep(age, 0.14, 0.44) *
-        (1 - T.MathUtils.smoothstep(age, 0.44, 0.7));
-      hand.position.lerpVectors(from, spot, swing);
-      hand.lookAt(from);
-      hand.visible = true;
+      v.alignHand = () => {
+        const spot = v.cast
+          ? v.cast.head.localToWorld(new T.Vector3(-0.066, 0.051, -0.08))
+          : v.head.localToWorld(new T.Vector3(-0.29, -0.055, -0.32));
+        const from = new T.Vector3(0.62, -0.31, -0.28)
+          .applyQuaternion(camera.quaternion)
+          .add(camera.position);
+        const swing =
+          T.MathUtils.smoothstep(age, 0.14, 0.44) *
+          (1 - T.MathUtils.smoothstep(age, 0.44, 0.7));
+        hand.position.lerpVectors(from, spot, swing);
+        hand.lookAt(from);
+        hand.visible = true;
+      };
     }
   } else if (kind === "wave") {
     shoulder.rotation.x = mix(shoulder.rotation.x, 0.34, weight);
@@ -156,6 +165,7 @@ export function hasLineOfSight(ray, house, actors, origin, v) {
 }
 
 export function socialControls({
+  castPool,
   plan,
   scene,
   house,
@@ -255,7 +265,7 @@ export function socialControls({
             $("gestureHint").textContent = "附近空间不足，可以试试擂台 PK";
             return;
           }
-          stage ??= stuntStage();
+          stage ??= stuntStage(castPool);
           stage.start(
             visitorStyle(),
             v.style,
@@ -269,6 +279,7 @@ export function socialControls({
                   visitor: camera.position.clone(),
                 }
               : null,
+            v.agent.characterId,
           );
           if (kind === "duel") arena.open(v.agent.name, reduce.matches);
         }
@@ -322,6 +333,8 @@ export function socialControls({
       if (hint.textContent !== label) hint.textContent = label;
     }
     for (const v of getActors()) {
+      v.rise = undefined;
+      v.attentive = current === v;
       const reaction = v === current ? action : null;
       const mood =
         v.notice === "done"

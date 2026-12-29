@@ -173,6 +173,7 @@ export const choices = {
       [
         ...new Set([
           ...wardrobe[slot],
+          ...(slot === "accent" ? [0xf3bacc] : []), // Legacy fox pin.
           ...founders.map((p) => p[i + 1]),
           ...Object.values(characters).map((c) => c.style[slot]),
         ]),
@@ -181,7 +182,7 @@ export const choices = {
   ),
 };
 export function compatible(cut, item) {
-  if (item === "fox") return cut === "twins";
+  if (item === "fox") return cut === "twins" || cut === "long";
   if (item === "clip" || item === "headband") return cut === "long";
   if (["bun", "twins"].includes(cut))
     return !["beret", "phones", "headset", "straw"].includes(item);
@@ -201,6 +202,7 @@ export function validStyle(style) {
 }
 // Local visitor is never included in the stream roster or server wardrobe.
 export const visitorProfile = {
+  characterId: "lan",
   id: "local:visitor",
   name: "我 · 漫游形象",
   work: [],

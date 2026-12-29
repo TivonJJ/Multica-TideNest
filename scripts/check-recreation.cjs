@@ -23,7 +23,7 @@ const path = require("node:path");
       errors.push(e.message);
     });
     p.on("request", (r) => {
-      if (r.method() !== "GET" || !r.url().startsWith(url + "/"))
+      if (r.method() !== "GET" || new URL(r.url()).origin !== url)
         errors.push(r.method() + r.url());
     });
     p.on("console", (m) => {
@@ -56,7 +56,9 @@ const path = require("node:path");
         };`,
       });
     });
-    await p.goto(url + "/villa.html");
+    const vrm = process.env.CHARACTERS === "vrm";
+    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
+    if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.waitForSelector("#viewport[data-view=one]");
     await p.keyboard.press("i");
     await p.keyboard.press("Tab");

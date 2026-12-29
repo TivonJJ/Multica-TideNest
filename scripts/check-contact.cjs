@@ -112,6 +112,7 @@ window.fixture = {
     const v=actors.find(a=>a.agent.id==="test-3"),seat=breaks[1];
     Object.assign(v.motion,{...seat,at:seat,goal:seat,stand:0});
     animate(v,1,0);
+    v.cast?.pose(1);
     camera.position.set(-9.24,1.58,6.62);
     camera.lookAt(-12,1,4.89);
     renderer.setAnimationLoop(null);
@@ -121,7 +122,8 @@ window.fixture = {
 };`,
       });
     });
-    await p.goto(url + "/villa.html");
+    const vrm = process.env.CHARACTERS === "vrm";
+    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
     await p.waitForFunction(() => window.feed?.onmessage);
     const agents = ["乔", "澄", "林", "夏", "宁", "周", "悠", "安", "苏"].map(
       (name, i) => ({
@@ -171,6 +173,7 @@ window.fixture = {
         });
     };
     await feed(false);
+    if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.click("[data-view=house]");
     await p.waitForSelector("#names button.blocked");
     await shot("office");
@@ -303,6 +306,7 @@ window.fixture = {
     await p.reload();
     await p.waitForFunction(() => window.feed?.onmessage);
     await feed(false);
+    if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     assert.equal(await p.isChecked("#showNames"), false);
     await p.click("[data-view=house]");
     await p.waitForFunction(
@@ -321,7 +325,10 @@ window.fixture = {
     })) {
       const [x, y] = await p.evaluate((k) => window.fixture.animal(k), kind);
       await p.mouse.click(x, y);
-      assert.ok((await p.innerText("#chirp")).includes(cry));
+      await p.waitForFunction(
+        (cry) => document.querySelector("#chirp").innerText.includes(cry),
+        cry,
+      );
       if (kind === "cat") {
         assert.deepEqual(await p.evaluate(() => window.sounds), []);
         await p.click("#chirp");

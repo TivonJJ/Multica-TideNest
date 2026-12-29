@@ -6,6 +6,7 @@ import { bayNotices } from "./bay-notices.js";
 import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
+  castPool,
   portrait,
   pick,
   onPlayback,
@@ -28,7 +29,7 @@ export function walkControls({
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const audio = villaAudio(onPlayback);
-  const body = visitorBody(scene, house, camera, audio.effect);
+  const body = visitorBody(scene, house, camera, audio.effect, castPool);
   const carry = body.carry;
   function putDown() {
     carry.release();

@@ -23,7 +23,7 @@ const path = require("node:path");
       errors.push(e.message);
     });
     p.on("request", (r) => {
-      if (r.method() !== "GET" || !r.url().startsWith(url + "/"))
+      if (r.method() !== "GET" || new URL(r.url()).origin !== url)
         errors.push(r.method() + r.url());
     });
     await p.addInitScript(() => {
@@ -41,25 +41,37 @@ const path = require("node:path");
         return start.apply(this, a);
       };
     });
-    await p.goto(url + "/villa.html");
+    const vrm = process.env.CHARACTERS === "vrm";
+    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
+    if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.waitForSelector("#viewport[data-view=one]");
     await p.click("#myLook");
     await p.waitForFunction(
       () => document.querySelector("#members").value === "local:visitor",
     );
-    await p.click("#accessory button:text('无配饰')");
-    await p.click("#accessory button:text('遮阳草帽')");
-    await p.click("#expression button:text('开怀')");
-    await p.click("#save");
-    assert.ok(await p.evaluate(() => !!localStorage.getItem("atm.visitor.v1")));
-    await p.reload();
-    await p.waitForSelector("#viewport[data-view=one]");
-    await p.click("#myLook");
-    assert.equal(await p.innerText("#expression [aria-pressed=true]"), "开怀");
-    assert.equal(
-      await p.innerText("#accessory [aria-pressed=true]"),
-      "遮阳草帽",
-    );
+    if (vrm) {
+      assert.equal(await p.inputValue("#characterPreset"), "lan");
+      assert.ok(await p.isDisabled("#characterPreset"));
+    } else {
+      await p.click("#accessory button:text('无配饰')");
+      await p.click("#accessory button:text('遮阳草帽')");
+      await p.click("#expression button:text('开怀')");
+      await p.click("#save");
+      assert.ok(
+        await p.evaluate(() => !!localStorage.getItem("atm.visitor.v1")),
+      );
+      await p.reload();
+      await p.waitForSelector("#viewport[data-view=one]");
+      await p.click("#myLook");
+      assert.equal(
+        await p.innerText("#expression [aria-pressed=true]"),
+        "开怀",
+      );
+      assert.equal(
+        await p.innerText("#accessory [aria-pressed=true]"),
+        "遮阳草帽",
+      );
+    }
     await p.click("[data-view=house]");
     assert.equal(await p.getAttribute("#viewport", "data-count"), "8");
     await p.selectOption("#capacity", "20");

@@ -273,11 +273,11 @@ export function roundtable({
     const age = (ms - start) / 1000;
     const gesture = speaking && !reduce.matches && age < 3.8;
     if (gesture) {
-      v.cast?.pose(ms / 1000, undefined, Math.abs(Math.sin(age * 12)));
       reactFace(v.head);
       speakingMouth(v.head, Math.abs(Math.sin(age * 12)));
       v.head.rotation.x += 0.08 * Math.sin(age * 6);
       v.limbs[0].shoulder.rotation.x = 0.65 + 0.32 * Math.sin(age * 3) ** 2;
+      v.cast?.pose(ms / 1000, undefined, Math.abs(Math.sin(age * 12)));
     }
     const hidden = [
       scene.getObjectByName("conferenceLights"),

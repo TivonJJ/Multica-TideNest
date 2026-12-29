@@ -52,6 +52,48 @@ const path = require("node:path");
         body:
           (await response.text()) +
           `
+          window.previewDuel=async()=>{
+            const {stuntStage}=await import("./stunt.js");
+            const stage=stuntStage(castPool);
+            stage.start(characters.lan.style,characters.yuki.style,null,"yuki");
+            try{
+              stage.duelFrame({phase:"choose",age:.6,mine:0,theirs:1,point:0},camera.aspect,false);
+              stage.render(renderer);
+              const veil=stage.scene.getObjectByName("SnowSleeveRight");
+              return {fold:veil.morphTargetInfluences[2],image:canvas.toDataURL()};
+            }finally{
+              stage.clear();
+              invalidate=true;
+            }
+          };
+          window.tryTemporaryActor=()=>{
+            const source=actors.find(v=>v.cast.key==="yuki");
+            const guest=figure(new T.Group(),source.agent.id,source.style);
+            guest.agent=source.agent;
+            guest.motion={stand:1,phase:"stand",stride:0,x:0,z:0,yaw:0};
+            guest.performer=true;
+            const previous=source.cast;
+            const original=guest.body.children.filter(o=>o.visible);
+            animate(guest,1,0);
+            alternative.present(guest,1);
+            const identity=guest.cast.model;
+            const independent=guest.cast.head!==previous.head;
+            const hand=guest.cast.hands[1];
+            const before=hand.getWorldPosition(new T.Vector3());
+            guest.limbs[1].shoulder.rotation.x=1.1;
+            alternative.present(guest,1.1);
+            const movement=before.distanceTo(hand.getWorldPosition(new T.Vector3()));
+            alternative.present(guest,1.2,"sport");
+            const sport=guest.cast.key;
+            guest.cast.firstPerson(true);
+            const hidden=!guest.cast.head.visible;
+            guest.cast.firstPerson(false);
+            const visible=guest.cast.head.visible;
+            alternative.sync(actors);
+            guest.cast.dispose();
+            return {identity,independent,raised:movement>.25,sport,hidden,visible,
+              restored:!guest.cast&&original.every(o=>o.visible)&&source.cast===previous};
+          };
           window.hairMatrices = () => actors.map(v => {
             const entries = [];
             v.cast.head.traverse(b => {
@@ -80,6 +122,22 @@ const path = require("node:path");
       q.map((v) => [v[0], v[3]]),
     );
     assert.ok(styles.every((v) => v[1]));
+    assert.deepEqual(await p.evaluate(() => window.tryTemporaryActor()), {
+      identity: "雪",
+      independent: true,
+      raised: true,
+      sport: "sport",
+      hidden: true,
+      visible: true,
+      restored: true,
+    });
+    const duel = await p.evaluate(() => window.previewDuel());
+    assert.ok(duel.fold > 0.75, "Raised sleeves should gather above the wrist");
+    if (process.env.SHOTS)
+      require("node:fs").writeFileSync(
+        path.join(process.env.SHOTS, "duel.png"),
+        Buffer.from(duel.image.split(",")[1], "base64"),
+      );
     // Jin and Yuki share a file, as do Aki and Mei.
     assert.deepEqual(
       Array.from(new Set(models.map((url) => path.basename(url)))).sort(),
@@ -175,8 +233,29 @@ const path = require("node:path");
       await p.evaluate(() => localStorage.getItem("atm.coast.characters")),
       "q",
     );
-    // A failed download must leave the entire Q cast available.
+    // Explicit changes follow the member across both renderers and reloads.
+    await p.goto(url + "/villa.html?characters=vrm");
+    await p.waitForSelector("#viewport[data-characters=vrm]");
+    const selected = await p.inputValue("#members");
+    await p.selectOption("#characterPreset", "yuki");
+    await p.selectOption("#memberTone", "calm");
+    await shot("studio-yuki");
+    await p.selectOption("#studioMode", "q");
+    await p.waitForSelector("#viewport[data-characters=q]");
+    assert.equal((await p.evaluate(() => window.identities()))[0][1], "yuki");
+    await p.reload();
+    await p.waitForSelector("#characterPreset:visible");
+    assert.equal(await p.inputValue("#members"), selected);
+    assert.equal(await p.inputValue("#memberTone"), "calm");
+    assert.equal(await p.inputValue("#characterPreset"), "yuki");
+    await p.selectOption("#characterPreset", "jin");
+    assert.equal(await p.inputValue("#memberTone"), "calm");
+    await p.selectOption("#studioMode", "vrm");
+    await p.waitForSelector("#viewport[data-characters=vrm]");
+    assert.equal((await p.evaluate(() => window.memberStyles()))[0][1], "瑾");
+    await shot("studio-jin");
     assert.deepEqual(errors, []);
+    // A failed download must leave the entire Q cast available.
     await p.route("**/models/cast/mei.vrm", (route) => route.abort());
     await p.reload();
     await p.waitForFunction(() =>

@@ -1,3 +1,5 @@
+import { applyMotion, applyExpression } from "./cast-motion.js";
+import { sportswear } from "./cast-sport.js";
 import { styleHeng } from "./cast-heng.js";
 import { characters } from "./characters.js";
 import { tailoredSkirt } from "./cast-skirt.js";
@@ -135,13 +137,14 @@ export const models = {
   },
 };
 // These VRM 0.x assets face -Z in their original bind pose.
-export async function loadCast(id) {
+export async function loadCast(id, sport = false) {
   if (!Object.hasOwn(models, id)) throw Error("Unknown cast");
   const { userData } = await loader.loadAsync(
     "/models/cast/" + (models[id].source ?? id) + ".vrm",
   );
   const vrm = userData.vrm;
   refineFace(vrm, id);
+  if (sport) sportswear(vrm);
   const root = vrm.scene;
   const spec = models[id];
   root.scale.setScalar(spec.scale);
@@ -238,10 +241,10 @@ export async function loadCast(id) {
   function pose(mode, t, dt, look, cue, speech, actor) {
     const motion = actor?.motion;
     const sit = motion
-      ? 1 - T.MathUtils.smoothstep(motion.stand, 0, 1)
+      ? 1 - T.MathUtils.smoothstep(actor.rise ?? motion.stand, 0, 1)
       : Number(mode === "desk");
     const step = motion?.phase === "walk" ? actor.limbs[0].hip.rotation.x : 0;
-    fox?.(t, sit, mode, step);
+    fox?.(t, sit, mode, step, actor);
     skirt?.(sit, step);
     const desk = sit > 0,
       talk = mode === "talk";
@@ -253,7 +256,10 @@ export async function loadCast(id) {
     hip.position.copy(base);
     if (desk)
       hip.position.y = T.MathUtils.lerp(base.y, height / spec.scale, sit);
-    const poised = id === "jin" && !desk && !actor;
+    const poised =
+      id === "jin" &&
+      !desk &&
+      (!actor || (!talk && actor.studioMode === "one"));
     hip.rotation.set(0, 0, desk ? 0 : poised ? 0.048 : 0.025);
     bone("spine").rotation.set(
       desk ? -0.031 : 0.012 + 0.008 * wave,
@@ -366,6 +372,7 @@ export async function loadCast(id) {
         }
       }
     }
+    if (actor && !talk) applyMotion(bone, actor, speech > 0);
     for (const c of cloth)
       c.rotation.x =
         desk && !skirt && !fox
@@ -380,6 +387,20 @@ export async function loadCast(id) {
     if (actor) for (const c of cloth) c.rotation.x *= sit;
     const expressions = vrm.expressionManager;
     const blink = Math.max(0, 1 - Math.abs((t % 4.6) - 3.2) * 9);
+    if (actor) {
+      applyExpression(
+        expressions,
+        actor.head.userData.mood ??
+          (cue === 1 ? "worried" : cue === 2 ? "smile" : null),
+        blink,
+        speech,
+        spec.tall,
+      );
+      // The villa applies motion on each clone after copying this pose.
+      vrm.humanoid.update();
+      expressions.update();
+      return;
+    }
     expressions.setValue("blink", blink);
     expressions.setValue("happy", cue === 2 ? (spec.tall ? 0.14 : 0.22) : 0);
     expressions.setValue("sad", cue === 1 ? 0.32 : 0);
@@ -388,12 +409,6 @@ export async function loadCast(id) {
       cue === 2 ? (spec.tall ? 0.45 : 0.61) : cue === 0 ? 0.29 : 0,
     );
     expressions.setValue("aa", speech * 0.31);
-    if (actor) {
-      // The villa applies motion on each clone after copying this pose.
-      vrm.humanoid.update();
-      expressions.update();
-      return;
-    }
     hair.restore();
     if (change) {
       vrm.humanoid.update();
@@ -410,6 +425,9 @@ export async function loadCast(id) {
     spec,
     pose,
     face,
+    hands: ["left", "right"].map((s) =>
+      vrm.humanoid.getRawBoneNode(s + "Hand"),
+    ),
     head: vrm.humanoid.getRawBoneNode("head"),
     dispose: () => VRMUtils.deepDispose(root),
   };

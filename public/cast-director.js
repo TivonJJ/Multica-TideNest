@@ -1,5 +1,5 @@
 import * as T from "three";
-
+import { fitPumps } from "./cast-pumps.js";
 import { fabric } from "./cast-fabric.js";
 import { hosiery } from "./cast-hosiery.js";
 
@@ -307,6 +307,27 @@ export function director(vrm) {
         const x = pos.getX(i),
           y = pos.getY(i),
           z = pos.getZ(i);
+        // Ease the calf into the ankle without moving the seam or knee joint.
+        if (y > 0.161 && y < 0.836) {
+          const bump = (at, r) => Math.exp(-(((y - at) / r) ** 2));
+          const strength =
+            T.MathUtils.smoothstep(y, 0.161, 0.209) *
+            (1 - T.MathUtils.smoothstep(y, 0.746, 0.836));
+          const axis =
+            Math.sign(x) *
+            (0.048 + 0.036 * T.MathUtils.smoothstep(y, 0.18, 0.79));
+          const slim =
+            strength *
+            (0.12 * bump(0.225, 0.096) +
+              0.058 * bump(0.494, 0.064) +
+              0.063 * bump(0.674, 0.133));
+          pos.setXYZ(
+            i,
+            x - (x - axis) * slim,
+            y,
+            z - (z - 0.022) * slim + 0.006 * strength * bump(0.366, 0.085),
+          );
+        }
         if (y > 1.28 && y < 1.36 && Math.abs(x) < 0.095) {
           const tuck = 0.24 * (1 - T.MathUtils.smoothstep(y, 1.32, 1.344));
           pos.setXYZ(i, x * (1 - tuck), y - 0.01 * tuck, z * (1 - tuck));
@@ -363,15 +384,11 @@ export function director(vrm) {
     if (!m.isMToonMaterial || m.isOutline) continue;
     if (m.name.includes("Body_00_SKIN")) hosiery(m, "satin");
     if (m.name.includes("Tops")) fabric(m, outfit);
-    if (m.name.includes("Shoes"))
-      fabric(
-        m,
-        "col=vec3(.014,.008,.016)*(.45+col.g)+.035*pow(abs(normal.z),12.);",
-      );
     if (m.name.includes("_HAIR_01")) {
       m.color.setRGB(1.07, 1.1, 1.66);
       m.shadeColorFactor.setRGB(0.63, 0.61, 1.02);
     }
   }
+  fitPumps(vrm, true);
   hairstyle(vrm, face);
 }

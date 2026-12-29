@@ -12,6 +12,7 @@ function actor(parent, style, id) {
   const rig = figure(parent, id, style);
   sunHat(rig, style);
   rig.motion = { phase: "stand", stand: 1, stride: 0, x: 0, z: 0, yaw: 0 };
+  rig.performer = true;
   rig.agent = { work: [], blocked: [] };
   return rig;
 }
@@ -35,7 +36,7 @@ function body(v, t, x, y, roll, turn, bend, arm) {
   }
 }
 
-export function stuntStage() {
+export function stuntStage(castPool) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(40, 1, 0.05, 70);
   scene.background = new T.Color(0xb3eaff);
@@ -99,7 +100,8 @@ export function stuntStage() {
   for (let i = 0; i < 4; i++) mesh(stars, geo, 0xffb423, 0, 0, 0, 1, 1, 1);
   const cast = group(rig, 0, 0, 0);
   let hero, guest, site;
-  function start(visitor, agent, context = null) {
+  function start(visitor, agent, context = null, characterId) {
+    clear();
     site = context;
     rig.scale.x = 1;
     rig.position.set(site?.spot.x ?? 0, 0, site?.spot.z ?? 0);
@@ -108,6 +110,8 @@ export function stuntStage() {
     cast.clear();
     hero = actor(cast, visitor, "visitor");
     guest = actor(cast, agent, "guest");
+    guest.agent.characterId = characterId;
+    hero.agent.characterId = "lan";
     for (const v of [hero, guest]) {
       v.shadow = oval(
         cast,
@@ -211,11 +215,12 @@ export function stuntStage() {
     guest.head.rotation.x = 0.32 * land * (1 - up);
     reactFace(guest.head, t < 0.52 ? null : t < 2.16 ? "shock" : "hurt");
     reactFace(hero.head, t < 2.15 ? "worried" : "smile");
+    for (const v of [hero, guest]) castPool?.()?.present(v, t);
     stars.visible = t > 2.04;
     if (stars.visible) {
-      guest.head.getWorldPosition(stars.position);
+      (guest.cast?.head ?? guest.head).getWorldPosition(stars.position);
       rig.worldToLocal(stars.position);
-      stars.position.y += 0.59;
+      stars.position.y += guest.cast ? 0.36 : 0.59;
       stars.children.forEach((star, i) => {
         const a = t * 4 + (i * Math.PI) / 2;
         star.position.set(
@@ -304,9 +309,12 @@ export function stuntStage() {
       v.shadow.position.x = x;
       v.shadow.scale.x = 0.86;
       reactFace(v.head, hurt ? "shock" : result && point ? "smile" : null);
+      castPool?.()?.present(v, age);
     }
   }
   function clear() {
+    hero?.cast?.dispose();
+    guest?.cast?.dispose();
     site = null;
     cast.clear();
     hero = guest = null;

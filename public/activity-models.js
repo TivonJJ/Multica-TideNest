@@ -140,7 +140,7 @@ function tackle(parent) {
   line.frustumCulled = false;
   parent.add(line);
   const tip = new T.Vector3();
-  return (a, v) => {
+  return (a, v, sample) => {
     const holding = a?.type === "fishing";
     line.visible = holding && a.phase !== "idle";
     catchRig.visible = holding && a.phase === "land";
@@ -163,7 +163,9 @@ function tackle(parent) {
     const arm = v.limbs[1];
     arm.shoulder.rotation.x = 1.11 + cast * 0.81 + pull * 0.45;
     arm.elbow.rotation.x = 0.71;
-    arm.wrist.localToWorld(rod.position.set(-0.04, 0, -0.012));
+    sample?.();
+    if (v.cast) v.cast.hands[1].getWorldPosition(rod.position);
+    else arm.wrist.localToWorld(rod.position.set(-0.04, 0, -0.012));
     rod.rotation.set(
       -1.13 + cast * 1.26 + hook * 0.043 + pull * 0.58,
       pier.yaw,
@@ -212,7 +214,7 @@ function tackle(parent) {
   };
 }
 
-function matchModels(parent) {
+function matchModels(parent, castPool) {
   const rig = group(parent, court.x, beachY, court.z);
   rig.rotation.y = court.yaw;
   const ball = group(rig, 0, 0, 0);
@@ -240,7 +242,8 @@ function matchModels(parent) {
     pants: 0x354875,
   });
   rival.body.userData.animal = "coach";
-  rival.agent = { work: [], blocked: [] };
+  rival.performer = true;
+  rival.agent = { work: [], blocked: [], characterId: "sport" };
   rival.motion = { stand: 1, yaw: Math.PI, stride: 0, x: 0, z: -2.56 };
   const strike = (body, time) => {
     const swing = Math.sin((Math.PI * time) / 0.4);
@@ -267,6 +270,7 @@ function matchModels(parent) {
     });
     animate(rival, a.time, dt);
     strike(rival, m.botHit);
+    castPool?.()?.present(rival, a.time);
     strike(v, m.hit);
     ball.position.copy(m.ball);
     ball.rotation.y = a.time * 5;
@@ -274,10 +278,10 @@ function matchModels(parent) {
   };
 }
 
-export function activityModels(parent) {
+export function activityModels(parent, castPool) {
   const showerFx = rain(parent),
     rod = tackle(parent),
-    match = matchModels(parent);
+    match = matchModels(parent, castPool);
   const pickups = shells.map((s, i) => {
     const p = group(parent, s.x, beachY + 0.055, s.z);
     p.rotation.y = i * 1.8;
@@ -306,7 +310,7 @@ export function activityModels(parent) {
   });
   const wake = group(parent, 0, 0.171, 0);
   for (let j = 0; j < 2; j++) ring(wake, 0xc5fbff, 0.45 + j * 0.16, 0.011);
-  return (sports, v, dt) => {
+  return (sports, v, dt, sample) => {
     const a = sports.activity;
     pickups.forEach(
       (mesh, i) => (mesh.visible = !sports.collected.has(shells[i])),
@@ -321,7 +325,7 @@ export function activityModels(parent) {
       });
       v.head.rotation.x = 0.12;
     }
-    rod(a, v);
+    rod(a, v, sample);
     match(a, v, dt);
     wake.visible = a?.type === "pool";
     if (!wake.visible) return;

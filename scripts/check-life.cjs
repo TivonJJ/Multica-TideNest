@@ -11,7 +11,7 @@ const path = require("node:path");
   try {
     const p = await browser.newPage({
       viewport: { width: 1100, height: 700 },
-      reducedMotion: headed ? "no-preference" : "reduce",
+      reducedMotion: headed || process.env.ANIMATE ? "no-preference" : "reduce",
     });
     p.setDefaultTimeout(36000);
     const errors = [],
@@ -32,7 +32,8 @@ const path = require("node:path");
         }
       };
     });
-    await p.goto(url + "/villa.html");
+    const vrm = process.env.CHARACTERS === "vrm";
+    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
     await p.waitForFunction(() => !!window.feed?.onmessage);
     const agents = ["乔", "澄", "林", "夏", "宁", "周"].map((name, i) => ({
       id: "sample-" + i,
@@ -68,6 +69,7 @@ const path = require("node:path");
         });
     };
     await send();
+    if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.selectOption("#members", { index: 2 });
     await p.click("button[data-view=house]");
     await p.click("#walk");

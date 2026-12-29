@@ -4,9 +4,11 @@ import { hairMotion } from "./cast-hair.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { models, loadCast } from "./cast-rig.js";
 
-const names = Object.keys(models);
+const names = [...Object.keys(models), "sport"];
 const neutral = { x: 0, y: 0 };
-function attach(v, template) {
+function attach(v, template, key, onDispose) {
+  const hands = [],
+    mask = [];
   const root = clone(template.root);
   const bones = [],
     morphs = [],
@@ -14,6 +16,19 @@ function attach(v, template) {
   let head;
   function pair(source, target) {
     if (source === template.head) head = target;
+    const side = template.hands.indexOf(source);
+    if (side !== -1) hands[side] = target;
+    if (source.isSkinnedMesh && source.visible) {
+      const material = source.material[0] ?? source.material;
+      if (
+        /Face|Eye|Hair|_HAIR/.test(material.name) ||
+        (material.name.includes("Body_00_SKIN") &&
+          source.geometry.index.array.every(
+            (i) => source.geometry.attributes.position.getY(i) > 1.53,
+          ))
+      )
+        mask.push(target);
+    }
     if (source.isBone && !source.name.startsWith("Normalized"))
       bones.push([source, target]);
     if (source.isSkinnedMesh || source.morphTargetInfluences) {
@@ -31,9 +46,18 @@ function attach(v, template) {
   }
   pair(template.root, root);
   const hair = hairMotion(head);
+  const cupOrigin = v.cup?.position.clone();
+
+  function firstPerson(active) {
+    for (const part of mask) part.visible = !active;
+    head.visible = !active;
+    head.scale.setScalar(active ? 0.001 : 1);
+    head.updateMatrix();
+  }
   const original = v.body.children.filter((child) => child.visible);
   for (const node of original) node.visible = false;
   v.body.add(root);
+  if (v.cup) v.body.add(v.cup);
   // Keep the desk and monitor in place, slide only the keyboard and mouse.
   const inputs = (v.root?.children ?? []).filter(
     (o) => o.isMesh && Math.abs(o.position.z + 0.515) < 0.06,
@@ -43,53 +67,90 @@ function attach(v, template) {
     const time = t + (v.seed % 17);
     const mood =
       v.reaction?.kind === "success" ? 2 : v.agent.blocked?.length ? 1 : 0;
-    template.pose(chat ? "talk" : "office", time, 0, look, mood, speech, v);
+    template.pose(
+      chat ? "talk" : (v.studioMode ?? "office"),
+      time,
+      0,
+      look,
+      mood,
+      speech,
+      v,
+    );
     for (const [a, b] of bones) {
       b.position.copy(a.position);
       b.quaternion.copy(a.quaternion);
+      if (b !== head) b.scale.copy(a.scale);
     }
     const step = v.motion.phase === "walk" ? v.limbs[0].hip.rotation.x : 0;
     hair.move(time, v.body.rotation.y + head.rotation.y, step);
     for (const [a, b] of morphs) for (let i = 0; i < a.length; i++) b[i] = a[i];
-    const up = v.motion.stand;
+    const up = v.rise ?? v.motion.stand;
     root.position.y =
-      v.motion.phase === "walk" ? -0.19 : -0.24 * up * up * (3 - 2 * up);
+      v.offset ??
+      (v.motion.phase === "walk" ? -0.19 : -0.24 * up * up * (3 - 2 * up));
+    if (v.cup?.visible) {
+      hands[0].getWorldPosition(v.cup.position);
+      v.body.worldToLocal(v.cup.position);
+      v.cup.position.x += 0.075;
+      v.cup.position.z -= 0.044;
+    }
   }
   function dispose() {
+    if (v.cup) {
+      v.limbs[0].wrist.add(v.cup);
+      v.cup.position.copy(cupOrigin);
+    }
     root.removeFromParent();
     for (const node of original) node.visible = true;
     for (const o of inputs) o.position.z -= 0.069;
     for (const skeleton of skeletons) skeleton.dispose();
     delete v.cast;
+    onDispose(v);
   }
-  v.cast = { pose, head, dispose, model: template.spec.name };
+  v.cast = {
+    pose,
+    head,
+    hands,
+    firstPerson,
+    key,
+    dispose,
+    model: template.spec.name,
+  };
 }
 
 export async function createCast() {
-  const results = await Promise.allSettled(names.map(loadCast));
+  const results = await Promise.allSettled(
+    names.map((id) => (id === "sport" ? loadCast("lan", true) : loadCast(id))),
+  );
   const templates = new Map(results.map((r, i) => [names[i], r.value]));
-  const members = new Set();
+  const members = new Set(),
+    temporary = new Set();
   function dispose() {
-    for (const v of members) v.cast.dispose();
-    members.clear();
+    for (const list of [members, temporary])
+      for (const v of list) v.cast.dispose();
     for (const template of templates.values()) template?.dispose();
+    templates.clear();
   }
   const failed = results.find((r) => r.status === "rejected");
   if (failed) {
     dispose();
     throw failed.reason;
   }
-  function sync(actors) {
-    for (const v of members)
-      if (!actors.includes(v)) {
-        v.cast.dispose();
-        members.delete(v);
-      }
-    for (const v of actors)
-      if (!members.has(v)) {
-        attach(v, templates.get(v.agent.characterId));
-        members.add(v);
-      }
+  function bind(v, key, list) {
+    if (v.cast?.key === key) return;
+    v.cast?.dispose();
+    if (!templates.has(key)) return;
+    attach(v, templates.get(key), key, (actor) => list.delete(actor));
+    list.add(v);
   }
-  return { sync, dispose };
+  function sync(actors) {
+    for (const v of members) if (!actors.includes(v)) v.cast.dispose();
+    for (const v of actors) bind(v, v.agent.characterId, members);
+  }
+  // Temporary actors share templates and animation, never member lifetimes.
+  function present(v, t, key = v.agent.characterId) {
+    bind(v, key, temporary);
+    v.cast?.pose(t);
+  }
+  return { sync, present, dispose };
 }

@@ -5,7 +5,7 @@ import { reactFace } from "./face.js";
 
 // Render a separate bust only when a notification arrives. A temporary
 // expression must never override the live agent's pose or speaking mouth.
-export function noticePortrait(renderer, members) {
+export function noticePortrait(renderer, members, castPool) {
   const size = 112;
   const target = new T.WebGLRenderTarget(size, size, {
     colorSpace: T.SRGBColorSpace,
@@ -18,13 +18,21 @@ export function noticePortrait(renderer, members) {
   const cache = new Map();
   function thumbnail(agent, mood) {
     const style = currentStyle(agent);
-    const key = JSON.stringify([style, mood]);
+    const pool = castPool?.();
+    const key = JSON.stringify([style, mood, pool && agent.characterId]);
     if (cache.has(key)) return cache.get(key);
-    const { body, head } = figure(studio, agent.id, style, true);
+    const v = figure(studio, agent.id, style, true);
+    const { body, head } = v;
+    v.agent = agent;
+    v.motion = { stand: 1, phase: "pose" };
     const previous = renderer.getRenderTarget();
     try {
       reactFace(head, mood);
-      const center = head.getWorldPosition(new T.Vector3());
+      pool?.present(v, 1);
+      const center = (v.cast?.head ?? head).getWorldPosition(new T.Vector3());
+      if (v.cast) center.y += 0.048;
+      camera.zoom = v.cast ? 2.38 : 1;
+      camera.updateProjectionMatrix();
       camera.position.set(0.22, center.y, -3);
       camera.lookAt(center);
       studio.background = new T.Color(mood === "joy" ? 0xa9ecdc : 0xffddb0);
@@ -47,6 +55,7 @@ export function noticePortrait(renderer, members) {
       return url;
     } finally {
       renderer.setRenderTarget(previous);
+      v.cast?.dispose();
       studio.remove(body);
     }
   }
