@@ -2650,3 +2650,20 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
 #ideaForm .primary {
   margin-bottom: 0;
 }
+.cast-preview {
+  display: block;
+  margin: 12px 0;
+  background: #194a45;
+  border-radius: 12px;
+  color: #fff1cb;
+  padding: 10px;
+  font-size: 13px;
+  text-align: center;
+  text-decoration: none;
+}
+.cast-preview:hover {
+  background: #0b7065;
+}
+.home .cast-preview {
+  display: none;
+}

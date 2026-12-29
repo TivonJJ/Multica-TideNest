@@ -1,0 +1,284 @@
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
+
+const loader = new GLTFLoader();
+loader.register((parser) => new VRMLoaderPlugin(parser));
+export const models = {
+  rui: {
+    name: "澜",
+    role: "产品负责人",
+    outfit: "墨青 · 通勤套装",
+    scale: 1.018,
+    turn: -0.24,
+    replies: [
+      "早上好。今天的海面特别安静，坐这边聊吧。",
+      "新需求还差一个决定。我们先把最常用的那条流程跑一遍，好吗？",
+      "谢谢你。那我就带着这个方向，去跟大家对一下细节。",
+    ],
+  },
+  mei: {
+    name: "莓",
+    role: "视觉设计师",
+    outfit: "蔷薇 · 花边洋裙",
+    scale: 0.935,
+    turn: 0.185,
+    replies: [
+      "你来啦！我刚好在挑今天要用的颜色。",
+      "海报已经排好了。最后一版，你喜欢清晨的浅粉，还是落日的橘色？",
+      "太好了！等我把手上这点细节收完，去海边走走吧。",
+    ],
+  },
+  lan: {
+    name: "岚",
+    role: "主理人",
+    outfit: "深海 · 休闲卫衣",
+    scale: 1.023,
+    turn: -0.19,
+    replies: [
+      "来了？给你留了靠窗的位置。",
+      "我在看这周的安排。上午留给大家专心工作，下午一起过方案。",
+      "辛苦了，今天收工后我请大家喝咖啡。",
+    ],
+  },
+};
+// These three VRM 0.x assets face -Z in their original bind pose.
+export async function loadCast(id) {
+  if (!Object.hasOwn(models, id)) throw Error("Unknown cast");
+  const { userData } = await loader.loadAsync("/models/cast/" + id + ".vrm");
+  const vrm = userData.vrm;
+  const root = vrm.scene;
+  const spec = models[id];
+  root.scale.setScalar(spec.scale);
+  const bone = (name) => vrm.humanoid.getNormalizedBoneNode(name);
+  const cloth = [];
+  root.traverse((o) => {
+    if (o.isBone && o.name.includes("Skirt") && !o.name.endsWith("end"))
+      cloth.push(o);
+    if (!o.isMesh) return;
+    o.frustumCulled = false;
+  });
+  vrm.materials.forEach((mat) => {
+    if (!mat.isMToonMaterial || mat.isOutline) return;
+    const tint = (color) => {
+      mat.color.multiply(new T.Color(color));
+      mat.shadeColorFactor.multiply(new T.Color(color));
+    };
+    if (id === "lan" && mat.name.includes("Tops")) tint(0x24506a);
+    if (id === "rui" && mat.name.includes("Tops")) {
+      mat.color.setRGB(1.12, 1.26, 1.14);
+      mat.shadeColorFactor.setRGB(0.71, 0.99, 0.85);
+    }
+    if (id === "rui" && mat.name.includes("Bottoms")) {
+      mat.color.setRGB(0.82, 1.34, 1.08);
+    }
+    if (id === "rui" && mat.name.includes("Accessory")) {
+      mat.map = null;
+      mat.shadeMultiplyTexture = null;
+      mat.color.setHex(0x23877c);
+      mat.shadeColorFactor.setHex(0x105954);
+    }
+    if (id === "mei" && mat.name.includes("Hair")) {
+      if (mat.name.includes("03")) {
+        mat.map = null;
+        mat.shadeMultiplyTexture = null;
+        mat.color.setHex(0xc4526b);
+        mat.shadeColorFactor.setHex(0x872b44);
+      } else tint(0x854d5e);
+    }
+  });
+  if (id === "mei") pairRibbons(vrm);
+  if (id === "rui") {
+    // Tailor the drape on the actual skinned garment. Only touch indices
+    // belonging to this primitive, as the source shares position buffers.
+    root.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const attr = o.geometry.attributes.position;
+      const indices = new Set(o.geometry.index.array);
+      if (m.name.includes("Body_00_SKIN")) {
+        // Keep the hips under the fitted skirt through hip flexion.
+        for (const i of indices) {
+          const y = attr.getY(i);
+          const k =
+            T.MathUtils.smoothstep(y, 0.59, 0.68) *
+            (1 - T.MathUtils.smoothstep(y, 0.97, 1.03));
+          attr.setXYZ(
+            i,
+            attr.getX(i) * (1 - 0.38 * k),
+            y,
+            attr.getZ(i) * (1 - 0.38 * k),
+          );
+        }
+      } else if (m.name.includes("Accessory")) {
+        for (const i of indices)
+          attr.setXYZ(
+            i,
+            attr.getX(i) * 0.45,
+            1.31 + (attr.getY(i) - 1.31) * 0.86,
+            attr.getZ(i) - 0.003,
+          );
+      } else if (m.name.includes("Bottoms")) {
+        for (const i of indices) {
+          const y = attr.getY(i),
+            k = T.MathUtils.clamp((0.953 - y) / 0.205, 0, 1);
+          attr.setXYZ(
+            i,
+            attr.getX(i) * (1 - 0.1 * k),
+            y - k * 0.175,
+            attr.getZ(i) * (1 - 0.11 * k),
+          );
+        }
+      }
+    });
+  }
+  // Tame the skirt springs separately when folding over the lap.
+  const springs = vrm.springBoneManager;
+  for (const joint of [...(springs?.joints ?? [])])
+    if (joint.bone.name.includes("Skirt")) springs.deleteJoint(joint);
+  const base = bone("hips").position.clone();
+  const face = new T.Vector3();
+  let lastMode;
+  function pose(mode, t, dt, look, cue, speech) {
+    const desk = mode === "desk",
+      talk = mode === "talk";
+    const change = mode !== lastMode;
+    lastMode = mode;
+    const wave = Math.sin(1.72 * t);
+    const height = id === "mei" ? 0.594 : id === "lan" ? 0.586 : 0.568;
+    const hip = bone("hips");
+    hip.position.copy(base);
+    if (desk) hip.position.y = height / spec.scale;
+    hip.rotation.set(0, 0, desk ? 0 : 0.025);
+    bone("spine").rotation.set(
+      desk ? -0.031 : 0.012 + 0.008 * wave,
+      0,
+      desk ? 0 : -0.035,
+    );
+    bone("chest").rotation.set(0.006 * wave, desk ? 0 : spec.turn * 0.16, 0);
+    bone("neck").rotation.x = desk ? 0.036 : 0;
+    const yaw = desk ? 0 : talk ? 0.153 : -spec.turn * 0.52;
+    bone("head").rotation.set(
+      (desk ? -0.12 : -0.018) + -look.y * 0.081 + 0.009 * wave + 0.045 * speech,
+      yaw + look.x * 0.17,
+      desk ? 0 : (id === "mei" ? 0.105 : -0.034) + 0.015 * Math.cos(1.22 * t),
+    );
+    for (const [side, s] of [
+      ["left", 1],
+      ["right", -1],
+    ]) {
+      const joint = (part) => bone(side + part);
+      const tap = 0.024 * Math.sin(t * 10 * s + 1);
+      joint("UpperLeg").rotation.set(
+        desk ? (id === "mei" ? 1.435 : 1.565) : 0,
+        0,
+        desk ? 0 : -s * (id === "lan" ? 0.076 : 0.029) - 0.025,
+      );
+      joint("LowerLeg").rotation.x = desk
+        ? id === "mei"
+          ? -1.515
+          : -1.645
+        : 0;
+      joint("Foot").rotation.set(desk ? 0.08 : 0, s * 0.14, 0);
+      const upper = joint("UpperArm"),
+        lower = joint("LowerArm");
+      upper.rotation.set(
+        desk ? 0.552 : -0.088,
+        0,
+        s * (desk ? 1.41 : id === "mei" ? 1.238 : 1.345),
+        "XZY",
+      );
+      lower.rotation.set(
+        0,
+        -s *
+          (desk
+            ? (id === "lan" ? 0.952 : id === "mei" ? 1.114 : 1.175) + tap
+            : 0.278 + 0.034 * wave),
+        desk ? s * 0.12 : s * 0.124,
+      );
+      const hand = joint("Hand");
+      if (desk) {
+        // Cancel elbow rotation so both palms stay parallel to the keyboard.
+        const inv = hand.parent.getWorldQuaternion(new T.Quaternion()).invert();
+        const flat = new T.Quaternion().setFromEuler(
+          new T.Euler(-0.045, -s * 1.44, 0),
+        );
+        hand.quaternion
+          .copy(inv)
+          .multiply(root.getWorldQuaternion(new T.Quaternion()))
+          .multiply(flat);
+      } else hand.rotation.set(-s * 0.21, 0, 0);
+      for (const finger of ["Index", "Middle", "Ring", "Little"]) {
+        for (const phalanx of ["Proximal", "Intermediate", "Distal"]) {
+          const part = joint(finger + phalanx);
+          if (part) part.rotation.z = s * (desk ? 0.09 : 0.157);
+        }
+      }
+    }
+    for (const c of cloth)
+      c.rotation.x = desk
+        ? c.name.endsWith("2")
+          ? -0.14
+          : c.name.includes("Front")
+            ? 1.4
+            : c.name.includes("Side")
+              ? 0.94
+              : 0.22
+        : 0;
+    const expressions = vrm.expressionManager;
+    const blink = Math.max(0, 1 - Math.abs((t % 4.6) - 3.2) * 9);
+    expressions.setValue("blink", blink);
+    expressions.setValue("happy", cue === 2 ? 0.46 : 0);
+    expressions.setValue("sad", cue === 1 ? 0.32 : 0);
+    expressions.setValue("relaxed", cue === 0 ? 0.18 : 0);
+    expressions.setValue("aa", speech * 0.31);
+    if (change) {
+      vrm.humanoid.update();
+      root.updateMatrixWorld(true);
+      springs?.reset();
+    }
+    vrm.update(dt);
+    root.updateMatrixWorld(true);
+    bone("head").getWorldPosition(face);
+  }
+  return { root, spec, pose, face, dispose: () => VRMUtils.deepDispose(root) };
+}
+
+// The pinned Mei mesh stores the tied hair and fabric after the loose
+// hair in the shared position buffer. Mirror only the tied strands and
+// follow the head in bind space, leaving the fringe and face untouched.
+function pairRibbons(vrm) {
+  const head = vrm.humanoid.getRawBoneNode("head");
+  const mirror = new T.Group();
+  vrm.scene.updateMatrixWorld(true);
+  vrm.scene.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mat.name.includes("_HAIR_01") && !mat.name.includes("_HAIR_03"))
+      return;
+    const source = o.geometry;
+    const indices = Array.from(source.index.array).filter((i) => i >= 9492);
+    if (!indices.length) return;
+    const pos = source.attributes.position;
+    for (const i of new Set(indices)) {
+      const k = Math.max(0, 1.69 - pos.getY(i));
+      pos.setXYZ(
+        i,
+        pos.getX(i) - 0.108 * k,
+        pos.getY(i) - 0.39 * k,
+        pos.getZ(i) + 0.16 * k,
+      );
+    }
+    const twin = new T.BufferGeometry();
+    for (const name of ["position", "normal", "uv"])
+      twin.setAttribute(name, source.attributes[name]);
+    twin.setIndex(indices);
+    const copy = new T.Mesh(twin, mat);
+    copy.scale.x = -1;
+    mirror.add(copy);
+  });
+  mirror.applyMatrix4(
+    head.matrixWorld.clone().invert().multiply(vrm.scene.matrixWorld),
+  );
+  head.add(mirror);
+}

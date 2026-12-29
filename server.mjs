@@ -570,6 +570,7 @@ const TYPES = {
   ".png": "image/png",
   ".mp3": "audio/mpeg",
   ".jpg": "image/jpeg",
+  ".vrm": "model/gltf-binary",
   ".glb": "model/gltf-binary",
   ".txt": "text/plain; charset=utf-8",
 };
@@ -620,7 +621,7 @@ createServer(async (req, res) => {
       res.writeHead(401, { "content-type": "application/json", "cache-control": "no-store" });
       return res.end(JSON.stringify({ error: "Faça login." }));
     }
-    if (/\.(js|css|png|jpg|svg|json|map|glb)$/.test(url.pathname)) return res.writeHead(401).end();
+    if (/\.(js|css|png|jpg|svg|json|map|glb|vrm)$/.test(url.pathname)) return res.writeHead(401).end();
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
     return res.end(brand(await readFile(LOGIN_PAGE), "login.html"));
   }
@@ -653,7 +654,7 @@ createServer(async (req, res) => {
   const rel = normalize(url.pathname === "/" ? "index.html" : url.pathname.slice(1));
   if (rel.startsWith("..")) return res.writeHead(400).end();
   try {
-    const vendor = /^three\/(build|examples\/jsm)\/[\w./-]+\.js$/.test(rel);
+    const vendor = rel === "@pixiv/three-vrm/lib/three-vrm.module.min.js" || /^three\/(build|examples\/jsm)\/[\w./-]+\.js$/.test(rel);
     const body = vendor
       ? await readFile(join(PUBLIC_DIR, "../node_modules", rel))
       : brand(await readFile(join(PUBLIC_DIR, rel)), rel);

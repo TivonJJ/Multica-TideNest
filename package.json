@@ -30,6 +30,7 @@
     "agent-office"
   ],
   "dependencies": {
+    "@pixiv/three-vrm": "3.3.0",
     "three": "0.170.0"
   }
 }

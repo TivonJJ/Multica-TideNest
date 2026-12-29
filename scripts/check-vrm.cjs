@@ -1,0 +1,100 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+(async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: "chromium",
+    args: ["--mute-audio"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 1320, height: 840 },
+      reducedMotion: "reduce",
+    });
+    const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
+    const errors = [];
+    p.on("pageerror", (e) => {
+      console.error(e.message);
+      errors.push(e.message);
+    });
+    p.on("console", (m) => {
+      if (["error", "warning"].includes(m.type()))
+        console.log(m.text().slice(0, 380));
+      if (m.type() === "error") errors.push(m.text().slice(0, 200));
+    });
+    p.on("request", (r) => {
+      if (
+        r.method() !== "GET" ||
+        (!r.url().startsWith(url + "/") &&
+          !r.url().startsWith("blob:") &&
+          !r.url().startsWith("data:"))
+      )
+        errors.push(r.url());
+    });
+    await p.goto(url + "/cast.html");
+    async function shot(tag) {
+      await p.mouse.move(1, 1);
+      await p.waitForTimeout(280);
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, tag + ".png"),
+        });
+    }
+    for (const id of ["rui", "mei", "lan"]) {
+      if (id !== "rui") await p.click("[data-id=" + id + "]");
+      await p.waitForSelector("#shot[data-ready=" + id + "]", {
+        timeout: 20000,
+      });
+      for (const mode of ["full", "face", "desk", "talk"]) {
+        await p.click("[data-view=" + mode + "]");
+        assert.equal(await p.isVisible("#lines"), mode === "talk");
+        assert.equal(
+          await p.isVisible("#profile"),
+          ["full", "face"].includes(mode),
+        );
+        assert.equal(
+          await p.getAttribute("[data-view=" + mode + "]", "aria-pressed"),
+          "true",
+        );
+        await shot(id + "-" + mode);
+      }
+      const speaker = await p.textContent("[data-id=" + id + "]");
+      assert.ok((await p.textContent("#speaker")).startsWith(speaker));
+      const replies = new Set([await p.textContent("#reply")]);
+      for (const cue of [1, 2]) {
+        await p.click('[data-cue="' + cue + '"]');
+        replies.add(await p.textContent("#reply"));
+      }
+      assert.equal(replies.size, 3);
+      await shot(id + "-happy");
+      console.log(id, "ok");
+    }
+    await p.click("[data-view=team]");
+    await p.waitForSelector("#shot[data-ready=team]");
+    await shot("team");
+    await p.click("[data-id=lan]");
+    await p.waitForSelector("#shot[data-ready=lan]");
+    assert.equal(
+      await p.getAttribute("[data-view=full]", "aria-pressed"),
+      "true",
+    );
+    await p.click("[data-view=talk]");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.click('[data-cue="0"]');
+    await shot("mobile");
+    await p.click("#pause");
+    await p.waitForTimeout(950);
+    await shot("live");
+    assert.equal(await p.getAttribute("#pause", "aria-pressed"), "false");
+    await p.click("[data-view=full]");
+    await p.click("#reset");
+    assert.equal(await p.isVisible("#lines"), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

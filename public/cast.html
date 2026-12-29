@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>海滨试衣间 · TideNest</title>
+    <link rel="icon" href="/brand/tidenest.svg" />
+    <link rel="stylesheet" href="/cast.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/three/build/three.module.js",
+          "three/addons/": "/three/examples/jsm/",
+          "@pixiv/three-vrm": "/@pixiv/three-vrm/lib/three-vrm.module.min.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a href="/villa.html" aria-label="返回形象工作室"
+        ><img
+          src="/brand/tidenest.svg"
+          alt=""
+          width="35"
+          height="35"
+        />TideNest</a
+      >
+      <nav aria-label="镜头">
+        <button data-view="full">全身</button
+        ><button data-view="face">特写</button
+        ><button data-view="desk">工位</button
+        ><button data-view="talk">对话</button
+        ><button data-view="team">合影</button>
+      </nav>
+      <a href="/villa.html" class="back">返回工作室 ↗</a>
+    </header>
+    <main>
+      <div id="stage">
+        <div class="sun"></div>
+        <canvas id="backdrop" hidden></canvas>
+        <canvas id="shot" aria-label="可拖动旋转的三维角色"></canvas>
+        <div id="loading" role="status">准备试衣间…</div>
+        <section id="profile">
+          <small id="serial"></small>
+          <h1 id="title"></h1>
+          <p id="outfit"></p>
+        </section>
+        <section id="lines" hidden>
+          <small>对话演练</small>
+          <h2 id="speaker"></h2>
+          <p id="reply" aria-live="polite"></p>
+          <div id="options">
+            <button data-cue="0">打个招呼</button
+            ><button data-cue="1">问问进度</button
+            ><button data-cue="2">鼓励一下</button>
+          </div>
+        </section>
+        <div id="actions">
+          <button id="reset" title="重置镜头" aria-label="重置镜头">↺</button>
+          <button id="pause" aria-label="暂停动作" aria-pressed="false">
+            Ⅱ
+          </button>
+        </div>
+      </div>
+      <footer>
+        <div class="info">海滨试衣间 <span>·</span> 本地预览</div>
+        <div id="cast" role="group" aria-label="角色">
+          <button data-id="rui"><i></i>澜</button
+          ><button data-id="mei"><i></i>莓</button
+          ><button data-id="lan"><i></i>岚</button>
+        </div>
+        <div class="info" id="hint">拖动旋转 · 双击复位</div>
+      </footer>
+    </main>
+    <script type="module" src="/cast-stage.js"></script>
+  </body>
+</html>

@@ -567,7 +567,7 @@ function chair(root, color) {
     box(root, metal, 0, 0.071, 0, 0.61, 0.06, 0.052).rotation.y =
       (i * Math.PI) / 3;
 }
-export function workstation(parent, seat, style = defaultStyle(seat)) {
+export function deskFurniture(parent, seat) {
   const root = group(parent, seat.x, 0, seat.z);
   root.rotation.y = seat.side === 1 ? 0 : Math.PI;
   root.userData.id = seat.id;
@@ -596,6 +596,10 @@ export function workstation(parent, seat, style = defaultStyle(seat)) {
     box(root, 0x80969e, -0.044, 0.781, -0.56 + i * 0.047, 0.469, 0.005, 0.021);
   oval(root, ivory, 0.307, 0.767, -0.515, 0.089, 0.066, 0.128);
   const lamp = soft(root, ivory, 0.534, 0.785, -0.857, 0.259, 0.085, 0.093);
+  return { root, screen, lamp, swivel };
+}
+export function workstation(parent, seat, style = defaultStyle(seat)) {
+  const { root, screen, lamp, swivel } = deskFurniture(parent, seat);
   const avatar = figure(parent, seat.id, style);
   avatar.body.userData.id = seat.id;
   return { ...avatar, seat, root, screen, lamp, swivel, motion: motion(seat) };
