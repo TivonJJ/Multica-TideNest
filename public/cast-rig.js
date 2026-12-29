@@ -238,7 +238,7 @@ export async function loadCast(id) {
     );
     bone("chest").rotation.set(0.006 * wave, desk ? 0 : spec.turn * 0.16, 0);
     bone("neck").rotation.x = desk ? 0.036 : 0;
-    const yaw = talk
+    let yaw = talk
       ? actor
         ? 0.23
         : 0.153
@@ -247,15 +247,29 @@ export async function loadCast(id) {
         : desk
           ? 0
           : -spec.turn * 0.52;
+    let roll =
+      desk && !talk
+        ? 0
+        : (id === "mei" ? 0.105 : -0.034) + 0.015 * Math.cos(1.22 * t);
+    if (id === "jin") {
+      // Keep the frames level despite the contrapposto pose. Retain the
+      // existing shoulder turn and let the gaze track the viewer.
+      roll = -(hip.rotation.z + bone("spine").rotation.z);
+      if (poised) {
+        const chestYaw = bone("chest").rotation.y;
+        if (mode === "face") yaw = -spec.turn - chestYaw;
+        if (mode === "team") yaw = -chestYaw;
+        // Match the off-axis dialogue lens in cast-stage.js.
+        if (talk) yaw = Math.atan2(0.175, 1.44) - chestYaw;
+      }
+    }
     bone("head").rotation.set(
       (desk && !talk ? -0.12 : -0.018) +
         -look.y * 0.081 +
         0.009 * wave +
         0.045 * speech,
       yaw + look.x * 0.17,
-      desk && !talk
-        ? 0
-        : (id === "mei" ? 0.105 : -0.034) + 0.015 * Math.cos(1.22 * t),
+      roll,
     );
     for (const [side, s] of [
       ["left", 1],

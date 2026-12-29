@@ -10,7 +10,6 @@ const faces = {
     tilt: 5.2,
     opening: 0.685,
     smile: 0.25,
-    smirk: 2.1,
     width: 1.15,
     blush: 0.105,
     rouge: 0.56,
@@ -112,9 +111,7 @@ function sculpt(x, y, z, p) {
     Math.sign(x) * (a - 41) * eye * 0.075;
   const dy =
     eye * ((p.opening - 1) * (y - p.eye) + (p.tilt * (a - 37)) / 24) +
-    mouth *
-      (1 +
-        (p.smile + (p.smirk ?? 0) * Math.sign(x)) * Math.min(a / 16, 1) ** 2) +
+    mouth * (1 + p.smile * Math.min(a / 16, 1) ** 2) +
     chin * (2.55 * bell(x / 16) - 1.2 * bell((a - 21) / 17));
   if (p === faces.jin) {
     // Lengthen the lower face gradually, leaving the ear roots in place.
