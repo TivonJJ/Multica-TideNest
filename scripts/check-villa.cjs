@@ -82,11 +82,15 @@ const path = require("node:path");
     await p.keyboard.press("Escape");
     await p.selectOption("#members", { index: 19 });
     await p.click("#walk");
+    await p.click("#route");
     await p.click("#visit");
-    await p.waitForSelector("#visit[aria-pressed=true]");
-    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });
+    await p.waitForSelector("#visit[aria-pressed=false]", {
+      state: "attached",
+    });
     assert.equal(await p.innerText("#location"), "办公区");
     await send(6);
+    await p.click("#route");
     await p.click('[data-stop="entry"]');
     await p.waitForSelector("#location:text-is('别墅入口')");
     await p.click("#leave");

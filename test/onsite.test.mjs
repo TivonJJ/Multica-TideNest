@@ -128,7 +128,7 @@ test("擂台超时判负，减少动态时等待玩家选择", () => {
   match.start();
   relaxed.start();
   for (let i = 0; i < 3; i++) {
-    match.tick(2.4);
+    match.tick(3.2);
     match.tick(2);
   }
   relaxed.tick(99);

@@ -33,7 +33,13 @@
         <button id="expand" type="button" aria-pressed="false">放大</button>
         <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
         <div class="tour">
-          <strong id="location" role="status">别墅入口</strong>
+          <div class="compass">
+            <strong id="location" role="status">别墅入口</strong>
+            <button id="route" aria-expanded="false" aria-controls="directions">
+              带路 <kbd>G</kbd>
+            </button>
+            <button id="openWheel">轮盘 <kbd>E</kbd></button>
+          </div>
           <div class="walkTools">
             <button id="perspective" type="button" aria-pressed="false">
               第三人称 <kbd>V</kbd>
@@ -41,7 +47,7 @@
             <button id="soundButton" type="button" aria-haspopup="dialog">
               ♫ 电台 <kbd>M</kbd>
             </button>
-            <button id="leave" type="button">退出漫游　<kbd>Esc</kbd></button>
+            <button id="leave" type="button">退出 <kbd>Esc</kbd></button>
           </div>
           <button id="bayNotice" aria-live="polite" hidden>
             <strong id="summary"></strong>
@@ -56,73 +62,73 @@
           </section>
           <div id="reticle" aria-hidden="true"></div>
 
-          <div id="chat" role="group" aria-label="面对面互动" hidden>
-            <strong id="partner"></strong>
-            <div class="actions">
-              <button data-gesture="wave">挥手问好</button>
-              <button data-gesture="shake">握手</button>
-              <button data-gesture="cheer">鼓励</button>
-              <button id="dismiss">取消</button>
-            </div>
-            <small id="gestureHint"></small>
-            <details id="extra">
-              <summary>夸张动作 · 仅本地</summary>
-              <div class="actions">
-                <button data-gesture="slap">卡通扇耳光</button>
-                <button data-gesture="scold">符号吐槽 #?!</button>
-                <button data-gesture="slam">现场抱摔</button>
-                <button data-gesture="duel">擂台 PK</button>
-                <button data-gesture="carry">举起来走</button>
-              </div>
-            </details>
+          <div id="chat" role="group" aria-label="动作轮盘" hidden>
+            <svg viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+            <button data-gesture="wave">挥手</button>
+            <button data-gesture="shake">握手</button>
+            <button data-gesture="cheer">鼓励</button>
+            <button data-gesture="carry">举起来</button>
+            <button data-gesture="duel">擂台 PK</button>
+            <button data-gesture="slam">抱摔</button>
+            <button data-gesture="slap">扇耳光</button>
+            <button data-gesture="scold">吐槽</button>
+            <button id="dismiss" aria-label="取消">
+              <strong id="partner"></strong><b id="wheelChoice"></b
+              ><small id="gestureHint"></small>
+            </button>
           </div>
           <div id="reply" role="status" hidden></div>
           <div id="duel" hidden>
-            <div class="score"><strong></strong><span></span></div>
-            <div class="moves">
-              <small>快拳克抱摔 · 抱摔克格挡 · 格挡克快拳</small>
-              <div class="actions">
-                <button data-start>开始 PK</button>
-                <button data-move>1 快拳</button
-                ><button data-move>2 抱摔</button
-                ><button data-move>3 格挡</button>
-                <button data-exit>退出 R</button>
-              </div>
+            <div class="score">
+              <strong></strong><span role="status"></span
+              ><progress max="1"></progress>
+            </div>
+            <button data-exit>退出 <kbd>R</kbd></button>
+            <button data-start>开始 PK</button>
+            <div class="moves" hidden>
+              <button data-move><kbd>1</kbd> 快拳 <small>克抱摔</small></button>
+              <button data-move><kbd>2</kbd> 抱摔 <small>克格挡</small></button>
+              <button data-move><kbd>3</kbd> 格挡 <small>克快拳</small></button>
             </div>
           </div>
-          <div class="walkFooter">
+          <div class="hints">
             <div id="sportStatus" role="status" hidden></div>
+            <div id="lineGauge" hidden>
+              <label>收线 <progress max="1"></progress></label>
+              <label>张力 <progress max="1"></progress></label>
+            </div>
             <button id="greet" hidden></button>
             <div id="bayActions">
               <button id="use" hidden></button>
               <button id="drink" hidden>喝一口　F</button>
               <button id="table" hidden></button>
             </div>
-            <div class="directions">
-              <div aria-label="自动带路" role="group">
-                <button data-stop="entry">入口</button>
-                <button data-stop="desk" id="visit">工位</button>
-                <button data-stop="lounge">休息室</button>
-                <button data-stop="cafe">咖啡吧</button>
-                <button data-stop="office">我的办公室</button>
-                <button data-stop="meeting">会议室</button>
-                <button data-stop="terrace">露台</button>
-                <button data-stop="beach">沙滩</button>
-                <button data-stop="pool">泳池</button>
-                <button data-stop="shower">淋浴</button>
-                <button data-stop="volley">排球</button>
-                <button data-stop="reef">礁滩</button>
-                <button data-stop="fishing">钓鱼</button>
-                <button id="example" hidden>模拟通知</button>
-              </div>
-              <small
-                >点选带路 · WASD 走 · Shift 加速 · 空格跳跃 · E 互动 · F 使用 ·
-                R 收放 ·
-                <span id="lookHint" role="status"
-                  >拖动环视或单击锁定鼠标</span
-                ></small
-              >
+          </div>
+          <div class="directions" id="directions" hidden>
+            <strong>选择目的地</strong>
+            <div aria-label="自动带路" role="group">
+              <button data-stop="entry">入口</button>
+              <button data-stop="desk" id="visit">工位</button>
+              <button data-stop="lounge">休息室</button>
+              <button data-stop="cafe">咖啡吧</button>
+              <button data-stop="office">我的办公室</button>
+              <button data-stop="meeting">会议室</button>
+              <button data-stop="terrace">露台</button>
+              <button data-stop="beach">沙滩</button>
+              <button data-stop="pool">泳池</button>
+              <button data-stop="shower">淋浴</button>
+              <button data-stop="volley">排球</button>
+              <button data-stop="reef">礁滩</button>
+              <button data-stop="fishing">钓鱼</button>
+              <button id="example" hidden>模拟通知</button>
             </div>
+            <small
+              >WASD 移动 · Shift 跑 · 空格跳<br />长按 E 轮盘 · F 使用 · R
+              收放<br />
+              <span id="lookHint" role="status"
+                >拖动环视或单击锁定鼠标</span
+              ></small
+            >
           </div>
         </div>
         <div class="caption">

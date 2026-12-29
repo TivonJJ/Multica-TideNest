@@ -268,6 +268,13 @@ export function stuntStage() {
       const hurt = point === sign && result;
       const guard = move === 2 && result;
       const punch = move === 0 && result;
+      // Telegraph the opponent's intent before the timed response.
+      const ready =
+        phase === "choose" && sign === 1
+          ? reduce
+            ? 1
+            : step(age, 0, 0.28)
+          : 0;
       const shift = impact * (hurt ? 0.18 : guard ? 0 : -0.23);
       const bounce = reduce ? 0 : 0.038 * Math.sin(age * 8 + sign);
       const x = sign * (0.82 + shift);
@@ -275,10 +282,10 @@ export function stuntStage() {
         v,
         age,
         x,
-        0.85 + bounce - 0.08 * impact,
+        0.85 + bounce - 0.08 * impact - (move === 1 ? 0.14 : 0) * ready,
         -sign * impact * (hurt ? 0.43 : guard ? 0.08 : -0.11),
         sign * 1.38,
-        0.23 + impact * 0.15,
+        0.23 + impact * 0.15 + (move === 1 ? 0.42 : 0) * ready,
         0.66 + impact * (guard ? 1.26 : 0.87),
       );
       for (const [i, l] of v.limbs.entries()) {
@@ -289,6 +296,10 @@ export function stuntStage() {
           impact,
         );
         if (extend) l.shoulder.rotation.x += 0.32 * impact;
+        l.shoulder.rotation.x +=
+          ready * (move === 2 ? 0.98 : move === 1 ? 0.46 : i ? 0.7 : -0.4);
+        l.elbow.rotation.x +=
+          ready * (move === 2 ? 0.54 : move === 1 ? -0.9 : 0);
       }
       v.shadow.position.x = x;
       v.shadow.scale.x = 0.86;

@@ -47,9 +47,14 @@ const path = require("node:path");
     };
     const go = async (stop) => {
       const button = "[data-stop=" + stop + "]";
+      await p.click("#route");
       await p.click(button);
-      await p.waitForSelector(button + "[aria-pressed=true]");
-      await p.waitForSelector(button + "[aria-pressed=false]");
+      await p.waitForSelector(button + "[aria-pressed=true]", {
+        state: "attached",
+      });
+      await p.waitForSelector(button + "[aria-pressed=false]", {
+        state: "attached",
+      });
       console.log(stop, await p.innerText("#location"));
     };
     const press = (key) => p.keyboard.press(key);
@@ -115,6 +120,25 @@ const path = require("node:path");
     await ready("等待咬钩");
     await shot("fish");
     await ready("咬钩了");
+    await press("f");
+    await ready("收线");
+    await p.keyboard.down("f");
+    await shot("reel");
+    for (let i = 0; i < 8; i++) {
+      await p.waitForFunction(
+        () =>
+          document.querySelector("#lineGauge").hidden ||
+          document.querySelector("#lineGauge").classList.contains("warning"),
+      );
+      await p.keyboard.up("f");
+      if (await p.isHidden("#lineGauge")) break;
+      await p.waitForFunction(
+        () => document.querySelectorAll("#lineGauge progress")[1].value < 0.28,
+      );
+      await p.keyboard.down("f");
+    }
+    await ready("上鱼");
+    await shot("land");
     await press("f");
     await ready("放流");
     await p.click("#table");

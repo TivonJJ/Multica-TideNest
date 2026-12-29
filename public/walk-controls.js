@@ -45,6 +45,53 @@ export function walkControls({
     changed = false;
   const locked = () => document.pointerLockElement === canvas;
   canvas.tabIndex = -1;
+  let holdTimer,
+    pressedE = false;
+  function cancelPress() {
+    clearTimeout(holdTimer);
+    pressedE = false;
+  }
+  function routes(show) {
+    $("directions").hidden = !show;
+    $("route").setAttribute("aria-expanded", String(show));
+    if (show) release();
+    else canvas.focus({ preventScroll: true });
+  }
+  $("route").onclick = () => routes($("directions").hidden);
+  function wheel(held) {
+    if (
+      !player ||
+      notices.open ||
+      social.menu ||
+      social.stage ||
+      carry.active?.flight
+    )
+      return;
+    routes(false);
+    if (held && locked()) pause();
+    else release();
+    if (
+      !third &&
+      !visit.sports.activity &&
+      !carry.active &&
+      visit.bed < 0 &&
+      social.open(visit.cup === "hand", held)
+    )
+      return;
+    const options = [
+      "use",
+      "drink",
+      "table",
+      "route",
+      "visit",
+      "perspective",
+      "soundButton",
+    ]
+      .map($)
+      .filter((b) => !b.hidden);
+    social.tools(options, held);
+  }
+  $("openWheel").onclick = () => wheel(false);
   function pause() {
     keys.clear();
     drag = null;
@@ -56,6 +103,8 @@ export function walkControls({
   function leave() {
     if (!player) return;
     pause();
+    cancelPress();
+    routes(false);
     social.reset();
     carry.release();
     player = null;
@@ -94,6 +143,7 @@ export function walkControls({
   for (const b of host.querySelectorAll("[data-stop]")) {
     b.onclick = () => {
       if (!player || carry.active?.flight || social.stage) return;
+      routes(false);
       pause();
       visit.sports.stop(player.position);
       if (visit.bed >= 0) visit.use("e", player.position);
@@ -174,11 +224,23 @@ export function walkControls({
     release();
     return true;
   }
-  $("use").onclick = interact;
+  $("use").onclick = () => interact();
   $("table").onclick = () => use("r");
-  $("drink").onclick = () => use("f");
+  let reeling = false;
+  $("drink").onclick = (e) => {
+    if (!reeling || !e.detail) use("f");
+  };
+  $("drink").onpointerdown = (e) => {
+    reeling = visit.sports.activity?.phase === "fight";
+    if (reeling) {
+      $("drink").setPointerCapture(e.pointerId);
+      keys.add("ReelPointer");
+    }
+  };
+  $("drink").onlostpointercapture = () => keys.delete("ReelPointer");
   function inspect() {
     if (!player || !notices.inspect(visit.bed >= 0)) return;
+    routes(false);
     release();
     social.reset();
     body.hide();
@@ -215,7 +277,7 @@ export function walkControls({
     },
     { passive: false },
   );
-  $("greet").onclick = interact;
+  $("greet").onclick = () => wheel(false);
   window.addEventListener("keydown", (e) => {
     if ($("mix").open) return;
     if (notices.open) {
@@ -226,11 +288,16 @@ export function walkControls({
       return;
     }
     if (social.menu) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        social.close();
-      }
+      if (social.wheelKey(e.code)) e.preventDefault();
       return;
+    }
+    if (player && !$("directions").hidden) {
+      if (["Escape", "KeyG"].includes(e.code)) {
+        e.preventDefault();
+        routes(false);
+        return;
+      }
+      if (moves.includes(e.code) || e.code === "KeyE") routes(false);
     }
     if (
       social.stage ||
@@ -285,11 +352,20 @@ export function walkControls({
         else inspect();
         return;
       }
-      if (e.code === "KeyF") return use("f");
+      if (e.code === "KeyG") return routes(true);
+      if (e.code === "KeyF") {
+        keys.add("KeyF");
+        return use("f");
+      }
       if (e.code === "KeyR") return use("r");
     }
     if (e.code === "KeyE" && !e.repeat) {
-      interact();
+      e.preventDefault();
+      pressedE = true;
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        if (pressedE) wheel(true);
+      }, 220);
       return;
     }
     if (e.code === "Space" && e.target.closest?.("button")) return;
@@ -305,12 +381,35 @@ export function walkControls({
     } else return;
     e.preventDefault();
   });
-  window.addEventListener("keyup", (e) => keys.delete(e.code));
+  window.addEventListener("keyup", (e) => {
+    keys.delete(e.code);
+    if (e.code !== "KeyE" || !pressedE) return;
+    const held = holdTimer === null;
+    cancelPress();
+    if (held) {
+      social.releaseWheel();
+      if (social.stage && locked()) release();
+      return;
+    }
+    if (
+      !social.menu &&
+      player &&
+      !notices.open &&
+      !social.stage &&
+      !$("mix").open &&
+      !interact()
+    )
+      wheel(false);
+  });
   window.addEventListener("blur", () => {
+    cancelPress();
     pause();
     social.reset();
   });
-  document.addEventListener("visibilitychange", pause);
+  document.addEventListener("visibilitychange", () => {
+    cancelPress();
+    pause();
+  });
   document.addEventListener("pointerlockchange", () => {
     if (locked()) {
       if (!player || notices.open || $("mix").open) document.exitPointerLock();
@@ -321,7 +420,7 @@ export function walkControls({
     } else if (wasLocked) leave();
   });
   document.addEventListener("mousemove", (e) => {
-    if (locked()) {
+    if (locked() && !social.menu && !social.stage) {
       player?.look(e.movementX, e.movementY);
       changed = true;
     }
@@ -331,10 +430,16 @@ export function walkControls({
       !player ||
       notices.open ||
       social.menu ||
+      !$("directions").hidden ||
       social.stage ||
       e.button !== 0
     )
       return;
+    if (visit.sports.activity?.phase === "fight") {
+      keys.add("ReelPointer");
+      if (!locked()) canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (locked()) {
       clickScene();
       return;
@@ -354,6 +459,8 @@ export function walkControls({
     changed = true;
   });
   canvas.addEventListener("lostpointercapture", () => (drag = null));
+  for (const event of ["pointerup", "pointercancel"])
+    window.addEventListener(event, () => keys.delete("ReelPointer"));
   canvas.addEventListener("pointerup", async (e) => {
     if (!player || drag?.id !== e.pointerId || drag.moved || social.menu)
       return;
@@ -405,7 +512,16 @@ export function walkControls({
       carry.advance(p, dt);
       if (!carry.active) putDown();
     }
-    if (!$("mix").open) visit.sports.advance(p, dt, keys);
+    if (!$("mix").open && !social.menu && $("directions").hidden)
+      visit.sports.advance(p, dt, keys);
+    const gauge = $("lineGauge");
+    gauge.hidden = sport?.phase !== "fight";
+    if (!gauge.hidden) {
+      const [progress, tension] = gauge.querySelectorAll("progress");
+      progress.value = sport.progress;
+      tension.value = sport.tension;
+      gauge.classList.toggle("warning", sport.tension >= 0.73);
+    }
     if (sport?.type === "fishing") p.yaw = Math.max(0.8, Math.min(2.34, p.yaw));
     if (sport?.type === "pool")
       p.pitch = Math.max(-0.64, Math.min(0.48, p.pitch));

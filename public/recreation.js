@@ -144,6 +144,11 @@ export function volleyball() {
   return match;
 }
 
+const fish = [
+  { name: "银鲳", color: 0xa2d9e8, length: 22, fight: 0.82 },
+  { name: "小黄鱼", color: 0xffb13c, length: 17, fight: 0.68 },
+  { name: "蓝鳍鲹", color: 0x4a9fcf, length: 35, fight: 1 },
+];
 export function recreation(play, random = Math.random) {
   let activity = null,
     hint = "",
@@ -170,7 +175,14 @@ export function recreation(play, random = Math.random) {
     if (!a) return { e: target(p)?.label };
     if (a.type === "fishing")
       return {
-        f: a.phase === "idle" ? "甩竿" : a.phase === "bite" ? "提竿！" : "收线",
+        f: {
+          idle: "甩竿",
+          cast: "收线",
+          wait: "收线",
+          bite: "提竿！",
+          fight: "按住收线",
+          land: "放流",
+        }[a.phase],
         r: "放回鱼竿",
       };
     if (a.type === "pool") return { f: "加速划水", r: "上岸" };
@@ -218,7 +230,7 @@ export function recreation(play, random = Math.random) {
         };
         p.yaw = Math.atan2(activity.position.x, activity.position.z - pool.z);
         p.pitch = -0.17;
-        activity.boost = activity.sound = 0;
+        activity.boost = activity.sound = activity.stroke = 0;
         play("swim");
       }
       if (t.type === "shower") {
@@ -256,21 +268,65 @@ export function recreation(play, random = Math.random) {
     if (a.phase === "idle") {
       a.phase = "cast";
       a.time = 0;
-      a.wait = 2.1 + random() * 2.7;
+      a.wait = 2.1 + random() * 5.4;
+      a.tension = a.progress = a.pulse = a.reel = 0;
+      a.fish = null;
       timeout = 0;
+    } else if (a.phase === "bite") {
+      a.phase = "fight";
+      a.time = 0;
+      a.fish = fish[Math.floor(random() * fish.length)];
+      a.length = a.fish.length + Math.floor(11 * random());
+      a.tension = 0.26;
+      a.pulse = 0.36;
+      a.slack = 0;
+      a.tug = random() * Math.PI * 2;
+      a.sound = 0.6;
+    } else if (a.phase === "fight") {
+      a.pulse = 0.36;
+      return true;
     } else {
-      if (a.phase === "bite") {
-        const catchName = ["银鲳", "小黄鱼", "蓝鳍鲹"][
-          Math.floor(random() * 3)
-        ];
-        caught++;
-        note(catchName + " · 已放流　共 " + caught + " 尾");
-      } else note("提前收线 · 再试一次");
+      if (a.phase === "land")
+        note(a.fish.name + " · 已放流　共 " + caught + " 尾");
+      else note("提前收线 · 再试一次");
       a.phase = "idle";
       a.time = 0;
     }
     play("reel");
     return true;
+  }
+  function reel(a, dt, keys) {
+    a.pulse = Math.max(0, a.pulse - dt);
+    a.pulling = keys.has("KeyF") || keys.has("ReelPointer") || a.pulse > 0;
+    const tug = (1 + Math.sin(a.time * 3.4 + a.tug)) / 2;
+    a.tension = Math.max(
+      0,
+      a.tension + dt * (a.pulling ? 0.24 + 0.22 * tug * a.fish.fight : -0.64),
+    );
+    if (a.pulling) {
+      a.progress = Math.min(
+        1,
+        a.progress + dt * (0.34 - 0.09 * tug * a.fish.fight),
+      );
+      a.reel += dt * 11;
+      a.sound -= dt;
+      if (a.sound <= 0) {
+        play("reel");
+        a.sound = 1.2;
+      }
+    } else a.progress = Math.max(0, a.progress - dt * 0.042 * tug);
+    a.slack = a.tension === 0 ? a.slack + dt : 0;
+    if (a.tension >= 1 || a.slack > 2.6) {
+      a.phase = "idle";
+      note(
+        a.tension >= 1 ? "线断了 · 张力过高时松开 F" : "鱼脱钩了 · 记得收线",
+      );
+    } else if (a.progress >= 1) {
+      caught++;
+      a.phase = "land";
+      a.time = 0;
+      play("swim");
+    }
   }
   function advance(p, dt, keys) {
     timeout = Math.max(0, timeout - dt);
@@ -299,6 +355,8 @@ export function recreation(play, random = Math.random) {
       q.z =
         pool.z +
         clamp(q.z - pool.z + step * (c * forward - s * x), pool.d / 2 - 0.84);
+      // Integrate, so a boost or a stop never reverses the stroke clock.
+      a.stroke += dt * (a.boost ? 8.3 : a.moving ? 6 : 2.3);
       a.boost = Math.max(0, a.boost - dt);
       a.sound -= dt;
       if (a.moving && a.sound <= 0) {
@@ -307,12 +365,16 @@ export function recreation(play, random = Math.random) {
       }
     }
     if (a.type === "fishing" && a.phase !== "idle") {
+      if (a.phase === "fight") return reel(a, dt, keys);
+      if (a.phase === "land") return;
       if (a.time > a.wait + 2.2) {
         a.phase = "idle";
         a.time = 0;
         note("鱼游走了 · 可以重新甩竿");
-      } else if (a.time >= a.wait) a.phase = "bite";
-      else if (a.time > 0.62) a.phase = "wait";
+      } else if (a.time >= a.wait) {
+        if (a.phase !== "bite") play("swim");
+        a.phase = "bite";
+      } else if (a.time > 0.62) a.phase = "wait";
     }
   }
   function status(p) {
@@ -344,6 +406,14 @@ export function recreation(play, random = Math.random) {
     }
     if (a.type === "pool") return "WASD 游动 · 松开漂浮";
     if (a.type === "shower") return "露天冲洗中";
+    if (a.phase === "fight")
+      return a.tension >= 0.73
+        ? "张力过高！松开 F"
+        : a.pulling
+          ? "收线中 · 留意张力"
+          : "按住 F 收线 · 适时松开";
+    if (a.phase === "land")
+      return "上鱼！" + a.fish.name + " · " + a.length + " 厘米";
     return {
       idle: "钓获 " + caught + " 尾 · 等浮漂下沉再提竿",
       cast: "抛线中",

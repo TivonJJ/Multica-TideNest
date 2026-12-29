@@ -1,4 +1,5 @@
 // A local, telegraphed three-way counter game. The opponent has no agent API.
+const choiceDuration = 3.2;
 export const moves = ["快拳", "抱摔", "格挡"];
 export function duel(random = Math.random, untimed = false) {
   const state = {
@@ -41,7 +42,8 @@ export function duel(random = Math.random, untimed = false) {
     play,
     tick(dt) {
       state.age += dt;
-      if (state.phase === "choose" && !untimed && state.age >= 2.4) play(null);
+      if (state.phase === "choose" && !untimed && state.age >= choiceDuration)
+        play(null);
       else if (state.phase === "result" && state.age >= 1.85) {
         if (state.score.includes(3)) state.phase = "over";
         else round();
@@ -54,6 +56,8 @@ export function duelPanel(panel, exit) {
     status = panel.querySelector("span"),
     start = panel.querySelector("[data-start]"),
     choices = [...panel.querySelectorAll("[data-move]")];
+  const timer = panel.querySelector("progress"),
+    actions = panel.querySelector(".moves");
   let match, name, untimed;
   panel.querySelector("[data-exit]").onclick = exit;
   start.onclick = () => match?.start();
@@ -74,7 +78,9 @@ export function duelPanel(panel, exit) {
     },
     key(code) {
       if (!match) return false;
-      if (code === "Space") match.start();
+      if (code === "Space" || code === "Enter") match.start();
+      else if (["KeyJ", "KeyK", "KeyL"].includes(code))
+        match.play(["KeyJ", "KeyK", "KeyL"].indexOf(code));
       else if (/^Digit[123]$/.test(code)) match.play(Number(code.at(-1)) - 1);
       else return false;
       return true;
@@ -89,27 +95,40 @@ export function duelPanel(panel, exit) {
         age,
         score: [a, b],
       } = match.state;
-      write(score, "我　" + a + " ∶ " + b + "　" + name + " · 本地模拟");
-      const prompt =
-        phase === "ready"
-          ? "先得 3 分获胜"
-          : phase === "over"
-            ? a > b
-              ? "你赢啦！"
-              : "对手获胜"
-            : phase === "choose"
-              ? "对手准备" +
-                moves[theirs] +
-                (untimed ? "" : "　" + (2.4 - age).toFixed(1) + " 秒")
-              : (moves[mine] ?? "未出招") +
-                " 对 " +
-                moves[theirs] +
-                "　" +
-                (point === 1 ? "你得分" : point === -1 ? "对手得分" : "平手");
+      const pips = (n) => "●".repeat(n) + "○".repeat(3 - n);
+      write(score, "我  " + pips(a) + "　  " + pips(b) + "  " + name);
+      const choosing = phase === "choose",
+        result = phase === "result";
+      const counter = (theirs + 2) % 3;
+      let prompt;
+      if (phase === "ready") prompt = "本地陪练 · 先得 3 分获胜";
+      if (phase === "over") prompt = a > b ? "你赢啦！" : "对手获胜";
+      if (choosing)
+        prompt =
+          "对手出" +
+          moves[theirs] +
+          "　用 " +
+          (counter + 1) +
+          " " +
+          moves[counter];
+      if (result)
+        prompt =
+          (moves[mine] ?? "未出招") +
+          " 对 " +
+          moves[theirs] +
+          "　" +
+          (point === 1 ? "你得分 +1" : point === -1 ? "对手得分 +1" : "平手");
       write(status, prompt);
-      start.hidden = phase === "choose" || phase === "result";
-      write(start, phase === "over" ? "再来一局" : "开始 PK");
-      for (const b of choices) b.disabled = phase !== "choose";
+      timer.hidden = !choosing || untimed;
+      timer.value = Math.max(0, 1 - age / choiceDuration);
+      start.hidden = choosing || result;
+      actions.hidden = !start.hidden;
+      write(start, (phase === "over" ? "再来一局" : "开始 PK") + "　空格");
+      choices.forEach((b, i) => {
+        b.disabled = !choosing;
+        b.classList.toggle("counter", choosing && counter === i);
+        b.classList.toggle("picked", result && mine === i);
+      });
       return match.state;
     },
   };

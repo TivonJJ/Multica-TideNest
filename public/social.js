@@ -1,3 +1,4 @@
+import { actionWheel } from "./action-wheel.js";
 import { reactFace } from "./face.js";
 import { throwSpace } from "./throw-space.js";
 import { duelPanel } from "./duel.js";
@@ -173,6 +174,7 @@ export function socialControls({
     hand = handRig(scene);
   const ray = new T.Raycaster();
   let stage;
+  const wheel = actionWheel(chat, close);
   const arena = duelPanel($("duel"), reset);
   let current,
     openId,
@@ -196,7 +198,7 @@ export function socialControls({
     canvas.focus({ preventScroll: true });
   }
   function reset() {
-    if (openId) close();
+    if (!chat.hidden) close();
     if (current) reactFace(current.head);
     arena.close();
     stage?.clear();
@@ -212,13 +214,12 @@ export function socialControls({
     const d = Math.hypot(camera.position.x - x, camera.position.z - z);
     return d >= 0.87 && d <= 1.32 && ["desk", "coffee", "sea"].includes(phase);
   }
-  function open(holding = false) {
+  function open(holding = false, held = false) {
     if (!current || action || target()?.agent.id !== current.agent.id)
       return false;
     openId = current.agent.id;
     hint.hidden = true;
-    chat.hidden = false;
-    $("extra").open = false;
+
     $("partner").textContent =
       current.agent.name + " · " + labels[current.motion.phase];
     const shake = !holding && canShake(current);
@@ -227,12 +228,7 @@ export function socialControls({
     ))
       button.disabled = holding;
     chat.querySelector('[data-gesture="shake"]').disabled = !shake;
-    $("gestureHint").textContent = holding
-      ? "请先放下咖啡再做手部接触动作"
-      : shake
-        ? "仅本地动画 · Esc 返回"
-        : "握手需在工位旁或站立时靠近，可先挥手";
-    chat.querySelector("button").focus({ preventScroll: true });
+    wheel.show(null, held);
     return true;
   }
   $("dismiss").onclick = close;
@@ -313,10 +309,10 @@ export function socialControls({
         (t < 1.3 ? "诶？等一下！" : t < 2.7 ? "哇啊——！" : responses.slam);
       if (reply.textContent !== message) reply.textContent = message;
     }
-    hint.hidden = !current || !!openId || !!action;
+    hint.hidden = !current || !chat.hidden || !!action;
     if (!hint.hidden) {
       const label =
-        current.agent.name + " · " + labels[current.motion.phase] + "　E 互动";
+        current.agent.name + " · " + labels[current.motion.phase] + "　长按 E";
       if (hint.textContent !== label) hint.textContent = label;
     }
     for (const v of getActors()) {
@@ -341,6 +337,12 @@ export function socialControls({
     reset,
     open,
     close,
+    tools(buttons, held) {
+      $("partner").textContent = "漫游";
+      wheel.show(buttons, held);
+    },
+    wheelKey: wheel.key,
+    releaseWheel: wheel.release,
     duelKey: arena.key,
     get stage() {
       return action?.kind === "slam" || action?.kind === "duel" ? stage : null;
@@ -349,7 +351,7 @@ export function socialControls({
       return enabled();
     },
     get menu() {
-      return !!openId;
+      return !chat.hidden;
     },
     get focus() {
       return current?.agent.id;

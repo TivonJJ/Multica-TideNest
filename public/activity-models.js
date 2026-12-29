@@ -74,6 +74,60 @@ function tackle(parent) {
     mesh(rod, round, amber, 0, 0.26 + 0.72 * j, 0, 0.048, 0.073, 0.048);
   mesh(rod, round, teal, 0, 0.14, 0.07, 0.155, 0.08, 0.155).rotation.z =
     Math.PI / 2;
+  const crank = group(rod, -0.055, 0.14, 0.07);
+  for (const side of [-1, 1]) {
+    mesh(
+      rod,
+      round,
+      amber,
+      side * 0.035,
+      0.14,
+      0.07,
+      0.169,
+      0.008,
+      0.169,
+    ).rotation.z = Math.PI / 2;
+    mesh(
+      rod,
+      round,
+      ink,
+      side * 0.042,
+      0.14,
+      0.07,
+      0.092,
+      0.009,
+      0.092,
+    ).rotation.z = Math.PI / 2;
+  }
+  oval(crank, cream, 0, 0.045, 0, 0.026, 0.134, 0.027);
+  mesh(crank, round, ink, -0.027, 0.106, 0, 0.036, 0.079, 0.036).rotation.z =
+    Math.PI / 2;
+  const catchRig = group(parent, 0, 0, 0);
+  const flank = oval(catchRig, cream, 0, -0.25, 0, 0.22, 0.49, 0.29);
+  // Give the catch its own tint without recolouring other shared materials.
+  flank.material = flank.material.clone();
+  oval(catchRig, cream, 0.053, -0.25, 0, 0.14, 0.42, 0.23);
+  const tail = group(catchRig, 0, -0.46, 0);
+  for (const s of [-1, 1]) {
+    oval(tail, amber, 0, -0.065, 0.051 * s, 0.05, 0.19, 0.11).rotation.x =
+      -s * 0.55;
+    oval(
+      catchRig,
+      amber,
+      0.045,
+      -0.28,
+      0.115 * s,
+      0.071,
+      0.18,
+      0.067,
+    ).rotation.x = -s * 0.43;
+    oval(catchRig, cream, 0, -0.132, 0.119 * s, 0.076, 0.076, 0.035);
+    oval(catchRig, ink, 0.006, -0.13, 0.134 * s, 0.055, 0.055, 0.023);
+    oval(catchRig, 0xffffff, 0.014, -0.117, 0.145 * s, 0.016, 0.016, 0.01);
+    oval(catchRig, amber, -0.085, -0.26, 0, 0.115, 0.13, 0.045).rotation.z =
+      -0.45;
+  }
+  oval(catchRig, 0xf48456, 0.022, -0.018, 0, 0.07, 0.041, 0.049);
   const float = group(parent, 0, 0, 0);
   oval(float, cream, 0, 0, 0, 0.171, 0.224, 0.171);
   oval(float, 0xff4929, 0, 0.062, 0, 0.163, 0.154, 0.163);
@@ -88,27 +142,66 @@ function tackle(parent) {
   const tip = new T.Vector3();
   return (a, v) => {
     const holding = a?.type === "fishing";
-    line.visible = float.visible = holding && a.phase !== "idle";
+    line.visible = holding && a.phase !== "idle";
+    catchRig.visible = holding && a.phase === "land";
+    float.visible = line.visible && !catchRig.visible;
     if (!holding) {
       rod.position.set(pier.x - 0.2, 0.285, pier.z - 0.95);
       rod.rotation.set(0.12, 0, 0.28);
       return;
     }
+    crank.rotation.x = a.reel ?? 0;
     const cast = a.phase === "cast" ? Math.sin((Math.PI * a.time) / 0.62) : 0;
     const hook = a.phase === "bite" ? Math.sin(21 * a.time) : 0;
+    const pull = a.phase === "fight" ? a.tension : catchRig.visible ? 1 : 0;
+    if (a.phase === "fight") {
+      const hand = v.limbs[0];
+      hand.shoulder.rotation.x = 1.1 + Math.sin(a.reel) * 0.18;
+      hand.shoulder.rotation.z = 0.33;
+      hand.elbow.rotation.x = 0.84 + Math.cos(a.reel) * 0.39;
+    }
     const arm = v.limbs[1];
-    arm.shoulder.rotation.x = 1.11 + cast * 0.81;
+    arm.shoulder.rotation.x = 1.11 + cast * 0.81 + pull * 0.45;
     arm.elbow.rotation.x = 0.71;
     arm.wrist.localToWorld(rod.position.set(-0.04, 0, -0.012));
-    rod.rotation.set(-1.13 + cast * 1.26 + hook * 0.043, pier.yaw, 0, "YXZ");
-    if (!float.visible) return;
+    rod.rotation.set(
+      -1.13 + cast * 1.26 + hook * 0.043 + pull * 0.58,
+      pier.yaw,
+      0,
+      "YXZ",
+    );
+    if (!line.visible) return;
     rod.localToWorld(tip.set(0, 1.895, 0));
-    const progress = Math.min(1, a.time / 0.62);
-    float.position.set(pier.x - 6.34, -0.604 + hook * 0.089, pier.z + 0.08);
+    const progress = a.phase === "cast" ? Math.min(1, a.time / 0.62) : 1;
+    const fight = a.phase === "fight";
+    const ripple = fight ? Math.sin(a.time * 6) * 0.53 : 0;
+    const depth = a.phase === "bite" ? -0.16 : 0;
+    float.position.set(
+      pier.x - 6.34 + 4.12 * a.progress,
+      -0.604 + depth + hook * 0.089 + 0.026 * Math.sin(a.time * 5),
+      pier.z + 0.08 + ripple,
+    );
+    if (catchRig.visible) {
+      const lift = T.MathUtils.smoothstep(a.time, 0, 0.62);
+      float.position.lerp(
+        new T.Vector3(
+          pier.x - 1.44,
+          1.46,
+          pier.z + 0.26 + 0.12 * Math.sin(a.time * 3),
+        ),
+        lift,
+      );
+      catchRig.position.copy(float.position);
+      catchRig.rotation.y = 1.27 + 0.32 * Math.sin(a.time * 4);
+      catchRig.rotation.x = 0.28 + 0.16 * Math.sin(a.time * 9);
+      tail.rotation.x = 0.55 * Math.sin(a.time * 17);
+      catchRig.scale.setScalar(0.72 + a.length / 85);
+      flank.material.color.setHex(a.fish.color);
+    }
     float.position.lerp(tip, 1 - progress);
     float.position.y += Math.sin(progress * Math.PI) * 1.12;
     wake.visible = progress === 1;
-    wake.position.y = -0.018 - hook * 0.089;
+    wake.position.y = -0.622 - float.position.y;
     wake.scale.setScalar(
       1 + 0.26 * Math.sin(6 * a.time) + (a.phase === "bite" ? 0.6 : 0),
     );
@@ -231,7 +324,7 @@ export function activityModels(parent) {
     match(a, v, dt);
     wake.visible = a?.type === "pool";
     if (!wake.visible) return;
-    const phase = a.time * (a.moving ? 7 : 3);
+    const phase = a.stroke;
     wake.position.set(a.position.x, 0.17, a.position.z);
     v.body.translateZ(0.49);
     wake.scale.setScalar(0.94 + 0.14 * Math.sin(phase));
@@ -243,10 +336,13 @@ export function activityModels(parent) {
       l.hip.rotation.x = 0.18 * Math.sin(t);
       l.knee.rotation.x = -0.24 + 0.21 * Math.sin(t + 0.42);
       l.shoulder.rotation.x = a.moving
-        ? t % (2 * Math.PI)
+        ? Math.PI - (t % (2 * Math.PI))
         : 2.32 + 0.22 * Math.cos(t);
       l.shoulder.rotation.z = (i ? 1 : -1) * 0.58;
-      l.elbow.rotation.x = 0.55 + 0.32 * Math.sin(t);
+      l.wrist.rotation.x = 0;
+      l.elbow.rotation.x = a.moving
+        ? 0.21 + 0.68 * Math.max(0, -Math.sin(t))
+        : 0.55;
     });
   };
 }
