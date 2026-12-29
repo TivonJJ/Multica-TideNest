@@ -1,5 +1,6 @@
 // Only the explicit send button makes a submission. All borrowed workspace
 // text is rendered as text, never interpreted as markup or instructions.
+import { memberDrawer } from "./member-drawer.js";
 import { cues } from "./voice.js";
 
 export function conversation({
@@ -9,6 +10,7 @@ export function conversation({
   view,
   assign,
   quote,
+  snapshot,
 }) {
   const $ = (id) => document.getElementById(id);
   const panel = $("talk"),
@@ -30,6 +32,33 @@ export function conversation({
   const selected = () => roster().find((a) => a.id === to.value);
   const enabled = () =>
     live && available() && !!selected() && !selected().trial;
+  const drawer = memberDrawer({
+    selected,
+    available,
+    enabled,
+    request,
+    snapshot,
+  });
+  function setDrawer(on) {
+    panel.classList.toggle("drawer", on);
+    panel.setAttribute("aria-label", on ? "成员详情" : "面对面对话");
+    const swap = $("toggleView");
+    swap.title = on ? "进入面对面对话" : "打开成员抽屉";
+    swap.setAttribute("aria-label", swap.title);
+    if (on) view.close();
+    else if (selected()) view.focus(selected());
+    drawer.reset();
+    historyMode(false);
+  }
+  $("toggleView").onclick = () => setDrawer(!drawer.active());
+  panel.addEventListener("click", (e) => {
+    if (
+      drawer.active() &&
+      e.target === panel &&
+      e.clientX < panel.getBoundingClientRect().left
+    )
+      panel.close();
+  });
   const drafts = new Map();
   function remember() {
     if (to.value)
@@ -112,9 +141,10 @@ export function conversation({
         );
         if (!messages.length)
           log.textContent = active ? "正在等待回复…" : "发送首条消息时创建会话";
-        log.scrollTop = panel.classList.contains("history")
-          ? log.scrollHeight
-          : 0;
+        log.scrollTop =
+          drawer.active() || panel.classList.contains("history")
+            ? log.scrollHeight
+            : 0;
       }
       if (active) timer = setTimeout(() => history(token), 3000);
     } catch {
@@ -147,13 +177,13 @@ export function conversation({
     const historyButton = $("showHistory");
     historyButton.title = show ? "回到对话" : "对话记录";
     historyButton.setAttribute("aria-label", historyButton.title);
-    log.scrollTop = show ? log.scrollHeight : 0;
+    log.scrollTop = show || drawer.active() ? log.scrollHeight : 0;
   }
   $("showHistory").onclick = () =>
     historyMode(!panel.classList.contains("history"));
   function load() {
     voice.stop();
-    view.focus(selected());
+    if (!drawer.active()) view.focus(selected());
     latest = null;
     historyMode(false);
     clearTimeout(timer);
@@ -251,11 +281,13 @@ export function conversation({
           report?.status === "done"
             ? "已同步 · 任务完成"
             : "任务信息有变化，请先核对草稿。";
-    } else if (selected()) view.focus(selected());
+    } else if (selected() && !drawer.active()) view.focus(selected());
+    drawer.update();
     controls();
   }
   to.onchange = () => {
     receipt = report = agenda = null;
+    drawer.reset();
     load();
   };
   $("quote").onclick = () => {
@@ -312,21 +344,32 @@ export function conversation({
   $("decide").onclick = () => insert("我的决定是");
   $("talkClose").onclick = () => panel.close();
   panel.oncancel = (e) => {
+    if (drawer.active() && drawer.cancel()) {
+      e.preventDefault();
+      return;
+    }
     if (panel.classList.contains("history")) {
       e.preventDefault();
       historyMode(false);
     }
   };
-  panel.onclose = () => {
+  // Native close events are queued and may arrive after a quick reopen.
+  let needsCleanup = false;
+  function cleanup() {
+    if (panel.open || !needsCleanup) return;
+    needsCleanup = false;
     voice.stop();
     receipt = report = agenda = latest = null;
     view.close();
+    panel.classList.remove("drawer");
+    drawer.reset();
     clearTimeout(timer);
     version++;
     remember();
     log.replaceChildren();
     lastLog = "";
-  };
+  }
+  panel.onclose = cleanup;
   send.onclick = async () => {
     if (!enabled() || busy || !draft.value.trim()) return;
     const id = to.value,
@@ -360,7 +403,7 @@ export function conversation({
   };
   return {
     sync,
-    open(id, item, meeting) {
+    open(id, item, meeting, side = false) {
       const list = roster();
       if (
         !list.length ||
@@ -369,13 +412,16 @@ export function conversation({
         (id && !list.some((a) => a.id === id))
       )
         return;
+      cleanup();
       pause();
       report = item;
       agenda = meeting;
       to.replaceChildren(...list.map((a) => new Option(a.name, a.id)));
       if (list.some((a) => a.id === id)) to.value = id;
       signature = JSON.stringify(list.map((a) => [a.id, a.name, a.blocked]));
+      setDrawer(side);
       panel.showModal();
+      needsCleanup = true;
       load();
       if (report) voice.say(id, report.status);
       if (agenda && !draft.value)

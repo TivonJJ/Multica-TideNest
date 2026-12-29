@@ -117,8 +117,8 @@ export function briefings({ plan, open, pause, redraw }) {
       if (!queue.some((i) => i.id === id)) visited.delete(id);
     list();
   }
-  function speak(id, item = queue.find((i) => i.agentId === id)) {
-    if (!open(id, item)) return;
+  function speak(id, item = queue.find((i) => i.agentId === id), side = false) {
+    if (!open(id, item, undefined, side)) return;
     if (item) {
       queue = queue.filter((i) => i !== item);
       list();

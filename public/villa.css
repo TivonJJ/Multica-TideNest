@@ -1239,7 +1239,7 @@ body:has(#talk[open]) {
 #transcript p {
   margin: 0;
 }
-#talk:not(.history) #transcript p:not(:last-child) {
+#talk:not(.history, .drawer) #transcript p:not(:last-child) {
   display: none;
 }
 #transcript .user {
@@ -1789,4 +1789,251 @@ body:has(#talk[open]) {
   content: "●";
   color: #a6ffcf;
   margin-right: 6px;
+}
+
+/* One composer, two views. The drawer never moves the scene camera. */
+#talk:not(.drawer) .drawerOnly,
+#talk.drawer :is(.talkLocation, #voice, #showHistory),
+#talk.drawer:not([data-tab="chat"]) .exchange > :not(.speaker, .drawerOnly),
+#talk.drawer #memberInfo[hidden] {
+  display: none;
+}
+#talk.drawer {
+  width: min(442px, 100vw);
+  margin: 0 0 0 auto;
+  padding: 0;
+  background: #f7f7f0;
+  color: #183f3d;
+  box-shadow: -10px 0 48px #0c353737;
+  overflow: hidden;
+}
+#talk.drawer::backdrop {
+  background: #072e341a;
+}
+#talk.drawer .talkBar {
+  padding: 18px 20px 12px;
+  gap: 10px;
+  background: #fffef8;
+}
+#talk.drawer .talkBar strong {
+  margin-right: auto;
+  font-size: 16px;
+}
+#talk.drawer .talkBar button {
+  height: 34px;
+  width: 34px;
+  font-size: 13px;
+  box-shadow: 0 2px 0 var(--lip);
+}
+#talk.drawer #toggleView {
+  width: auto;
+  padding: 0 12px;
+  border-radius: 18px;
+}
+#talk.drawer .exchange {
+  animation: none;
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  gap: 12px;
+  padding: 6px 18px max(16px, env(safe-area-inset-bottom));
+  overflow: auto;
+  background: linear-gradient(#fffef8 155px, #f4f6ee 155px);
+}
+#talk.drawer .exchange > * {
+  flex-shrink: 0;
+}
+#talk.drawer .speaker {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+}
+#talk.drawer #recipient {
+  font-size: 25px;
+  text-shadow: none;
+  box-shadow: none;
+  background-color: #ebf2e9;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #276b60 50%),
+    linear-gradient(135deg, #276b60 50%, transparent 50%);
+  text-overflow: ellipsis;
+}
+#talk.drawer #talkState {
+  margin-left: auto;
+  color: #127566;
+  background: #dff2e9;
+  padding: 4px 10px;
+  border-radius: 20px;
+}
+#talk.drawer #memberNow {
+  display: block;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  position: relative;
+  padding: 8px 25px 8px 12px;
+  line-height: 1.5;
+  background: #e9f4f1;
+  box-shadow: none;
+  border: 0;
+  border-radius: 10px;
+}
+#memberNow::after {
+  content: "›";
+  font-size: 19px;
+  position: absolute;
+  right: 10px;
+  top: 3px;
+}
+#memberTabs {
+  display: flex;
+  gap: 10px;
+  border-bottom: 1px solid #d0ded8;
+}
+#talk.drawer #memberTabs button {
+  flex: 1;
+  padding: 9px 2px;
+  box-shadow: none;
+  border: 0;
+  background: none;
+  color: #62736d;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  text-shadow: none;
+}
+#talk.drawer #memberTabs [aria-pressed="true"] {
+  color: #11695e;
+  border-bottom-color: #178b7e;
+}
+#talk.drawer .exchange :is(#memberInfo, #transcript) {
+  flex: 1 0 110px;
+  max-height: none;
+  overflow: auto;
+  padding: 6px 2px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+#talk.drawer #transcript p,
+.archiveMessages article {
+  display: block;
+  max-width: 90%;
+  margin: 6px 0 12px;
+  padding: 12px 14px;
+  border-radius: 5px 16px 16px;
+  background: white;
+  box-shadow: 0 2px 5px #14544a12;
+}
+#talk.drawer #transcript .user,
+.archiveMessages .user {
+  margin-left: auto;
+  border-radius: 16px 5px 16px 16px;
+  background: #d6eee4;
+}
+#talk.drawer #transcript .user:before {
+  display: none;
+}
+#talk.drawer #topic {
+  color: #fff;
+}
+#talk.drawer #reportText {
+  background: #284f4c;
+}
+#talk.drawer .prompts {
+  margin-top: 0;
+  gap: 7px;
+}
+#talk.drawer .prompts button {
+  padding: 7px 9px;
+}
+#talk.drawer .prompts label {
+  background: #dfeae1;
+  color: #305651;
+}
+#talk.drawer #talkMode,
+#talk.drawer #talkStatus {
+  color: #45675f;
+  text-shadow: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+}
+#talk.drawer #talkStatus {
+  color: #93561d;
+}
+#memberInfo h3 {
+  font-size: 14px;
+  margin: 8px 0 12px;
+}
+#memberInfo p {
+  white-space: pre-wrap;
+}
+#memberInfo .workRow,
+#talk.drawer #memberInfo .archiveItem {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  text-align: left;
+  gap: 5px 10px;
+  border-radius: 14px;
+  padding: 13px;
+  margin: 0 0 10px;
+  background: #fffefa;
+  width: 100%;
+  box-shadow: 0 1px 3px #163c3410;
+  border: 1px solid #dfe6dc;
+}
+.workRow b {
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 2px 7px;
+  color: #306555;
+  background: #e0f4ec;
+}
+.workRow small {
+  grid-column: 2;
+}
+.workRow.failed b,
+.workRow.pending b {
+  background: #ffebd4;
+  color: #9a4815;
+}
+#talk.drawer #memberInfo .archiveItem {
+  grid-template-columns: 1fr;
+  margin-top: 10px;
+}
+#talk.drawer #memberInfo .archiveItem:hover {
+  border-color: #57ae98;
+}
+#memberInfo button {
+  margin: 5px 0;
+  padding: 6px 12px;
+}
+#memberInfo .older {
+  display: block;
+  margin: 6px auto 14px;
+}
+#memberInfo .archiveMessages p {
+  margin: 5px 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #talk.drawer[open] {
+    animation: enterDrawer 0.18s ease-out;
+  }
+  @keyframes enterDrawer {
+    from {
+      transform: translateX(32px);
+      opacity: 0.55;
+    }
+  }
 }

@@ -111,8 +111,17 @@ try {
       await villa.click("#contact");
       if (!(await response).ok() || !(await villa.isDisabled("#sendMessage")))
         throw Error("会话预检失败");
+      await villa.click("#toggleView");
+      const sessions = villa.waitForResponse(
+        (r) =>
+          r.url() === url + "/api/sandbox-chat" &&
+          r.request().postDataJSON()?.op === "sessions",
+      );
+      await villa.click('#memberTabs [data-tab="sessions"]');
+      if (!(await sessions).ok()) throw Error("历史会话预检失败");
+      await villa.waitForSelector("#memberInfo small");
       await villa.click("#talkClose");
-      console.log("已验证登录和会话读取，没有发送消息");
+      console.log("已验证登录、当前会话入口和成员会话列表，没有发送消息");
     }
   }
   console.log(

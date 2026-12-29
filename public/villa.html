@@ -290,6 +290,13 @@
     <dialog id="talk" aria-label="面对面对话">
       <div class="talkBar">
         <span class="talkLocation"><i></i><span id="talkPlace"></span></span>
+        <strong class="drawerOnly">成员详情</strong>
+        <button id="toggleView" aria-label="切换对话视图" title="切换对话视图">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M8 12h8m-3-3 3 3-3 3" />
+          </svg>
+          <span class="drawerOnly">面对面</span>
+        </button>
         <button
           id="showHistory"
           aria-pressed="false"
@@ -326,6 +333,18 @@
           <select id="recipient" aria-label="对话成员"></select>
           <span id="talkState"></span>
         </div>
+        <button id="memberNow" class="drawerOnly" title="查看执行详情"></button>
+        <div
+          class="drawerOnly"
+          id="memberTabs"
+          role="group"
+          aria-label="成员详情"
+        >
+          <button data-tab="chat">对话</button
+          ><button data-tab="runs">执行</button
+          ><button data-tab="sessions">历史会话</button>
+        </div>
+        <section id="memberInfo" class="drawerOnly" hidden></section>
         <div id="transcript" role="log" aria-label="本次会话"></div>
         <section id="reportText" hidden></section>
         <div id="topic">

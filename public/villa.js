@@ -151,7 +151,9 @@ const assign = followUp({
   roster,
   record: (...args) => meeting.created(...args),
 });
+let memberSnapshot = {};
 const talk = conversation({
+  snapshot: () => memberSnapshot,
   assign,
   quote: (...args) => meeting.quote(...args),
   view: closeUp,
@@ -277,7 +279,7 @@ const picking = villaPicking({
   actors: () => actors,
   inVilla,
   solo,
-  talk: reports.speak,
+  talk: (id, side) => reports.speak(id, undefined, side),
   redraw: () => (invalidate = true),
 });
 function size() {
@@ -433,8 +435,8 @@ function rebuild() {
   $("tip").textContent =
     mode === "house"
       ? all.length > limit
-        ? "选择成员切换分组 · 可调整每组工位"
-        : "左键环绕 · 右键平移 · 双击复位"
+        ? "单击看详情 · 双击面对面 · 选人换组"
+        : "单击看详情 · 双击面对面 · 双击空白复位"
       : "按住拖动旋转 · 双击复位";
   host.dataset.count = String(actors.length);
   host.dataset.view = walk.active ? "walk" : mode;
@@ -463,7 +465,7 @@ canvas.onpointermove = (e) => {
 };
 canvas.onlostpointercapture = () => (drag = undefined);
 canvas.ondblclick = () => {
-  if (walk.active) return;
+  if (walk.active || $("talk").open || picking.memberClick) return;
   if (mode === "house") return size();
   yaw = 0;
   invalidate = true;
@@ -755,6 +757,7 @@ events.onerror = () => {
 };
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
+  memberSnapshot = data;
   reports.sync(data, !connected || stale);
   walk.snapshot(data, !connected || stale);
   meetings = data.meetings ?? [];

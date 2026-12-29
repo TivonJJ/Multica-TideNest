@@ -95,12 +95,95 @@ export async function sandboxChat(env, read) {
 }
 
 export function conversationService(workspace, api, read, create) {
+  // Opaque handles belong to one member and process. The browser cannot
+  // choose a remote session ID or change the destination of future messages.
+  const handles = new Map();
+  const ids = new Map();
+  function reference(id, sid) {
+    const key = id + "/" + sid;
+    if (!ids.has(key)) {
+      const handle = randomUUID();
+      ids.set(key, handle);
+      handles.set(handle, { id, sid, pages: new Map() });
+    }
+    return ids.get(key);
+  }
+  const date = (value) =>
+    Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
+  async function browse(data, id) {
+    const ref = handles.get(data.handle);
+    if (data.op === "transcript" && ref?.id !== id) throw Error();
+    const rows = await api("chat/sessions?status=all");
+    if (!Array.isArray(rows)) throw Error();
+    const own = rows.filter(
+      (row) =>
+        row.workspace_id === workspace && row.agent_id === id && valid(row.id),
+    );
+    if (data.op === "sessions") {
+      return {
+        sessions: own
+          .map((row) => ({
+            handle: reference(id, row.id),
+            title: redact(row.title).slice(0, 120) || "未命名会话",
+            archived: row.status === "archived",
+            current: sessions.get(id) === row.id,
+            at: date(row.updated_at ?? row.created_at),
+          }))
+          .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "")),
+      };
+    }
+    if (!own.some((row) => row.id === ref.sid)) throw Error();
+    const params = new URLSearchParams({ limit: "40" });
+    if (data.before != null) {
+      const cursor = ref.pages.get(data.before);
+      if (!cursor) throw Error();
+      params.set("before_id", cursor.id);
+      params.set("before_created_at", cursor.created_at);
+    }
+    const page = await api(
+      "chat/sessions/" + ref.sid + "/messages/page?" + params,
+    );
+    const messages = visibleMessages(page.messages, ref.sid, true);
+    let before = null;
+    if (page.has_more) {
+      const cursor = page.next_cursor;
+      if (!valid(cursor?.id) || !date(cursor.created_at)) throw Error();
+      before = randomUUID();
+      if (ref.pages.size >= 100)
+        ref.pages.delete(ref.pages.keys().next().value);
+      ref.pages.set(before, cursor);
+    }
+    return { messages, before };
+  }
+  function visibleMessages(rows, sid, timed = false) {
+    if (
+      !Array.isArray(rows) ||
+      rows.some(
+        (row) =>
+          row.chat_session_id !== sid ||
+          (row.workspace_id && row.workspace_id !== workspace),
+      )
+    )
+      throw Error();
+    return rows
+      .slice(-40)
+      .filter((row) => ["assistant", "user"].includes(row.role))
+      .map((row) => ({
+        role: row.role,
+        content: row.failure_reason
+          ? "执行失败，请在 Multica 检查运行记录"
+          : redact(row.content).slice(0, 6000),
+        ...(timed ? { at: date(row.created_at) } : {}),
+      }));
+  }
   const receipts = new Map();
   const sessions = new Map(),
     sending = new Set();
   async function handle(data, agent, snapshot) {
     const id = agent.id;
     if (!valid(id) || id !== data.agentId) throw Error();
+    if (data.op === "sessions" || data.op === "transcript")
+      return browse(data, id);
     if (data.op === "create") {
       if (
         !create ||
@@ -168,20 +251,7 @@ export function conversationService(workspace, api, read, create) {
     if (data.op === "history") {
       if (!session) return { messages: [], active: false };
       const rows = await api("chat/sessions/" + session + "/messages");
-      if (
-        !Array.isArray(rows) ||
-        rows.some((row) => row.chat_session_id !== session)
-      )
-        throw Error();
-      const messages = rows
-        .slice(-40)
-        .filter((row) => ["assistant", "user"].includes(row.role))
-        .map((row) => ({
-          role: row.role,
-          content: row.failure_reason
-            ? "执行失败，请在 Multica 检查运行记录"
-            : redact(row.content).slice(0, 6000),
-        }));
+      const messages = visibleMessages(rows, session);
       // Correlate a reply with the submitted turn without exposing remote IDs.
       const last = rows.at(-1),
         receipt = receipts.get(id);
