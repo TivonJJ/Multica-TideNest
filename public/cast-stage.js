@@ -142,12 +142,13 @@ function view(next) {
 // actor mounted across cuts and release every unused rig on exit.
 const actors = new Map();
 const lineup = {
-  rui: 1.375,
-  cha: 0.825,
-  lan: 0.275,
-  mei: -0.275,
-  aki: -0.825,
-  yuki: -1.375,
+  rui: 1.56,
+  cha: 1.04,
+  lan: 0.52,
+  jin: 0,
+  mei: -0.52,
+  aki: -1.04,
+  yuki: -1.56,
 };
 const marks = Object.values(lineup).map((x) => {
   const mark = shadow.clone();
@@ -234,7 +235,7 @@ function draw(dt) {
   camera.fov = desk ? 36 : 26;
   if (team) {
     c.set(0, 0.89, 0);
-    camera.position.set(0, 1.18, -Math.max(4.55, 7.84 / camera.aspect));
+    camera.position.set(0, 1.18, -Math.max(4.55, 8.65 / camera.aspect));
   } else if (full) {
     const h = model.spec.tall ? 1.84 : 1.69;
     c.set(0, h * 0.5, 0);

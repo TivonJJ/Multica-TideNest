@@ -14,9 +14,19 @@ function distribute(roster) {
   for (const a of roster) if (assigned.has(a.id)) counts[assigned.get(a.id)]++;
   for (const a of roster) {
     if (assigned.has(a.id)) continue;
-    let i = appearance(a).seed % names.length;
+    // Keep existing members’ first six assignments when adding Jin.
+    const originalCount = names.indexOf("jin");
+    let i = appearance(a).seed % originalCount;
+    const preferred = i;
     const min = Math.min(...counts);
-    while (counts[i] > min) i = (i + 1) % names.length;
+    // Preserve the original collision order before using a new slot.
+    while (counts[i] > min) {
+      i = (i + 1) % originalCount;
+      if (i === preferred) {
+        i = counts.indexOf(min, originalCount);
+        break;
+      }
+    }
     assigned.set(a.id, i);
     counts[i]++;
   }

@@ -1,6 +1,19 @@
 // Landmarks measured in millimetres on the six VRM bind poses.
 // The face, lids, brows, irises and mouth share the same deformation field.
 const faces = {
+  jin: {
+    eye: 1479,
+    lip: 1421,
+    chin: 1389,
+    cheek: 0.062,
+    tilt: 3.8,
+    opening: 0.78,
+    smile: 1.8,
+    width: 1.23,
+    blush: 0.152,
+    rouge: 0.63,
+    iris: ["301329", "833349", "f39366"],
+  },
   cha: {
     eye: 1244,
     lip: 1194,

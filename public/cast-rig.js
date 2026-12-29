@@ -1,3 +1,4 @@
+import { director } from "./cast-director.js";
 import { refineFace } from "./cast-face.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -92,11 +93,29 @@ export const models = {
       "收到。我会把最有意思的发现标在图上。",
     ],
   },
+  jin: {
+    name: "瑾",
+    role: "创意总监",
+    outfit: "墨莓 · 高腰裙与黑丝袜",
+    source: "yuki",
+    scale: 1.075,
+    turn: -0.31,
+    reach: 1.028,
+    seat: 0.577,
+    tall: true,
+    replies: [
+      "来，坐我这边。刚好有两份方案，想听听你的直觉。",
+      "我把主视觉留白多了一点。等夕阳落下来，海面就会替我们上色。",
+      "那就定这版。今晚别加班了，陪我去海边散散步吧。",
+    ],
+  },
 };
 // These VRM 0.x assets face -Z in their original bind pose.
 export async function loadCast(id) {
   if (!Object.hasOwn(models, id)) throw Error("Unknown cast");
-  const { userData } = await loader.loadAsync("/models/cast/" + id + ".vrm");
+  const { userData } = await loader.loadAsync(
+    "/models/cast/" + (models[id].source ?? id) + ".vrm",
+  );
   const vrm = userData.vrm;
   refineFace(vrm, id);
   const root = vrm.scene;
@@ -141,7 +160,8 @@ export async function loadCast(id) {
     }
   });
   if (id === "mei") pairRibbons(vrm);
-  if (["rui", "cha", "yuki"].includes(id)) {
+  if (id === "jin") director(vrm);
+  if (["rui", "cha", "yuki", "jin"].includes(id)) {
     // Tailor the drape on the actual skinned garment. Only touch indices
     // belonging to this primitive, as the source shares position buffers.
     root.traverse((o) => {
@@ -301,15 +321,16 @@ export async function loadCast(id) {
       }
     }
     for (const c of cloth)
-      c.rotation.x = desk
-        ? c.name.endsWith("2")
-          ? -0.14
-          : c.name.includes("Front")
-            ? 1.4
-            : c.name.includes("Side")
-              ? 0.94
-              : 0.22
-        : 0;
+      c.rotation.x =
+        desk && id !== "jin"
+          ? c.name.endsWith("2")
+            ? -0.14
+            : c.name.includes("Front")
+              ? 1.4
+              : c.name.includes("Side")
+                ? 0.94
+                : 0.22
+          : 0;
     if (actor) for (const c of cloth) c.rotation.x *= sit;
     const expressions = vrm.expressionManager;
     const blink = Math.max(0, 1 - Math.abs((t % 4.6) - 3.2) * 9);

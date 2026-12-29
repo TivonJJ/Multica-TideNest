@@ -365,3 +365,29 @@ body[data-cast="aki"] {
     gap: 3px;
   }
 }
+
+[data-id="jin"] i {
+  background: #98425d;
+}
+body[data-cast="jin"] {
+  --accent: #7d2e47;
+  --mist: #e4cdce;
+}
+@media (max-width: 550px) {
+  #cast {
+    gap: 3px;
+  }
+  #cast button {
+    padding-inline: 6px;
+    min-width: 0;
+    gap: 4px;
+  }
+}
+@media (max-width: 370px) {
+  #cast button i {
+    display: none;
+  }
+  #cast button {
+    min-width: 34px;
+  }
+}

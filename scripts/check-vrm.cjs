@@ -41,7 +41,7 @@ const path = require("node:path");
           path: path.join(process.env.SHOTS, tag + ".png"),
         });
     }
-    for (const id of ["rui", "mei", "lan", "cha", "yuki", "aki"]) {
+    for (const id of ["rui", "mei", "lan", "cha", "yuki", "aki", "jin"]) {
       if (id !== "rui") await p.click("[data-id=" + id + "]");
       await p.waitForSelector("#shot[data-ready=" + id + "]", {
         timeout: 20000,
@@ -83,6 +83,16 @@ const path = require("node:path");
     await p.setViewportSize({ width: 390, height: 844 });
     await p.click('[data-cue="0"]');
     await shot("mobile");
+    for (const width of [320, 390, 430, 768, 900]) {
+      await p.setViewportSize({ width, height: 844 });
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        "layout overflow at " + width,
+      );
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
     await p.click("#pause");
     await p.waitForTimeout(950);
     await shot("live");
