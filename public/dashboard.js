@@ -1,7 +1,9 @@
 import { alerts } from "./alerts.js";
 const notifyEvents = alerts();
 import { dashboard, success, failure } from "./metrics.js";
+import { home } from "./entry.js";
 const $ = (id) => document.getElementById(id);
+$("home").onclick = () => { location.href = home; };
 $("villa").onclick = () => { location.href = "/villa.html"; };
 const esc = (x) =>
   String(x ?? "").replace(
@@ -66,12 +68,9 @@ let data,
   rows,
   office,
   loading,
-  filter = "",
+  filter = history.state?.filter ?? "",
   selected,
   online = false,
-  previous,
-  scroll = 0,
-  backFilter = "",
   backFocus;
 const params = () =>
   new URLSearchParams(location.hash.slice(1) || location.search.slice(1));
@@ -230,7 +229,7 @@ function detail(r) {
     .slice(0, 3);
   d.innerHTML = `<button id="close">关闭 ×</button>${badge(r)}<h2>${esc(title(r))}</h2><p>负责人　${esc(name(r))}</p><p>${esc(r.now ?? "")}</p>
  ${r.nextRunAt ? "下次触发 " + date(r.nextRunAt) : ""}
- <button id="locate" ${person(r) ? "" : "disabled"}>${person(r) ? "在办公室定位" : "未关联成员，无法定位"}</button>
+ <button id="locate" ${person(r) ? "" : "disabled"}>${person(r) ? "在别墅定位" : "未关联成员，无法定位"}</button>
  ${person(r) ? '<button id="customize">设置形象</button>' : ""}
  <h3>最近事件</h3>${events.map(([t, s]) => `<p>${date(t)}　${s}</p>`).join("") || "暂无时间记录"}
  <h3>关联执行</h3>${related.map((x) => `<p>${badge(x)}　${date(when(x))}<br><small>${esc(x.id)}</small></p>`).join("") || "暂无记录"}<h3>交付链接</h3>未关联`;
@@ -247,10 +246,8 @@ function detail(r) {
       office?.focus(r.agentId);
       return;
     }
-    previous = location.hash || "#v=work";
-    backFilter = filter;
-    scroll = window.scrollY;
-    navigate("3d", { a: r.agentId, item: selected });
+    history.replaceState({ filter, scroll: window.scrollY }, "");
+    location.href = home + "#" + encodeURIComponent(r.agentId);
   };
 }
 async function studio() {
@@ -378,7 +375,6 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   if (b.dataset.tab) {
     reset();
-    previous = null;
     navigate(b.dataset.tab);
     if (tab() !== "3d") render(true);
   } else if (b.dataset.key) {
@@ -412,17 +408,12 @@ function closeDetail() {
     ?.focus({ preventScroll: true });
 }
 window.onhashchange = () => {
-  const returning = tab() !== "3d" && previous;
-  filter = returning ? backFilter : "";
+  filter = history.state?.filter ?? "";
   render(true);
-  if (returning) {
-    window.scrollTo(0, scroll);
-    previous = null;
-  }
 };
 window.onkeydown = (e) => {
   if ($("sounds").open || e.key !== "Escape") return;
-  if (tab() === "3d") location.hash = previous || "v=work";
+  if (tab() === "3d") location.hash = "v=work";
   else closeDetail();
 };
 for (const id of ["team", "state", "search"]) $(id).oninput = list;
@@ -447,6 +438,7 @@ function accept(next) {
   online = true;
   sync();
   render(first, events);
+  if (first && history.state?.scroll) window.scrollTo(0, history.state.scroll);
   if (!focus.isConnected) {
     const attr = ["data-key", "data-filter"].find((a) => focus.hasAttribute(a));
     const replacement = focus.id

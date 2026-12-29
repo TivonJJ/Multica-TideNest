@@ -30,7 +30,21 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const host = $("viewport");
-const renderer = new T.WebGLRenderer({ antialias: true });
+const homeView = document.documentElement.classList.contains("home");
+const panel = $("officePanel");
+if (homeView) {
+  panel.popover = "auto";
+  host.append($("villaTools"));
+}
+function initRenderer() {
+  try {
+    return new T.WebGLRenderer({ antialias: true });
+  } catch (error) {
+    $("loadScene").textContent = "无法启动 3D 场景，请检查 WebGL 或前往看板。";
+    throw error;
+  }
+}
+const renderer = initRenderer();
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
@@ -112,7 +126,7 @@ let agents = [],
   draft,
   dirty = false,
   reset = false,
-  mode = "one",
+  mode = homeView ? "house" : "one",
   actors = [],
   yaw = -0.26,
   drag,
@@ -161,8 +175,15 @@ const talk = conversation({
   available: () => connected && !stale,
   pause: () => walk.forTalk(),
 });
-$("contact").onclick = () =>
-  talk.open(active === visitorProfile ? undefined : active?.id);
+$("contact").onclick = () => {
+  if (homeView) panel.hidePopover();
+  talk.open(
+    active === visitorProfile ? undefined : active?.id,
+    undefined,
+    undefined,
+    homeView,
+  );
+};
 const reports = briefings({
   plan,
   open: talk.open,
@@ -307,7 +328,11 @@ function size() {
     scene.fog.near = 20;
     scene.fog.far = 74;
   } else if (mode === "house") {
-    const distance = Math.max(42, 67 / span);
+    // Tall screens benefit from a closer view of the desks and name tags.
+    const width = homeView
+      ? T.MathUtils.lerp(46, 67, T.MathUtils.smoothstep(span, 0.55, 1.2))
+      : 67;
+    const distance = Math.max(42, width / span);
     camera.position.set(0, distance * 0.58 + 1.35, distance * 0.815);
     orbit.minDistance = 3;
     orbit.maxDistance = distance * 1.28;
@@ -606,10 +631,13 @@ function controls() {
   $("add").disabled = busy || examples.length >= 36;
   $("members").disabled = busy || !active;
   $("contact").disabled = busy || !roster().length;
-  $("contact").textContent =
-    active === visitorProfile ? "选择成员对话" : "与所选成员对话";
+  $("contact").textContent = homeView
+    ? "查看成员详情"
+    : active === visitorProfile
+      ? "选择成员对话"
+      : "与所选成员对话";
   $("clear").disabled = busy;
-  if (!active) return;
+  if (homeView || !active) return;
   for (const slot of Object.keys(choices)) {
     [...$(slot).children].forEach((b, i) => {
       const value = options[slot][i];
@@ -644,7 +672,9 @@ function updateMembers() {
   if (next === rosterSignature) return;
   rosterSignature = next;
   $("members").replaceChildren(
-    ...[...all, visitorProfile].map((m) => new Option(m.name, m.id)),
+    ...(homeView ? all : [...all, visitorProfile]).map(
+      (m) => new Option(m.name, m.id),
+    ),
   );
 }
 function select(a) {
@@ -654,6 +684,9 @@ function select(a) {
   reset = false;
   updateMembers();
   $("members").value = a?.id ?? "";
+  if (homeView)
+    $("studioLink").href =
+      "/villa.html" + (a ? "#" + encodeURIComponent(a.id) : "");
   controls();
   rebuild();
 }
@@ -747,6 +780,7 @@ function connection() {
 const events = new EventSource("/api/events");
 events.onerror = () => {
   connected = false;
+  $("loadScene").textContent = "连接中断，正在重试…";
   talk.sync(false);
   meeting.sync();
   if (inVilla()) {
@@ -783,7 +817,9 @@ events.onmessage = (e) => {
       id = undefined;
     }
   }
+  const locate = initial && homeView && id;
   initial = false;
+  $("loadScene").hidden = true;
   const member =
     active === visitorProfile
       ? visitorProfile
@@ -803,4 +839,7 @@ events.onmessage = (e) => {
   );
   talk.sync(!!data.chatEnabled, data.issues ?? []);
   meeting.sync();
+  if (locate && member) talk.open(member.id, undefined, undefined, true);
+  if (locate && !member) $("tip").textContent = "未找到该成员，已回到当前分组";
 };
+if (homeView) size();

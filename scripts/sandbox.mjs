@@ -80,9 +80,16 @@ try {
     data: { password },
   });
   if (!login.ok()) throw Error("本地登录失败");
-  const page = await context.newPage();
-  await page.goto(url);
-  await page.waitForSelector("#scope:text('atm-sandbox')", { timeout: 45000 });
+  const villa = await context.newPage();
+  await villa.goto(url);
+  await villa.waitForSelector("#viewport[data-view=house] canvas", {
+    timeout: 45000,
+  });
+  if (
+    context.pages().length !== 1 ||
+    !(await villa.textContent("#connection")).includes("atm-sandbox")
+  )
+    throw Error("别墅入口异常");
   const snapshot = await (
     await context.request.get(url + "/api/office")
   ).json();
@@ -91,41 +98,31 @@ try {
     throw Error("待办模式不匹配");
   if (!snapshot.sandbox || snapshot.demo) throw Error("工作区标识异常");
   console.log("atm-sandbox 已连接", snapshot.agents.length, "位成员", url);
-  const studio = await context.newPage();
-  await studio.goto(url + "/#v=3d");
-  await studio.waitForSelector('#scene[data-shot="1"]');
-  const villa = await context.newPage();
-  await villa.goto(url + "/villa.html");
-  await villa.waitForSelector("#viewport[data-view=one]");
-  if (snapshot.agents.length) {
-    const view = chat ? "house" : "team";
-    await villa.click("button[data-view=" + view + "]");
-    await villa.waitForSelector("#viewport[data-view=" + view + "]");
-    if (chat && check) {
-      await villa.waitForSelector("#names button:visible");
-      const response = villa.waitForResponse(
-        (r) =>
-          r.url() === url + "/api/sandbox-chat" &&
-          r.request().postDataJSON()?.op === "history",
-      );
-      await villa.click("#contact");
-      if (!(await response).ok() || !(await villa.isDisabled("#sendMessage")))
-        throw Error("会话预检失败");
-      await villa.click("#toggleView");
-      const sessions = villa.waitForResponse(
-        (r) =>
-          r.url() === url + "/api/sandbox-chat" &&
-          r.request().postDataJSON()?.op === "sessions",
-      );
-      await villa.click('#memberTabs [data-tab="sessions"]');
-      if (!(await sessions).ok()) throw Error("历史会话预检失败");
-      await villa.waitForSelector("#memberInfo small");
-      await villa.click("#talkClose");
-      console.log("已验证登录、当前会话入口和成员会话列表，没有发送消息");
-    }
+  if (snapshot.agents.length && chat && check) {
+    await villa.waitForSelector("#names button:visible");
+    const response = villa.waitForResponse(
+      (r) =>
+        r.url() === url + "/api/sandbox-chat" &&
+        r.request().postDataJSON()?.op === "history",
+    );
+    await villa.click("#panelToggle");
+    await villa.click("#contact");
+    if (!(await response).ok() || !(await villa.isDisabled("#sendMessage")))
+      throw Error("会话预检失败");
+    await villa.waitForSelector("#talk.drawer[open]");
+    const sessions = villa.waitForResponse(
+      (r) =>
+        r.url() === url + "/api/sandbox-chat" &&
+        r.request().postDataJSON()?.op === "sessions",
+    );
+    await villa.click('#memberTabs [data-tab="sessions"]');
+    if (!(await sessions).ok()) throw Error("历史会话预检失败");
+    await villa.waitForSelector("#memberInfo small");
+    await villa.click("#talkClose");
+    console.log("已验证登录、当前会话入口和成员会话列表，没有发送消息");
   }
   console.log(
-    "形象工作室已加载，预设成员",
+    "海滨别墅已加载，预设成员",
     snapshot.agents.filter((a) => Number.isInteger(a.portrait)).length,
   );
   if (check) console.log("3D 检查通过");

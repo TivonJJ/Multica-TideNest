@@ -2037,3 +2037,202 @@ body:has(#talk[open]) {
     }
   }
 }
+
+/* The office and the character editor share the same scene and controls. */
+.homeLinks,
+#panelToggle,
+#loadScene,
+.home .studioLink,
+.home :is(#trial, #editor, #viewport nav),
+.home #viewport:is(.walking, .inSession) #villaTools {
+  display: none;
+}
+.home #loadScene:not([hidden]) {
+  display: block;
+  position: absolute;
+  inset: 46% 0 auto;
+  text-align: center;
+  color: #123832;
+  font-weight: 600;
+  background: #fffef3e6;
+  padding: 16px;
+}
+.home main {
+  display: block;
+}
+.home #viewport:not(.expanded, .conversing, .inSession) {
+  height: 100%;
+  position: relative;
+}
+.home header {
+  gap: 10px;
+}
+.home .homeLinks,
+.home .homeLinks strong {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  white-space: nowrap;
+}
+.home .homeLinks strong {
+  gap: 9px;
+  letter-spacing: 1px;
+  font-size: 18px;
+  margin-right: 9px;
+}
+.home .homeLinks svg {
+  width: 31px;
+}
+.home .homeLinks a {
+  color: #23524c;
+  font-weight: 550;
+  padding: 6px 0;
+}
+.home .homeLinks a:hover {
+  color: #108371;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.home #connection {
+  order: 1;
+  color: #53736c;
+  margin-right: 8px;
+}
+.home header button {
+  order: 2;
+  border-radius: 22px;
+  background: #ebf2eb;
+  padding: 8px 15px;
+}
+.home #panelToggle {
+  display: block;
+  order: 3;
+  background: #126e65;
+  color: white;
+}
+.home #officePanel {
+  position: fixed;
+  inset: 65px 14px auto auto;
+  margin: 0;
+  width: min(354px, calc(100vw - 24px));
+  background: #fffef9;
+  color: #163d3b;
+  border-radius: 20px;
+  border: 1px solid #14534022;
+  box-shadow: 0 14px 48px #07342e40;
+  max-height: calc(100dvh - 78px);
+  overflow: auto;
+}
+.home #villaTools {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 18px;
+  margin: 0;
+  background: #fffef6f0;
+  box-shadow: 0 4px 15px #25474624;
+  border-radius: 26px;
+  gap: 0;
+  padding: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.home #villaTools button {
+  font-size: 14px;
+  background: transparent;
+  border-radius: 24px;
+  padding: 8px 15px;
+}
+.home #villaTools button:hover {
+  background: #dcefe8;
+}
+.home .caption {
+  top: 18px;
+}
+.home #viewport[data-view="house"]:not(.walking) #walk {
+  top: 18px;
+  right: 102px;
+}
+.home #expand {
+  border-radius: 22px;
+  top: 18px;
+  right: 16px;
+  padding: 10px 18px;
+}
+@media (max-width: 960px) {
+  .home .caption {
+    top: 77px;
+  }
+  .home #villaTools {
+    left: 14px;
+    transform: none;
+  }
+}
+@media (max-width: 760px) {
+  .home main {
+    height: calc(100dvh - 48px);
+  }
+  .home #connection {
+    display: none;
+  }
+  .home #panelToggle {
+    margin-left: auto;
+  }
+  .home #studioMix {
+    margin-left: auto;
+  }
+  .home .homeLinks {
+    gap: 14px;
+  }
+  .home header button {
+    padding: 7px 11px;
+  }
+  .home #officePanel {
+    top: 53px;
+  }
+}
+@media (max-width: 570px) {
+  .home .homeLinks strong {
+    display: none;
+  }
+  .home .homeLinks {
+    gap: 12px;
+  }
+  .home header {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .home header button {
+    padding: 7px 8px;
+  }
+  .home #panelToggle {
+    margin-left: 0;
+  }
+  .home #villaTools {
+    left: 8px;
+    top: 10px;
+    padding: 2px;
+  }
+  .home #villaTools button {
+    font-size: 12px;
+    padding: 7px 8px;
+  }
+  .home #viewport[data-view="house"]:not(.walking) #walk {
+    top: 58px;
+    right: 8px;
+  }
+  .home #expand {
+    top: 10px;
+    right: 8px;
+    padding: 8px 14px;
+  }
+  .home .caption {
+    top: 58px;
+  }
+  .home #names button:not(:hover, :focus-visible) {
+    max-width: 68px;
+    padding-inline: 5px;
+    font-size: 10px;
+  }
+}

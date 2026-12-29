@@ -24,7 +24,7 @@ async function check() {
           path: path.join(process.env.SHOTS, name + ".png"),
         });
     };
-    await page.goto(url + "/#v=3d");
+    await page.goto(url + "/dashboard.html#v=3d");
     await shot(1, "overview");
     await page.selectOption(".shots select[aria-label=选择成员]", { index: 1 });
     await shot(3, "meeting");
@@ -74,7 +74,7 @@ async function check() {
       }),
     );
     await page.reload();
-    await page.click('[data-tab="3d"]');
+    await page.evaluate(() => { location.hash = "v=3d"; });
     await shot(1, "six");
     for (let i = 1; i <= 6; i++) {
       await page.selectOption(".shots select[aria-label=选择成员]", {

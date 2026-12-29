@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>形象工作室 · ATM</title>
+    <script>
+      if (new URLSearchParams(location.search).get("view") === "house") {
+        document.documentElement.classList.add("home");
+        document.title = "海滨别墅 · ATM";
+      }
+    </script>
     <link rel="icon" href="/brand/logo.svg" />
     <link rel="stylesheet" href="/villa.css" />
     <script type="importmap">
@@ -17,9 +23,28 @@
   </head>
   <body>
     <header>
-      <a href="/#v=3d">← 办公室</a><strong>ATM　/　形象工作室</strong
-      ><button type="button" id="studioMix" aria-haspopup="dialog">
-        ♫ 电台</button
+      <a class="studioLink" href="/">← 海滨别墅</a>
+      <strong class="studioLink">ATM　/　形象工作室</strong>
+      <div class="homeLinks">
+        <strong
+          ><svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="16" fill="#126e65" />
+            <circle cx="20" cy="11" r="5" fill="#ffd394" />
+            <path
+              d="M4 17q5-4 12 0t12 0M6 22q5-3 10 0t10 0"
+              fill="none"
+              stroke="#fffdf2"
+              stroke-width="2"
+              stroke-linecap="round"
+            /></svg
+          >ATM</strong
+        >
+        <a href="/dashboard.html#v=work">看板</a>
+        <a href="/dashboard.html#v=agenda">日程</a>
+        <a id="studioLink" href="/villa.html">形象工作室</a>
+      </div>
+      <button id="panelToggle" popovertarget="officePanel">成员与工位</button>
+      <button type="button" id="studioMix" aria-haspopup="dialog">♫ 电台</button
       ><span id="connection" role="status">连接中…</span>
     </header>
     <main>
@@ -28,10 +53,11 @@
           <button data-view="face">特写</button
           ><button data-view="one" aria-pressed="true">单人</button
           ><button data-view="team">团队合影</button
-          ><button data-view="house">别墅预览</button>
+          ><button data-view="house">海滨别墅</button>
         </nav>
         <button id="expand" type="button" aria-pressed="false">放大</button>
         <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
+        <p id="loadScene" role="status">正在进入海滨别墅…</p>
         <div id="names"></div>
         <button id="chirp" hidden></button>
         <div class="tour">
@@ -147,7 +173,7 @@
           ><small id="tip">按住拖动旋转 · 双击复位</small>
         </div>
       </section>
-      <aside>
+      <aside id="officePanel" aria-label="成员与工位">
         <div class="row">
           <label for="members">成员</label
           ><select id="members"></select>
