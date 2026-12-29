@@ -36,17 +36,17 @@ function distribute(roster) {
 function attach(v, template) {
   const root = clone(template.root);
   const bones = [],
-    faces = [],
+    morphs = [],
     skeletons = new Set();
   let head;
   function pair(source, target) {
     if (source === template.head) head = target;
     if (source.isBone && !source.name.startsWith("Normalized"))
       bones.push([source, target]);
-    if (source.isSkinnedMesh) {
-      skeletons.add(target.skeleton);
+    if (source.isSkinnedMesh || source.morphTargetInfluences) {
+      if (source.isSkinnedMesh) skeletons.add(target.skeleton);
       if (source.morphTargetInfluences)
-        faces.push([
+        morphs.push([
           source.morphTargetInfluences,
           target.morphTargetInfluences,
         ]);
@@ -77,7 +77,7 @@ function attach(v, template) {
     }
     const step = v.motion.phase === "walk" ? v.limbs[0].hip.rotation.x : 0;
     hair.move(time, v.body.rotation.y + head.rotation.y, step);
-    for (const [a, b] of faces) for (let i = 0; i < a.length; i++) b[i] = a[i];
+    for (const [a, b] of morphs) for (let i = 0; i < a.length; i++) b[i] = a[i];
     const up = v.motion.stand;
     root.position.y =
       v.motion.phase === "walk" ? -0.19 : -0.24 * up * up * (3 - 2 * up);

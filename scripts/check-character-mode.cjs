@@ -60,7 +60,8 @@ const path = require("node:path");
             });
             return entries;
           });
-          window.snowTails=()=>actors.filter(v=>v.cast?.model==='雪').map(v=>v.body.getObjectByName('SnowTail'));window.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);`,
+          window.foxes=()=>actors.filter(v=>v.cast?.model==='雪');
+          window.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);`,
       });
     });
     await p.goto(url);
@@ -100,16 +101,24 @@ const path = require("node:path");
     assert.ok(many.every((v) => v[1]));
     assert.equal(
       await p.evaluate(() => {
-        const coats = window.memberStyles().filter(([, name]) => name === "雪");
-        const tails = window.snowTails();
+        const foxes = window.foxes();
+        const tails = foxes.map((v) => v.body.getObjectByName("SnowTail"));
+        const skirts = foxes.map(
+          (v) => v.body.getObjectByName("SnowSilk").morphTargetInfluences,
+        );
         return (
-          coats.length >= 2 &&
+          foxes.length >= 2 &&
           tails.every((t) => t?.isBone) &&
-          new Set(tails).size === coats.length
+          new Set(tails).size === foxes.length &&
+          new Set(skirts).size === foxes.length &&
+          skirts.every(([sit], i) => {
+            const up = foxes[i].motion.stand;
+            return Math.abs(sit - (1 - up * up * (3 - 2 * up))) < 0.001;
+          })
         );
       }),
       true,
-      "Each fox has an independent tail bone",
+      "Each fox has its own tail and a skirt matching its seated pose",
     );
     await shot("switch-20");
     const resting = await p.evaluate(() => window.hairMatrices());

@@ -58,12 +58,12 @@ const faces = {
     eye: 1476,
     lip: 1416,
     chin: 1383,
-    cheek: 0.073,
-    tilt: 1.1,
-    opening: 0.956,
+    cheek: 0.132,
+    tilt: 2.8,
+    opening: 0.85,
     smile: 1.87,
     width: 1.07,
-    blush: 0.176,
+    blush: 0.135,
     rouge: 0.42,
     iris: ["292036", "9d5541", "ffd77d"],
   },
@@ -113,6 +113,15 @@ function sculpt(x, y, z, p) {
     eye * ((p.opening - 1) * (y - p.eye) + (p.tilt * (a - 37)) / 24) +
     mouth * (1 + p.smile * Math.min(a / 16, 1) ** 2) +
     chin * (2.55 * bell(x / 16) - 1.2 * bell((a - 21) / 17));
+  if (p === faces.rui) {
+    const jaw = Math.min(1, Math.max(0, (p.eye - 12 - y) / 79)) * front;
+    const taper = bell((y - p.chin - 15) / 20) * Math.min(1, a / 35) * front;
+    return [
+      (x + dx - 4.1 * Math.sign(x) * taper) * 0.001,
+      (y + dy - 6.4 * jaw - 3.3 * chin * bell(x / 16)) * 0.001,
+      (z + 4.5 * nose - 2.4 * jaw) * 0.001,
+    ];
+  }
   if (p === faces.jin) {
     // Lengthen the lower face gradually, leaving the ear roots in place.
     const jaw = Math.min(1, Math.max(0, (p.eye - 12 - y) / 76)) * front;

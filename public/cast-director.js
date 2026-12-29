@@ -3,7 +3,8 @@ import * as T from "three";
 import { fabric } from "./cast-fabric.js";
 
 const tights = `
-  if(fit.y<.9){
+  if(fit.y>=.863 && fit.y<1.12)col=vec3(.012,.012,.021);
+  if(fit.y<.863){
     float facing=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
     float sheen=pow(max(0.,dot(normal,normalize(vec3(-.31,.22,1.)))),14.);
     float weave=pow(facing,1.8);
@@ -327,37 +328,27 @@ export function director(vrm) {
       }
     }
     if (!m.name.includes("Tops")) return;
-    // The fitted cut follows the thighs, without the two extra rotations
-    // that open out the source model's bell skirt.
-    // The source ribbon is a separate island and would stick out of the jacket.
+    // The original bow and lower skirt are replaced by a single fitted
+    // skirt. Retain the top of the skirt mesh as the blazer's lower hem.
     const idx = geo.index.array;
     for (let j = 0; j < idx.length; j += 3)
       if (idx[j] >= 5775 && idx[j] < 5852) idx[j + 1] = idx[j + 2] = idx[j];
-    const leg = (side) =>
-      o.skeleton.bones.findIndex(
-        (b) => b.name === "J_Bip_" + side + "_UpperLeg",
-      );
-    const left = leg("L"),
-      right = leg("R");
-    const { skinIndex, skinWeight } = geo.attributes;
+    const hip = o.skeleton.bones.findIndex((b) => b.name === "J_Bip_C_Hips");
     for (const i of new Set(geo.index.array)) {
       const x = pos.getX(i),
         y = pos.getY(i),
         z = pos.getZ(i);
-      if (y < 1.084) {
-        const t = T.MathUtils.clamp((1.084 - y) / 0.416, 0, 1);
-        const skirt = 1 - 0.481 * t ** 0.9;
+      if (i >= 6308) {
+        const t = T.MathUtils.clamp((1.09 - y) / 0.43, 0, 1);
+        const ax = 1 - 0.465 * t;
         pos.setXYZ(
           i,
-          x * skirt,
-          y + 0.105 * t - z * 0.14 * t,
-          z * (1 - 0.39 * t),
+          x * ax,
+          1.095 - 0.155 * t - 0.037 * z,
+          z * (1 - (z > 0 ? 0.53 : 0.432) * t),
         );
-        if (y < 0.938) {
-          const rightWeight = T.MathUtils.smoothstep(x, -0.09, 0.09);
-          skinIndex.setXYZW(i, left, right, 0, 0);
-          skinWeight.setXYZW(i, 1 - rightWeight, rightWeight, 0, 0);
-        }
+        geo.attributes.skinIndex.setXYZW(i, hip, 0, 0, 0);
+        geo.attributes.skinWeight.setXYZW(i, 1, 0, 0, 0);
       } else if (y > 1.318 && Math.abs(x) < 0.072) {
         // Tuck the high collar under the original neck.
         const tuck =

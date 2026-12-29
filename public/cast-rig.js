@@ -1,7 +1,8 @@
+import { tailoredSkirt } from "./cast-skirt.js";
 import { hairMotion } from "./cast-hair.js";
 import { autumn } from "./cast-autumn.js";
 import { snow } from "./cast-snow.js";
-import { academy } from "./cast-academy.js";
+import { academy, academyAccessories } from "./cast-academy.js";
 import { director } from "./cast-director.js";
 import { refineFace } from "./cast-face.js";
 import * as T from "three";
@@ -16,7 +17,7 @@ export const models = {
     seat: 0.568,
     name: "澜",
     role: "产品负责人",
-    outfit: "晴海 · 海军领格裙",
+    outfit: "墨羽 · 白衬衫与黑百褶裙",
     scale: 1.018,
     turn: -0.24,
     replies: [
@@ -71,7 +72,7 @@ export const models = {
   yuki: {
     name: "雪",
     role: "体验设计师",
-    outfit: "初雪 · 绒绒外套与长裤",
+    outfit: "月汐 · 白狐流云裙",
     scale: 1,
     turn: -0.24,
     reach: 1.19,
@@ -101,7 +102,7 @@ export const models = {
   jin: {
     name: "瑾",
     role: "创意总监",
-    outfit: "夜墨 · 西装短裙与黑丝",
+    outfit: "夜墨 · 西装与包臀短裙",
     source: "yuki",
     scale: 1.075,
     turn: -0.31,
@@ -151,10 +152,14 @@ export async function loadCast(id) {
       } else tint(0x854d5e);
     }
   });
+  if (id === "rui") academyAccessories(vrm);
   if (id === "mei") pairRibbons(vrm);
   if (id === "aki") autumn(vrm);
   if (id === "jin") director(vrm);
-  const tail = id === "yuki" ? snow(vrm) : null;
+  const fox = id === "yuki" ? snow(vrm) : null;
+  const skirt = ["rui", "jin"].includes(id)
+    ? tailoredSkirt(vrm, id === "rui")
+    : null;
   if (["rui", "cha", "jin"].includes(id)) {
     // Tailor the drape on the actual skinned garment. Only touch indices
     // belonging to this primitive, as the source shares position buffers.
@@ -169,8 +174,10 @@ export async function loadCast(id) {
           const y = attr.getY(i) * (id === "cha" ? 1.16 : 1);
           const k =
             (id === "jin"
-              ? T.MathUtils.smoothstep(y, 0.77, 0.83)
-              : T.MathUtils.smoothstep(y, 0.59, 0.68)) *
+              ? T.MathUtils.smoothstep(y, 0.789, 0.846)
+              : id === "rui"
+                ? T.MathUtils.smoothstep(y, 0.694, 0.763)
+                : T.MathUtils.smoothstep(y, 0.59, 0.68)) *
             (1 - T.MathUtils.smoothstep(y, 0.97, 1.03));
           attr.setXYZ(
             i,
@@ -193,25 +200,8 @@ export async function loadCast(id) {
             z + 0.035 * t,
           );
         }
-      } else if (id === "rui" && m.name.includes("Accessory")) {
-        for (const i of indices)
-          attr.setXYZ(
-            i,
-            attr.getX(i) * 0.78,
-            1.31 + (attr.getY(i) - 1.31) * 0.97,
-            attr.getZ(i) - 0.007,
-          );
-      } else if (id === "rui" && m.name.includes("Bottoms")) {
-        for (const i of indices) {
-          const y = attr.getY(i),
-            k = T.MathUtils.clamp((0.953 - y) / 0.205, 0, 1);
-          attr.setXYZ(
-            i,
-            attr.getX(i) * (1 + 0.055 * k),
-            y - k * 0.175,
-            attr.getZ(i) * (1 + 0.035 * k),
-          );
-        }
+      } else if (id === "rui" && /Accessory|Bottoms/.test(m.name)) {
+        o.visible = false;
       }
     });
   }
@@ -231,7 +221,9 @@ export async function loadCast(id) {
     const sit = motion
       ? 1 - T.MathUtils.smoothstep(motion.stand, 0, 1)
       : Number(mode === "desk");
-    tail?.(t, sit, mode);
+    const step = motion?.phase === "walk" ? actor.limbs[0].hip.rotation.x : 0;
+    fox?.(t, sit, mode, step);
+    skirt?.(sit, step);
     const desk = sit > 0,
       talk = mode === "talk";
     const change = mode !== lastMode;
@@ -357,7 +349,7 @@ export async function loadCast(id) {
     }
     for (const c of cloth)
       c.rotation.x =
-        desk && id !== "jin" && id !== "yuki"
+        desk && !skirt && !fox
           ? c.name.endsWith("2")
             ? -0.14
             : c.name.includes("Front")

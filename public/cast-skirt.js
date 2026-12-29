@@ -1,0 +1,72 @@
+import * as T from "three";
+import { mount } from "./cast-fabric.js";
+
+// A garment spanning both legs cannot follow either thigh rigidly. Keep
+// the top ring under the shirt and fit the hem to the current pose.
+export function tailoredSkirt(vrm, pleated) {
+  const base = [],
+    lap = [],
+    stride = [],
+    colors = [],
+    indices = [];
+  const n = 144;
+  for (let i = 0; i <= 18; i++) {
+    const t = i / 18,
+      fall = T.MathUtils.smoothstep(t, 0, 0.6);
+    for (let j = 0; j <= n; j++) {
+      const a = (2 * Math.PI * j) / n,
+        s = Math.sin(a),
+        c = Math.cos(a);
+      const pleat = pleated ? Math.cos(24 * a + 0.35 * t) : 0;
+      const fold = pleat * 0.008 * fall;
+      const w = pleated
+        ? 0.092 + 0.121 * t + fold
+        : 0.096 + 0.073 * fall - 0.015 * t ** 4;
+      const d = pleated
+        ? 0.062 + 0.097 * t + fold
+        : 0.071 + 0.056 * fall - 0.016 * t ** 4;
+      const x = w * s;
+      const y = 1.052 - t * (pleated ? 0.365 : 0.247) + 0.003 * t * pleat;
+      const z = -0.032 + 0.037 * fall - c * d;
+      const k = base.length / 3;
+      base.push(x, y, z);
+      const front = T.MathUtils.smoothstep(c, -0.65, 0.71);
+      const sy =
+        1.052 -
+        t * (0.235 - 0.174 * front) -
+        (pleated ? 0.101 : 0.114) * t ** 6 * front -
+        0.024 * Math.sin(t * Math.PI) * front -
+        (pleated ? 0.046 * s * s * t ** 3 : 0);
+      const ease = pleated ? 0.12 : 0.015;
+      const sz =
+        (pleated ? -0.399 : -0.254) * front + 0.082 * (1 - front) - 0.026 * c;
+      lap.push(-x * ease * t, sy - y, (sz - z) * t ** 1.64);
+      stride.push(
+        0,
+        0,
+        -c * (pleated ? 0.293 : 0.099) * T.MathUtils.smoothstep(t, 0.38, 1),
+      );
+      const shade = 0.84 + 0.16 * c + 0.23 * pleat + 0.09 * Math.sin(3 * a);
+      colors.push(0.015 * shade, 0.016 * shade, 0.026 * shade);
+      if (i && j) indices.push(k - n - 2, k - 1, k, k, k - n - 1, k - n - 2);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(base, 3));
+  geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = [
+    new T.Float32BufferAttribute(lap, 3),
+    new T.Float32BufferAttribute(stride, 3),
+  ];
+  const skirt = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+  );
+  mount(vrm, "hips", new T.Group()).add(skirt);
+  return (sit, step) => {
+    skirt.morphTargetInfluences[0] = sit;
+    skirt.morphTargetInfluences[1] = Math.abs(step);
+  };
+}
