@@ -92,10 +92,7 @@ function syncFullscreen() {
   const on = fullscreen() || fallback;
   $("expand").setAttribute("aria-pressed", String(on));
   icon("expand", on ? "shrink" : "expand", on ? "退出全屏 · Esc" : "界面全屏");
-  host.classList.toggle(
-    "expanded",
-    fallback || host.classList.contains("walking"),
-  );
+  host.classList.toggle("expanded", on || host.classList.contains("walking"));
 }
 document.addEventListener("fullscreenchange", syncFullscreen);
 async function toggleFullscreen() {
@@ -324,12 +321,12 @@ const walk = walkControls({
       height: host.clientHeight,
     };
     drag = undefined;
-    host.classList.add("expanded");
+    syncFullscreen();
     size();
     rebuild();
   },
   exit() {
-    host.classList.toggle("expanded", fallback);
+    syncFullscreen();
     size();
     if (
       host.clientWidth === previous.width &&

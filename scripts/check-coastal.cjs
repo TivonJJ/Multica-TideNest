@@ -172,23 +172,47 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.click("[data-record=cove]");
     await shot("radio");
     await p.click("#closeMix");
+    const checkFullscreen = async (on) => {
+      await p.waitForSelector(`#expand[aria-pressed="${on}"]`);
+      assert.equal(await p.isVisible(".coastalHeader"), !on);
+      assert.equal(await p.isVisible("#sceneSettings"), on);
+      if (!on) return;
+      assert.ok(
+        await p.locator("#viewport").evaluate((host) => {
+          const rect = host.getBoundingClientRect();
+          return (
+            rect.top === 0 &&
+            rect.width === innerWidth &&
+            rect.height === innerHeight
+          );
+        }),
+      );
+      await p.click("#sceneSettings");
+      await p.waitForSelector("#weather:visible");
+      await p.click("#closeMix");
+    };
+    await checkFullscreen(false);
     await p.click("#expand");
     await p.waitForFunction(
       () => document.fullscreenElement === document.documentElement,
     );
-    await p.click("#settingsButton");
-    await p.click("#closeMix");
+    await checkFullscreen(true);
+    await shot("fullscreen");
+    await p.click("#walk");
+    await p.waitForSelector("#walkSettings");
+    await p.click("#leave");
+    await checkFullscreen(true);
     await p.click("#expand");
     await p.waitForFunction(() => !document.fullscreenElement);
+    await checkFullscreen(false);
     await p.evaluate(() => {
       document.documentElement.requestFullscreen = () =>
         Promise.reject(new Error("unsupported"));
     });
     await p.click("#expand");
-    await p.click("#sceneSettings");
-    await p.click("#closeMix");
+    await checkFullscreen(true);
     await p.keyboard.press("Escape");
-    await p.waitForSelector('#expand[aria-pressed="false"]');
+    await checkFullscreen(false);
     await p.keyboard.press("5");
     assert.equal(await p.isVisible("#viewport.walking"), false);
     await p.keyboard.press("i");
@@ -200,6 +224,10 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.keyboard.press("i");
     await p.waitForSelector("#viewport:not(.walking)");
     await p.setViewportSize({ width: 390, height: 844 });
+    await p.click("#expand");
+    await checkFullscreen(true);
+    await p.click("#expand");
+    await checkFullscreen(false);
     await p.click("#studioMix");
     await shot("radio-mobile");
     await tab("audio");
