@@ -56,3 +56,31 @@ test("别墅入口挑高超过五米，露台和两翼都在全景模型内", ()
   assert.ok(bounds.max.x > 10 && bounds.min.x < -10);
   assert.ok(bounds.max.z > 6 && bounds.min.z < -7);
 });
+
+test("所有脸型搭配三种表情均保留左右眼，月牙笑和减少动态时不压缩眼形", async () => {
+  const { choices } = await import("../public/cast.js");
+  const agent = {
+    id: "sample",
+    portrait: 0,
+    state: "idle",
+    work: [],
+    blocked: [],
+  };
+  for (const face of choices.face)
+    for (const expression of choices.expression) {
+      const v = workstation(
+        new T.Group(),
+        { id: agent.id, x: 0, z: 0, side: 1 },
+        { ...defaultStyle(agent), face, expression },
+      );
+      v.agent = agent;
+      assert.equal(v.eyes.length, 2);
+      assert.ok(v.eyes[0].position.x < 0 && v.eyes[1].position.x > 0);
+      const blink = 4.3 * 5 + 0.107 - (v.seed % 17);
+      animate(v, blink, 0.016);
+      if (expression === "crescent") assert.equal(v.eyes[0].scale.y, 1);
+      else assert.ok(v.eyes[0].scale.y < 0.1);
+      animate(v, blink, 0);
+      assert.equal(v.eyes[0].scale.y, 1);
+    }
+});

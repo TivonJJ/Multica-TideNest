@@ -99,6 +99,7 @@ let agents = [],
   busy = false;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let invalidate = true;
+const solo = () => mode === "one" || mode === "face";
 const roster = () => [...agents, ...examples];
 function size() {
   const w = host.clientWidth,
@@ -127,11 +128,14 @@ function size() {
     orbit.update();
     scene.fog.near = distance + 6;
     scene.fog.far = distance + 55;
+  } else if (mode === "face") {
+    const d = Math.max(2.32, 2.38 / span);
+    camera.position.set(0, 1.62, d);
+    camera.lookAt(0, 1.55, 0);
   } else {
-    const distance =
-      mode === "one"
-        ? Math.max(5.25, 2.84 / span)
-        : Math.max(5.6, 11.92 / span);
+    const distance = solo()
+      ? Math.max(5.25, 2.84 / span)
+      : Math.max(5.6, 11.92 / span);
     camera.position.set(0, 1.12 + distance * 0.029, distance);
     camera.lookAt(0, 1.01, 0);
     scene.fog.near = distance + 2;
@@ -147,8 +151,7 @@ function rebuild() {
   house.visible = mode === "house";
   const all = roster();
   const start = Math.max(0, Math.floor(all.indexOf(active) / 6) * 6);
-  const group =
-    mode === "one" ? (active ? [active] : []) : all.slice(start, start + 6);
+  const group = solo() ? (active ? [active] : []) : all.slice(start, start + 6);
   for (const [i, a] of group.entries()) {
     const style = a === active ? draft : currentStyle(a);
     let v;
@@ -173,14 +176,13 @@ function rebuild() {
     v.agent = a;
     actors.push(v);
   }
-  $("title").textContent =
-    mode === "one"
-      ? (active?.name ?? "暂无成员")
-      : (mode === "team" ? "团队合影" : "海滨别墅 · 布局原型") +
-        "　" +
-        (start / 6 + 1) +
-        " / " +
-        Math.max(1, Math.ceil(all.length / 6));
+  $("title").textContent = solo()
+    ? (active?.name ?? "暂无成员")
+    : (mode === "team" ? "团队合影" : "海滨别墅 · 布局原型") +
+      "　" +
+      (start / 6 + 1) +
+      " / " +
+      Math.max(1, Math.ceil(all.length / 6));
   $("tip").textContent =
     mode === "house"
       ? "拖动环绕 · 滚轮缩放 · 双击复位"
@@ -224,7 +226,7 @@ renderer.setAnimationLoop((ms) => {
   invalidate = false;
   for (const v of actors) {
     if (mode !== "house") v.motion.yaw = Math.PI + yaw;
-    animate(v, reduce.matches ? 1 : ms / 1000, 0);
+    animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
     if (mode !== "house") pose(v);
   }
   renderView(mode === "house" ? scene : studio);
@@ -237,6 +239,8 @@ function button(text, onclick) {
   return b;
 }
 const names = {
+  face: "脸型",
+  expression: "表情",
   cut: "发型",
   hair: "发色",
   skin: "肤色",

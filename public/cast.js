@@ -67,7 +67,21 @@ export const founders = [
     0xff9531,
   ],
 ];
+const portraitFaces = [
+  ["heart", "soft"],
+  ["peach", "grin"],
+  ["peach", "soft"],
+  ["heart", "grin"],
+  ["oval", "soft"],
+  ["peach", "crescent"],
+];
 export const labels = {
+  peach: "团子脸",
+  heart: "心形脸",
+  oval: "鹅蛋脸",
+  soft: "浅笑",
+  grin: "开怀",
+  crescent: "月牙笑",
   part: "侧分",
   bob: "短波波",
   wave: "蓬松短发",
@@ -98,7 +112,20 @@ export function appearance({ id, portrait }) {
   if (Number.isInteger(portrait) && founders[portrait]) {
     const [, cut, outfit, accessory, skin, hair, cloth, pants, accent] =
       founders[portrait];
-    return { seed, cut, outfit, accessory, skin, hair, cloth, pants, accent };
+    const [face, expression] = portraitFaces[portrait];
+    return {
+      seed,
+      face,
+      expression,
+      cut,
+      outfit,
+      accessory,
+      skin,
+      hair,
+      cloth,
+      pants,
+      accent,
+    };
   }
   const pick = (slot, pool) => pool[hash(id + "/" + slot) % pool.length];
   const cut = pick("cut", wardrobe.cut);
@@ -110,6 +137,8 @@ export function appearance({ id, portrait }) {
   );
   return {
     seed,
+    face: pick("face", choices.face),
+    expression: pick("expression", choices.expression),
     cut,
     accessory,
     outfit: pick("fit", wardrobe.outfit),
@@ -135,12 +164,16 @@ export const wardrobe = {
 };
 labels.none = "无配饰";
 const slots = Object.keys(wardrobe);
-export const choices = Object.fromEntries(
-  slots.map((slot, i) => [
-    slot,
-    [...new Set([...wardrobe[slot], ...founders.map((p) => p[i + 1])])],
-  ]),
-);
+export const choices = {
+  face: ["peach", "heart", "oval"],
+  expression: ["soft", "grin", "crescent"],
+  ...Object.fromEntries(
+    slots.map((slot, i) => [
+      slot,
+      [...new Set([...wardrobe[slot], ...founders.map((p) => p[i + 1])])],
+    ]),
+  ),
+};
 export function compatible(cut, item) {
   if (["bun", "twins"].includes(cut))
     return !["beret", "phones", "headset"].includes(item);
@@ -149,7 +182,11 @@ export function compatible(cut, item) {
 export function validStyle(style) {
   return (
     !!style &&
-    Object.keys(style).length === slots.length &&
+    Object.keys(style).every((k) => Object.hasOwn(choices, k)) &&
+    (!Object.hasOwn(style, "face") ||
+      (choices.face.includes(style.face) &&
+        choices.expression.includes(style.expression))) &&
+    Object.hasOwn(style, "face") === Object.hasOwn(style, "expression") &&
     slots.every((k) => choices[k].includes(style[k])) &&
     compatible(style.cut, style.accessory)
   );
@@ -162,10 +199,12 @@ export function styleKey(a) {
   return "atm.villa.v1." + a.id;
 }
 export function currentStyle(a) {
-  if (a.localWardrobe) return validStyle(a.style) ? a.style : defaultStyle(a);
+  const defaults = defaultStyle(a);
+  if (a.localWardrobe)
+    return validStyle(a.style) ? { ...defaults, ...a.style } : defaults;
   try {
     const style = JSON.parse(localStorage.getItem(styleKey(a)));
-    if (validStyle(style)) return style;
+    if (validStyle(style)) return { ...defaults, ...style };
   } catch {}
-  return defaultStyle(a);
+  return defaults;
 }

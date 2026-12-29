@@ -254,9 +254,15 @@ body:has(#viewport.expanded) {
     padding: 8px;
   }
 }
-@media (max-width: 370px) {
+@media (max-width: 440px) {
   nav {
-    left: 8px;
+    left: 6px;
     transform: none;
+  }
+}
+
+@media (max-width: 370px) {
+  nav button {
+    padding: 5px 7px;
   }
 }
