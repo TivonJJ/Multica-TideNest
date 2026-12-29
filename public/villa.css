@@ -229,3 +229,34 @@ footer {
     bottom: 0;
   }
 }
+#expand {
+  position: absolute;
+  right: 16px;
+  top: 20px;
+  background: #ffffffe8;
+  color: #126e65;
+  box-shadow: 0 4px 12px #163e4221;
+}
+#viewport.expanded {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 10;
+}
+body:has(#viewport.expanded) {
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  #expand {
+    right: 8px;
+    top: 8px;
+    font-size: 12px;
+    padding: 8px;
+  }
+}
+@media (max-width: 370px) {
+  nav {
+    left: 8px;
+    transform: none;
+  }
+}

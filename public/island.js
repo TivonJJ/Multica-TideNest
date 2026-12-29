@@ -1,3 +1,4 @@
+import { tailor, strand, sculptHair } from "./sculpt.js";
 import { appearance, defaultStyle } from "./cast.js";
 import { motion, activity, legPose } from "./motion.js";
 import * as T from "three";
@@ -114,7 +115,7 @@ const band = new T.TorusGeometry(0.5, 0.049, 8, 36, Math.PI);
 const smile = new T.TorusGeometry(0.5, 0.09, 8, 18, Math.PI * 0.68);
 const round = new T.CylinderGeometry(0.5, 0.5, 1, 40);
 export const shapes = { box, soft, oval, group, mesh, round, plant };
-export function figure(p, id, style) {
+export function figure(p, id, style, portrait = false) {
   const seed = appearance({ id }).seed;
   const {
     skin: tone,
@@ -131,103 +132,192 @@ export function figure(p, id, style) {
   const dark = 0x30202a;
   const hoodie = outfit === "hoodie",
     bib = outfit === "pinafore";
-  soft(spine, cloth, 0, 0.214, 0, 0.486, 0.54, 0.36);
-  oval(spine, cloth, 0, 0.19, 0, 0.524, 0.54, 0.405);
-  soft(spine, pants, 0, 0, 0, 0.46, 0.184, 0.345);
+  const jacket = outfit === "jacket",
+    suit = outfit === "blazer",
+    shirt = outfit === "shirt";
+  const loose = jacket || hoodie,
+    hem = loose ? 0.247 : 0.205;
+  const skirt = bib && accessory === "beret";
+  const warm = 0xf6c381;
+  tailor(spine, cloth, [
+    [loose ? -0.057 : -0.014, 0.001],
+    [loose ? -0.051 : -0.008, hem, 0.174, 0, 0.016, 0.65],
+    [0.018, hem + 0.006, 0.184, 0, 0.023, 0.85],
+    [0.063, hem + 0.018, 0.191, 0, 0.037],
+    [0.081, hem + 0.016, 0.183, 0, 0.032],
+    [0.162, hem + 0.005, 0.181, 0, 0.027],
+    [0.297, 0.227, 0.173, 0, 0.016],
+    [0.374, 0.241, 0.16, 0, 0.009],
+    [0.414, 0.219, 0.15, 0, 0.004, 0.85],
+    [0.457, 0.129, 0.127, 0, 0.003, 0.68],
+    [0.469, 0.001],
+  ]);
+  oval(spine, tone, 0, 0.473, 0, 0.163, 0.247, 0.168);
+  oval(spine, pants, 0, 0.001, 0, 0.456, 0.133, 0.286);
   if (hoodie) {
-    oval(spine, cloth, 0, 0.39, 0.087, 0.62, 0.26, 0.412);
-    soft(spine, cloth, 0, 0.122, -0.197, 0.274, 0.127, 0.046);
-  } else if (bib) {
-    soft(spine, pants, 0, 0.106, -0.152, 0.452, 0.263, 0.122);
-    soft(spine, pants, 0, 0.13, -0.221, 0.19, 0.107, 0.026);
-  } else {
-    soft(spine, ivory, 0, 0.297, -0.179, 0.162, 0.272, 0.048);
-    if (outfit === "shirt") {
-      soft(spine, accent, 0, 0.166, -0.214, 0.116, 0.14, 0.02);
-      soft(spine, ivory, 0, 0.15, -0.227, 0.091, 0.078, 0.012);
-    } else {
-      soft(spine, accent, 0, 0.19, -0.211, 0.026, 0.34, 0.02);
-      if (outfit === "jacket")
-        for (const s of [-1, 1])
-          soft(spine, cloth, s * 0.156, 0.149, -0.18, 0.142, 0.128, 0.062);
-    }
-  }
-  const head = group(spine, 0, 0.717, -0.025);
-  head.scale.setScalar(1.095);
-  oval(head, tone, 0, 0.021, 0, 0.795, 0.724, 0.736);
-  oval(head, hair, 0, 0.144, 0.066, 0.858, 0.674, 0.744);
-  // Swept locks sit above a clear brow line, with a separate back silhouette.
-  const bob = cut === "bob",
-    curl = cut === "curl";
-  oval(
-    head,
-    hair,
-    0,
-    bob ? 0.003 : 0.125,
-    0.189,
-    0.792,
-    bob ? 0.702 : 0.561,
-    0.506,
-  );
-  if (cut === "bun") oval(head, hair, 0, 0.491, 0.164, 0.414, 0.363, 0.399);
-  const splits = cut === "part" || bob || cut === "twins";
-  if (splits) {
+    oval(spine, cloth, 0, 0.393, 0.114, 0.566, 0.296, 0.394);
+    soft(spine, cloth, 0, 0.134, -0.179, 0.32, 0.158, 0.055);
     for (const s of [-1, 1]) {
-      const size = s === -1 ? 0.44 : 0.539;
+      strand(
+        spine,
+        cloth,
+        [
+          [s * 0.163, 0.409, 0.104],
+          [s * 0.16, 0.444, -0.065],
+          [s * 0.093, 0.405, -0.146],
+          [-s * 0.019, 0.37, -0.175],
+        ],
+        0.057,
+        false,
+      );
+      strand(
+        spine,
+        ivory,
+        [
+          [s * 0.089, 0.399, -0.194],
+          [s * 0.079, 0.307, -0.201],
+          [s * 0.095, 0.234, -0.214],
+        ],
+        0.008,
+        false,
+      );
+      oval(spine, warm, s * 0.095, 0.231, -0.213, 0.021, 0.038, 0.021);
+    }
+  } else if (bib) {
+    tailor(spine, pants, [
+      [skirt ? -0.225 : -0.012, 0.001],
+      [
+        skirt ? -0.219 : -0.005,
+        skirt ? 0.289 : 0.235,
+        skirt ? 0.223 : 0.186,
+        0,
+        0.033,
+      ],
+      [0.039, 0.26, 0.215, 0, 0.026],
+      [0.129, 0.247, 0.211, 0, 0.008],
+      [0.149, 0.245, 0.206],
+      [0.157, 0.01],
+    ]);
+    soft(spine, pants, 0, 0.201, -0.179, 0.291, 0.187, 0.057);
+    soft(spine, pants, 0, 0.204, -0.211, 0.154, 0.092, 0.023);
+    if (skirt) {
+      strand(
+        spine,
+        accent,
+        [
+          [-0.143, 0.423, 0],
+          [-0.121, 0.413, -0.144],
+          [0, 0.368, -0.197],
+          [0.142, 0.423, -0.096],
+        ],
+        0.028,
+        false,
+      );
       oval(
-        head,
-        hair,
-        s * 0.215,
-        0.279,
-        -0.214,
-        size,
-        0.195,
-        0.233,
-      ).rotation.z = -s * 0.56;
-      oval(head, hair, s * 0.323, 0.185, -0.139, 0.19, 0.36, 0.245).rotation.z =
-        s * 0.29;
+        spine,
+        accent,
+        0.036,
+        0.321,
+        -0.193,
+        0.054,
+        0.153,
+        0.022,
+      ).rotation.z = 0.38;
     }
   } else {
-    for (let i = -2; i <= 2; i++) {
-      const h = oval(
-        head,
-        hair,
-        i * 0.143,
-        0.324 - 0.061 * Math.abs(i) + 0.023 * Math.cos(i * 3),
-        -0.257 + 0.031 * i * i,
-        curl ? 0.236 : 0.19,
-        curl ? 0.238 : 0.361,
-        0.231,
-      );
-      h.rotation.z = curl ? 0 : -0.84;
-      if (!curl)
-        oval(
-          head,
-          hair,
-          i * 0.142 + 0.049,
-          0.355 - 0.036 * i * i,
-          -0.125,
-          0.186,
-          0.281,
-          0.211,
-        ).rotation.z = -1.04;
-      if (curl)
-        oval(
-          head,
-          hair,
-          i * 0.146,
-          0.399 - 0.037 * i * i,
-          -0.076,
-          0.245,
-          0.24,
-          0.265,
+    if (shirt)
+      for (const s of [-1, 1]) {
+        soft(
+          spine,
+          cloth,
+          s * 0.082,
+          0.389,
+          -0.133,
+          0.107,
+          0.159,
+          0.059,
+        ).rotation.z = s * 0.411;
+      }
+    if (!shirt) {
+      soft(spine, ivory, 0, 0.285, -0.151, 0.173, 0.289, 0.059);
+      for (const s of [-1, 1]) {
+        strand(
+          spine,
+          cloth,
+          [
+            [s * 0.156, 0.433, -0.059],
+            [s * 0.149, 0.365, -0.141],
+            [s * 0.084, 0.237, -0.177],
+            [s * 0.035, 0.152, -0.186],
+          ],
+          suit ? 0.052 : 0.032,
+          false,
         );
+        if (jacket) {
+          soft(spine, cloth, s * 0.143, 0.106, -0.16, 0.14, 0.111, 0.069);
+          soft(spine, cloth, s * 0.143, 0.146, -0.186, 0.15, 0.042, 0.037);
+          oval(spine, warm, s * 0.143, 0.146, -0.209, 0.019, 0.019, 0.011);
+          strand(
+            spine,
+            ivory,
+            [
+              [s * 0.079, 0.264, -0.18],
+              [s * 0.053, 0.128, -0.194],
+              [s * 0.052, -0.024, -0.183],
+            ],
+            0.01,
+            false,
+          );
+        }
+      }
+    } else {
+      tailor(spine, 0x693d2a, [
+        [0.026, 0.197, 0.16],
+        [0.031, 0.218, 0.181],
+        [0.066, 0.219, 0.18],
+        [0.07, 0.201, 0.16],
+      ]);
+      soft(spine, warm, 0, 0.048, -0.188, 0.083, 0.044, 0.018);
+      soft(spine, accent, 0, 0.186, -0.207, 0.097, 0.124, 0.013);
+      soft(spine, ivory, 0, 0.177, -0.219, 0.074, 0.079, 0.01);
     }
+    if (!jacket)
+      for (let i = 0; i < 3; i++)
+        oval(spine, warm, 0, 0.105 + i * 0.059, -0.19, 0.023, 0.023, 0.017);
   }
+  const head = group(spine, 0, 0.794, -0.014);
+  head.scale.setScalar(0.888);
+  // Slightly flattened cheeks and a soft chin, with blush following the surface.
+  tailor(
+    head,
+    tone,
+    [
+      [-0.32, 0.001, 0.001, -0.054, 0, 0.79],
+      [-0.297, 0.13, 0.151, -0.071, 0, 0.85],
+      [-0.253, 0.229, 0.23, -0.055, 0, 0.93],
+      [-0.192, 0.314, 0.287, -0.038],
+      [-0.143, 0.354, 0.315, -0.028],
+      [-0.108, 0.37, 0.33, -0.022],
+      [-0.082, 0.379, 0.34, -0.017],
+      [-0.052, 0.387, 0.35, -0.01],
+      [-0.023, 0.391, 0.358, -0.006],
+      [0.01, 0.394, 0.365],
+      [0.085, 0.393, 0.358],
+      [0.146, 0.382, 0.344, 0, 0, 0.89],
+      [0.223, 0.331, 0.295, 0, 0, 0.71],
+      [0.318, 0.22, 0.192],
+      [0.37, 0.001],
+    ],
+    0,
+    true,
+  );
+  sculptHair(head, hair, cut);
+  if (cut === "bun") oval(head, hair, 0, 0.492, 0.143, 0.438, 0.367, 0.4);
+  oval(head, tone, 0, -0.059, -0.357, 0.047, 0.047, 0.029);
   if (accessory === "beret") {
-    const hat = group(head, 0, 0.421, 0.008);
-    hat.rotation.z = 0.17;
-    oval(hat, accent, 0, 0.011, 0, 0.888, 0.279, 0.772);
+    const hat = group(head, 0, 0.403, 0.008);
+    hat.rotation.z = -0.237;
+    oval(hat, accent, 0, 0.011, 0, 0.934, 0.343, 0.869);
     oval(hat, accent, 0, 0.159, 0, 0.09, 0.073, 0.085);
   }
   const phones = accessory === "phones" || accessory === "headset";
@@ -239,84 +329,68 @@ export function figure(p, id, style) {
   }
   if (accessory === "glasses")
     soft(head, dark, 0, 0.016, -0.39, 0.076, 0.019, 0.017);
-  mesh(
-    head,
-    smile,
-    0x732f30,
-    0,
-    -0.066,
-    -0.35,
-    0.096,
-    0.076,
-    0.107,
-  ).rotation.z = -Math.PI * 0.84;
+  if (bib || jacket) {
+    oval(head, 0x652529, 0, -0.139, -0.346, 0.136, 0.095, 0.026);
+    oval(head, 0xf67569, 0, -0.156, -0.357, 0.085, 0.04, 0.014);
+    oval(head, ivory, 0, -0.112, -0.359, 0.105, 0.024, 0.014);
+  } else
+    mesh(
+      head,
+      smile,
+      0x732f30,
+      0,
+      -0.088,
+      -0.348,
+      0.106,
+      0.086,
+      0.097,
+    ).rotation.z = -Math.PI * 0.84;
   const limbs = [],
     eyes = [];
   for (const s of [-1, 1]) {
-    if (cut === "twins") {
-      oval(
-        head,
-        hair,
-        s * 0.421,
-        0.021,
-        0.174,
-        0.268,
-        0.576,
-        0.269,
-      ).rotation.z = s * 0.19;
-      oval(
-        head,
-        hair,
-        s * 0.435,
-        -0.18,
-        0.195,
-        0.216,
-        0.302,
-        0.215,
-      ).rotation.z = -s * 0.31;
-    }
     if (accessory === "bows") {
       const bow = group(
         head,
         s * (cut === "bun" ? 0.103 : 0.39),
-        cut === "bun" ? 0.378 : 0.265,
-        cut === "bun" ? -0.079 : 0.082,
+        cut === "bun" ? 0.378 : 0.322,
+        cut === "bun" ? -0.079 : 0.012,
       );
       for (const j of [-1, 1])
         oval(bow, accent, j * 0.061, 0, 0, 0.136, 0.109, 0.109).rotation.z =
           j * 0.42;
     }
-    if (bob)
-      oval(
-        head,
-        hair,
-        s * 0.341,
-        0.006,
-        0.013,
-        0.198,
-        0.613,
-        0.396,
-      ).rotation.z = s * 0.085;
     oval(head, tone, s * 0.381, -0.022, -0.036, 0.123, 0.16, 0.104);
-    const eye = group(head, s * 0.148, 0.002, -0.34);
-    eye.rotation.y = -s * 0.392;
+    oval(head, 0xe98362, s * 0.39, -0.034, -0.08, 0.063, 0.082, 0.029);
+    const eye = group(head, s * 0.149, -0.011, -0.336);
+    eye.rotation.y = -s * 0.385;
     eyes.push(eye);
-    oval(eye, dark, 0, 0, 0, 0.096, 0.132, 0.038);
-    oval(eye, 0x884527, 0, -0.028, -0.014, 0.066, 0.057, 0.015);
-    oval(eye, 0xffffff, 0.015, 0.026, -0.018, 0.029, 0.033, 0.012);
-    oval(eye, ivory, -0.017, -0.017, -0.023, 0.013, 0.014, 0.007);
-    oval(head, hair, s * 0.144, 0.112, -0.323, 0.117, 0.029, 0.023).rotation.z =
-      -s * 0.093;
-    oval(
-      head,
-      0xf38473,
-      s * 0.226,
-      -0.082,
-      -0.284,
-      0.101,
-      0.042,
+    oval(eye, 0xffede0, 0, -0.002, 0, 0.131, 0.143, 0.032);
+    oval(eye, dark, 0, 0.003, -0.012, 0.109, 0.143, 0.037);
+    oval(eye, 0x97512a, 0, -0.021, -0.023, 0.093, 0.086, 0.021);
+    oval(eye, 0x271519, 0, 0.016, -0.031, 0.069, 0.091, 0.019);
+    oval(eye, 0xffffff, 0.019, 0.037, -0.042, 0.032, 0.036, 0.014);
+    oval(eye, warm, -0.025, -0.023, -0.034, 0.014, 0.016, 0.01);
+    strand(
+      eye,
+      dark,
+      [
+        [-s * 0.058, 0.036, -0.009],
+        [0, 0.074, -0.012],
+        [s * 0.051, 0.061, -0.008],
+        [s * 0.082, 0.071, -0.003],
+      ],
       0.012,
-    ).rotation.y = -s * 0.68;
+    );
+    strand(
+      head,
+      hair,
+      [
+        [s * 0.075, 0.096, -0.343],
+        [s * 0.147, 0.117, -0.319],
+        [s * 0.222, 0.091, -0.286],
+      ],
+      0.015,
+    );
     if (accessory === "glasses")
       mesh(
         head,
@@ -334,59 +408,188 @@ export function figure(p, id, style) {
       oval(head, accent, s * 0.46, 0.013, 0, 0.123, 0.275, 0.245);
       oval(head, ivory, s * 0.519, 0.013, 0, 0.014, 0.106, 0.102);
     }
+    if (cut === "bob" && !phones)
+      mesh(head, rim, warm, s * 0.38, -0.126, -0.161, 0.083, 0.109, 0.185);
     if (accessory === "studs")
       oval(head, accent, s * 0.399, -0.096, -0.078, 0.063, 0.073, 0.062);
-    if (hoodie)
-      soft(spine, ivory, s * 0.085, 0.312, -0.198, 0.017, 0.168, 0.021);
-    else {
-      soft(
+    if (bib || shirt) {
+      strand(
         spine,
-        bib ? pants : outfit === "shirt" ? accent : cloth,
-        s * 0.104,
-        0.3,
-        -0.196,
-        bib ? 0.062 : outfit === "shirt" ? 0.025 : 0.107,
-        0.242,
-        0.03,
-      ).rotation.z = -s * 0.3;
-      oval(spine, accent, s * 0.106, 0.218, -0.219, 0.036, 0.036, 0.019);
+        bib ? pants : accent,
+        [
+          [s * 0.136, 0.418, 0.024],
+          [s * 0.145, 0.421, -0.116],
+          [s * 0.113, 0.318, -0.177],
+          [s * (bib ? 0.096 : 0.017), 0.239, -0.197],
+        ],
+        bib ? 0.027 : 0.011,
+        false,
+      );
+      if (bib) oval(spine, warm, s * 0.106, 0.263, -0.215, 0.032, 0.032, 0.015);
     }
     const hip = group(body, s * 0.134, 0.545, 0);
-    soft(hip, pants, 0, -0.175, 0, 0.24, 0.438, 0.237);
+    const width = suit ? 0.124 : loose ? 0.14 : 0.13;
+    if (portrait) {
+      const cuff = suit ? 0.129 : loose ? 0.095 : 0.112;
+      const lower = skirt
+        ? [
+            [-0.662, 0.066],
+            [-0.58, 0.071],
+            [-0.48, 0.084],
+            [-0.366, 0.086],
+            [-0.288, 0.087],
+            [-0.179, 0.099],
+            [-0.114, 0.099],
+            [0.025, 0.076],
+          ]
+        : [
+            [-0.611, 0.087],
+            [-0.601, cuff + 0.003, cuff + 0.006, 0, 0.025, 0.78],
+            [-0.556, cuff + 0.004, cuff + 0.008, 0, 0.014],
+            [-0.55, cuff, cuff, 0, 0.024],
+            [-0.528, cuff + 0.016, cuff + 0.019, 0.005, 0.068],
+            [-0.49, cuff + 0.023, cuff + 0.029, 0.006, 0.051],
+            [-0.436, width, width * 1.073, 0, 0.042],
+            [-0.366, width * 0.96, width * 1.08, -0.006, 0.027],
+            [-0.335, width * 0.98, width * 1.046, -0.009, 0.051],
+            [-0.246, width, width * 1.1, 0, 0.026],
+            [-0.129, width * 1.03, width * 1.16, 0, 0.018],
+            [-0.057, width * 1.034, width * 1.19, 0, 0.012, 0.9],
+            [0.013, width * 0.998, width * 1.167, 0, 0.015, 0.81],
+            [0.071, 0.001],
+          ];
+      tailor(hip, skirt ? tone : pants, lower);
+    } else
+      tailor(hip, skirt ? tone : pants, [
+        [-0.42, 0.001],
+        [-0.381, width * 0.86, width * 0.97],
+        [-0.334, width * 0.97, width * 1.04, 0, 0.04],
+        [-0.311, width, width * 1.04, -0.004, 0.054],
+        [-0.25, width * 0.98, width * 1.07, 0, 0.023],
+        [-0.135, width * 1.04, width * 1.14, 0, 0.014],
+        [-0.043, width * 1.024, width * 1.19, 0, 0.026, 0.77],
+        [0.028, width * 0.91, width],
+        [0.071, 0.001],
+      ]);
     if (hoodie || outfit === "jacket") {
-      soft(hip, pants, s * 0.109, -0.226, 0.01, 0.072, 0.176, 0.165);
-      soft(hip, pants, s * 0.133, -0.184, 0.01, 0.059, 0.074, 0.182);
-      oval(hip, accent, s * 0.165, -0.191, 0.01, 0.018, 0.031, 0.033);
+      soft(hip, pants, s * 0.131, -0.226, 0.01, 0.072, 0.176, 0.165);
+      soft(hip, pants, s * 0.154, -0.184, 0.01, 0.059, 0.074, 0.182);
+      oval(hip, accent, s * 0.186, -0.191, 0.01, 0.018, 0.031, 0.033);
     }
     const knee = group(hip, 0, -0.36, 0);
-    soft(knee, pants, 0, -0.139, 0, 0.218, 0.368, 0.227);
-    soft(knee, pants, 0, -0.271, 0, 0.233, 0.087, 0.245);
-    soft(knee, ivory, 0, -0.317, 0, 0.167, 0.111, 0.163);
+    const cuff = skirt ? 0.078 : suit ? 0.122 : loose ? 0.088 : 0.101;
+    if (!portrait)
+      tailor(knee, skirt ? tone : pants, [
+        [-0.291, 0.01],
+        [-0.276, cuff * 0.914, cuff * 0.94],
+        [-0.233, cuff, cuff, 0, 0.018],
+        [-0.209, cuff + 0.018, cuff + 0.022, 0.005, 0.05],
+        [-0.173, cuff + 0.024, cuff + 0.019, 0, 0.056],
+        [-0.087, width * 0.95, width * 1.033, 0, 0.029],
+        [-0.031, width * 0.96, width * 1.02, 0.003, 0.026],
+        [0.004, width * 0.93, width, 0.004, 0.038],
+        [0.059, 0.05, 0.049],
+        [0.06, 0.001],
+      ]);
+    if (!skirt && !portrait)
+      tailor(knee, pants, [
+        [-0.281, 0.01],
+        [-0.275, cuff + 0.008, cuff + 0.01],
+        [-0.23, cuff + 0.01, cuff + 0.014],
+        [-0.221, cuff * 0.94, cuff * 0.94],
+      ]);
+    oval(knee, ivory, 0, -0.309, 0, 0.162, 0.265, 0.179);
     const ankle = group(knee, 0, -0.36, 0);
-    oval(ankle, ivory, 0, 0.014, -0.074, 0.249, 0.169, 0.397);
-    soft(ankle, accent, 0, 0.046, -0.039, 0.252, 0.086, 0.228);
-    for (let j = 0; j < 2; j++)
-      soft(
+    tailor(ankle, ivory, [
+      [-0.065, 0.01, 0.019, -0.068],
+      [-0.061, 0.116, 0.188, -0.067],
+      [-0.043, 0.132, 0.213, -0.068],
+      [-0.014, 0.131, 0.214, -0.068],
+      [0, 0.112, 0.201, -0.068],
+      [0.001, 0.001, 0.001, -0.068],
+    ]);
+    tailor(ankle, ivory, [
+      [-0.023, 0.128, 0.207, -0.068],
+      [0.013, 0.125, 0.2, -0.067],
+      [0.043, 0.12, 0.176, -0.046],
+      [0.098, 0.103, 0.108, 0.001],
+      [0.102, 0.061, 0.081, 0.01],
+      [0.102, 0.001],
+    ]);
+    for (let j = 0; j < 3; j++)
+      strand(
         ankle,
-        ivory,
-        0,
-        0.083 - j * 0.017,
-        -0.121 - j * 0.048,
-        0.139,
-        0.018,
-        0.027,
+        accent,
+        [
+          [-0.062, 0.081 - j * 0.013, -0.081 - j * 0.038],
+          [0, 0.105 - j * 0.016, -0.088 - j * 0.038],
+          [0.062, 0.081 - j * 0.013, -0.081 - j * 0.038],
+        ],
+        0.009,
+        false,
       );
-    oval(ankle, accent, 0, 0.009, -0.245, 0.197, 0.069, 0.087);
-    soft(ankle, ivory, 0, -0.043, -0.069, 0.257, 0.053, 0.406);
-    const shoulder = group(spine, s * 0.282, 0.389, 0);
-    shoulder.rotation.z = s * 0.123;
-    oval(shoulder, cloth, 0, -0.102, 0, 0.192, 0.381, 0.203);
-    const elbow = group(shoulder, 0, -0.269, 0);
-    soft(elbow, cloth, 0, -0.101, 0, 0.164, 0.303, 0.169);
-    soft(elbow, accent, 0, -0.237, 0, 0.152, 0.056, 0.151);
-    const wrist = group(elbow, 0, -0.301, 0);
-    oval(wrist, tone, 0, 0, 0, 0.139, 0.149, 0.159);
-    oval(wrist, tone, -s * 0.054, 0.01, -0.046, 0.064, 0.09, 0.069);
+    oval(
+      ankle,
+      accent,
+      s * 0.112,
+      0.023,
+      -0.033,
+      0.035,
+      0.051,
+      0.183,
+    ).rotation.x = 0.32;
+    strand(
+      ankle,
+      accent,
+      [
+        [-0.109, 0.014, -0.167],
+        [-0.093, 0.01, -0.223],
+        [0, 0.012, -0.266],
+        [0.093, 0.01, -0.223],
+        [0.109, 0.014, -0.167],
+      ],
+      0.016,
+      false,
+    );
+
+    const shoulder = group(spine, s * 0.216, 0.367, 0);
+    shoulder.rotation.z = s * 0.18;
+    tailor(shoulder, cloth, [
+      [-0.32, 0.01],
+      [-0.273, 0.092, 0.097],
+      [-0.237, 0.103, 0.102, 0, 0.051],
+      [-0.18, 0.097, 0.103, 0, 0.013],
+      [-0.079, 0.108, 0.113],
+      [-0.023, 0.105, 0.114],
+      [0.031, 0.091, 0.103],
+      [0.057, 0.066, 0.077],
+      [0.066, 0.001],
+    ]);
+    const elbow = group(shoulder, 0, -0.266, 0);
+    tailor(elbow, cloth, [
+      [-0.262, 0.001],
+      [-0.24, 0.073],
+      [-0.198, 0.082, 0.081, 0, 0.037],
+      [-0.174, 0.101, 0.101, 0, 0.043],
+      [-0.146, 0.092, 0.101, 0.004, 0.052],
+      [-0.104, 0.095, 0.107],
+      [-0.052, 0.099, 0.103, 0, 0.046],
+      [0.009, 0.092, 0.096],
+      [0.06, 0.047],
+      [0.077, 0.001],
+    ]);
+    tailor(elbow, shirt ? ivory : cloth, [
+      [-0.259, 0.061],
+      [-0.249, 0.08],
+      [-0.208, 0.083],
+      [-0.201, 0.069],
+    ]);
+    const wrist = group(elbow, 0, -0.27, 0);
+    oval(wrist, tone, 0, -0.033, 0, 0.132, 0.151, 0.143);
+    if (portrait)
+      for (let j = -1; j <= 1; j++)
+        oval(wrist, tone, s * 0.021, -0.079, j * 0.034, 0.099, 0.071, 0.061);
+    oval(wrist, tone, -s * 0.053, -0.009, -0.049, 0.068, 0.099, 0.071);
     limbs.push({ hip, knee, ankle, shoulder, elbow, wrist });
   }
   return { body, spine, head, limbs, eyes, seed };
@@ -484,7 +687,7 @@ export function animate(v, t, dt) {
           ? -0.23 * Math.sin((Math.PI * age) / 1.1)
           : -0.13;
   }
-  v.head.position.y = 0.757 + 0.005 * Math.sin(phase * 2);
+  v.head.position.y = 0.765 + 0.005 * Math.sin(phase * 2);
   for (const eye of v.eyes) eye.scale.y = phase % 4.3 < 0.13 ? 0.1 : 1;
   v.limbs.forEach(({ hip, knee, ankle, shoulder, elbow, wrist }, i) => {
     const a = gait + i * Math.PI;
