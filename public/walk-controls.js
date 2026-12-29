@@ -7,6 +7,7 @@ import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
   pick,
+  onPlayback,
   openRoom,
   speak,
   simulate,
@@ -25,7 +26,7 @@ export function walkControls({
 }) {
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const audio = villaAudio();
+  const audio = villaAudio(onPlayback);
   const body = visitorBody(scene, house, camera, audio.effect);
   const carry = body.carry;
   function putDown() {
@@ -182,6 +183,8 @@ export function walkControls({
   $("perspective").onclick = () => perspective(!third);
   function nearby(p) {
     if (visit.sports.activity || carry.active || visit.bed >= 0) return;
+    if (Math.abs(p.x + 10.84) < 1.68 && p.z > 0.5 && p.z < 2.9)
+      return ["radio", "选择唱片"];
     if (room(p) === "灵感室") return ["ideas", "讨论灵感"];
     if (Math.abs(p.x - stops.whiteboard.x) >= 1.95) return;
     if (p.z > 6.9 && p.z < 9.19) return ["whiteboard", "查看团队看板"];

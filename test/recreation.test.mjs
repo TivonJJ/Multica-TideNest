@@ -9,11 +9,13 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import { coast } from "../public/coast.js";
 import { beachVisit } from "../public/bay.js";
-import { stops } from "../public/walk.js";
+import { stops, room } from "../public/walk.js";
 import {
   recreation,
   volleyball,
   pools,
+  curb,
+  nearestPool,
   shells,
   shower,
   court,
@@ -21,7 +23,34 @@ import {
 const idle = new Set();
 const { plan, furnish } = coast(new T.Scene());
 
-test("两座水池和球网阻挡步行，池边、花洒、球场和西岸拾取点有路可走", () => {
+test("入口通往椰林大道，行人止于路沿，原泳池不再触发游泳", () => {
+  assert.equal(pools.length, 1);
+  assert.equal(room(stops.avenue), "椰林大道");
+  assert.equal(room(stops.shower), "露天淋浴");
+  assert.ok(plan.clear(stops.entry, stops.avenue));
+  assert.equal(plan.free({ x: 0, z: curb }), false);
+  assert.equal(plan.free({ x: 7.9, z: 11.15 }), false);
+  assert.equal(nearestPool({ x: 0, z: 13.12 }), undefined);
+  assert.equal(recreation(() => {}).use("e", stops.avenue), false);
+});
+test("两条车道方向相反，车流只在路面移动，时间归零恢复原位", () => {
+  const scene = new T.Scene(),
+    villa = coast(scene);
+  const road = scene.getObjectByName("palm-avenue");
+  const cars = road.children.filter((c) => c.name === "avenue-car");
+  const start = cars.map((car) => car.position.clone());
+  assert.equal(new Set(start.map((p) => p.z)).size, 2);
+  villa.update(1);
+  const delta = cars.map((car, i) => car.position.x - start[i].x);
+  assert.ok(delta.some((d) => d > 0) && delta.some((d) => d < 0));
+  cars.forEach((car, i) => {
+    assert.equal(car.position.z, start[i].z);
+    assert.ok(car.position.z > curb && Math.abs(delta[i]) < 6);
+  });
+  villa.update(0);
+  cars.forEach((car, i) => assert.deepEqual(car.position, start[i]));
+});
+test("露台水池和球网阻挡步行，池边、花洒、球场和西岸拾取点有路可走", () => {
   for (const n of [1, 6, 20]) {
     furnish(n);
     for (const obstacle of [...pools, court])
@@ -66,11 +95,11 @@ test("E 拿咖啡、F 喝、R 收放，持杯冲洗自动收起，结束能取�
 });
 test("游泳和加速划水限制在池内，上岸恢复入水前的朝向和位置", () => {
   const s = recreation(() => {});
-  for (const [i, stop] of [stops.pool, stops.terrace].entries()) {
+  for (const stop of [stops.pool, stops.terrace]) {
     const p = { ...stop };
     assert.ok(s.use("e", p));
     const { position, pool } = s.activity;
-    assert.equal(pool, pools[i]);
+    assert.equal(pool, pools[0]);
     const start = position.z;
     s.use("f", p);
     s.advance(p, 0.25, idle);
@@ -166,6 +195,7 @@ test("海边的风浪声在室内静音，随距离增加并封顶", () => {
   assert.equal(surfLevel(), 0);
   assert.equal(surfLevel(stops.entry), 0);
   assert.equal(surfLevel(stops.office), 0);
+  assert.equal(surfLevel(stops.avenue), 0);
   assert.ok(surfLevel(stops.terrace) < surfLevel(stops.beach));
   assert.ok(surfLevel(stops.fishing) > 0.6);
   assert.equal(surfLevel(stops.beach), 1);

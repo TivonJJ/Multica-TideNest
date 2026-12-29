@@ -1,4 +1,5 @@
 import * as T from "three";
+import { turntable } from "./turntable.js";
 import { shapes } from "./island.js";
 import { flowers } from "./pavilion.js";
 import { seatPosition, villaCapacity, doors } from "./walk.js";
@@ -200,21 +201,21 @@ function lounge(p) {
 }
 
 function seaside(p) {
-  soft(p, cream, 0, -0.29, -10.5, 15.88, 0.53, 4.61);
+  soft(p, cream, 1.8, -0.29, -10.5, 19.48, 0.53, 4.61);
   for (let i = 0; i < 11; i++)
     box(
       p,
       i % 2 ? 0xe5b67b : 0xeabe88,
-      0,
+      1.8,
       -0.033,
       -8.46 - i * 0.403,
-      15.8,
+      19.4,
       0.065,
       0.398,
     );
   {
     const s = 1;
-    for (const x of [4.51, 5.81]) {
+    for (const x of [8.1, 9.4]) {
       const bed = group(p, s * x, 0, -11.16);
       bed.rotation.y = -s * 0.15;
       bed.userData.solid = true;
@@ -222,7 +223,7 @@ function seaside(p) {
       soft(bed, cream, 0, 0.316, 0, 0.833, 0.181, 2.08);
       soft(bed, teal, 0, 0.52, 0.648, 0.82, 0.16, 0.79).rotation.x = -0.41;
     }
-    disc(p, oak, s * 6.84, 1.29, -10.93, 0.089, 2.59);
+    disc(p, oak, s * 10.43, 1.29, -10.93, 0.089, 2.59);
     for (let i = 0; i < 12; i++) {
       const g = new T.ConeGeometry(
         1.41,
@@ -233,9 +234,9 @@ function seaside(p) {
         (i * Math.PI) / 6,
         Math.PI / 6,
       );
-      mesh(p, g, i % 2 ? cream : gold, s * 6.84, 2.42, -10.93, 1, 1, 1);
+      mesh(p, g, i % 2 ? cream : gold, s * 10.43, 2.42, -10.93, 1, 1, 1);
     }
-    disc(p, oak, s * 6.84, 2.72, -10.93, 0.15, 0.18);
+    disc(p, oak, s * 10.43, 2.72, -10.93, 0.15, 0.18);
   }
 }
 
@@ -257,9 +258,12 @@ function screen(p, x, y, z, w, h, action, reverse = false) {
   surface.position.set(x, y, z + (reverse ? -0.09 : 0.09));
   if (action) surface.userData.station = action;
   p.add(surface);
-  return (paint) => {
-    paint(canvas.getContext("2d"), canvas.height);
-    map.needsUpdate = true;
+  return {
+    surface,
+    paint(draw) {
+      draw(canvas.getContext("2d"), canvas.height);
+      map.needsUpdate = true;
+    },
   };
 }
 
@@ -314,11 +318,11 @@ function runner(p) {
 function displays(house) {
   const ideas = screen(house, 11.14, 2.47, 0.35, 2.86, 1.57, "ideas");
   const meeting = screen(house, 11.04, 2.142, -7.48, 4.21, 2.16);
-  const tv = screen(house, -10.84, 2.04, 0.362, 2.89, 1.67);
+  const tv = screen(house, -10.84, 2.04, 0.362, 2.89, 1.67, "radio");
   const entry = [house, -4.47, 1.68, 6.49, 3.93, 1.93];
   const board = screen(...entry, "whiteboard");
   const updates = screen(...entry, "activity", true);
-  ideas?.((c, h) => {
+  ideas?.paint((c, h) => {
     c.fillStyle = "#153e47";
     c.fillRect(0, 0, 1024, h);
     c.fillStyle = "#fff3d5";
@@ -369,13 +373,13 @@ function displays(house) {
     c.font = "40px system-ui";
     c.fillText(title === "休息一下" ? "OFF   DUTY" : "STANDBY", 64, 193);
   }
-  tv?.((c, h) => horizon(c, h, "休息一下"));
+  const player = turntable(tv, (c, h) => horizon(c, h, "休息一下"));
   let last;
-  return (
+  function report(
     { counts, todos, todosPartial: partial, activity, partial: limited },
     stale,
     topics = [],
-  ) => {
+  ) {
     const lines = todos
       ?.slice(0, 3)
       .map((t) => t.title || t.identifier || "未命名任务");
@@ -399,7 +403,7 @@ function displays(house) {
     ]);
     if (last === key) return;
     last = key;
-    meeting?.((c, h) => {
+    meeting?.paint((c, h) => {
       if (!topics.length && !stale) return horizon(c, h, "海景会议室");
       c.fillStyle = "#103e48";
       c.fillRect(0, 0, 1024, h);
@@ -437,7 +441,7 @@ function displays(house) {
         line.pop();
       return line.join("") + "…";
     }
-    updates?.((c, h) => {
+    updates?.paint((c, h) => {
       base(c, h, limited ? "部分记录 · 点击查看动态" : "点击查看动态与负责人");
       c.font = "bold 59px system-ui";
       c.fillText("团队动态", 42, 84);
@@ -458,7 +462,7 @@ function displays(house) {
         c.fillText(ellipsis(c, title, 640), 335, y);
       });
     });
-    board?.((c, h) => {
+    board?.paint((c, h) => {
       base(c, h, "点击查看待办、动态与执行榜");
       c.font = "bold 59px system-ui";
       c.fillText(
@@ -497,7 +501,8 @@ function displays(house) {
         c.textAlign = "left";
       });
     });
-  };
+  }
+  return { report, player };
 }
 export function interiors(p) {
   const slide = partitions(p);
@@ -535,9 +540,12 @@ export function interiors(p) {
       oval(bird, cream, 0, 0.071, 0.24 * s, 0.208, 0.067, 0.539).rotation.x =
         -s * 0.32;
   }
+  const { report, player } = displays(p);
   return {
-    report: displays(p),
+    report,
+    play: player?.play,
     update(t, position, walkers) {
+      player?.tick(t);
       slide(position, walkers);
       flock.position.set(Math.sin(0.16 * t) * 12, 0.43 * Math.sin(t * 0.84), 0);
       flock.children.forEach((bird, i) => {

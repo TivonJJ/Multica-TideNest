@@ -280,8 +280,16 @@ const social = socialControls({
 });
 let previous,
   layoutChanged = false;
+function openRoom(id) {
+  if (id === "radio") $(walk.active ? "soundButton" : "studioMix").click();
+  else rooms.open(id);
+}
 const walk = walkControls({
-  openRoom: rooms.open,
+  onPlayback(track, progress) {
+    villa.play(track, progress);
+    invalidate = true;
+  },
+  openRoom,
   speak: reports.speak,
   simulate: reports.simulate,
   pick: (e) => picking.click(e),
@@ -374,7 +382,7 @@ bindPreferences();
 for (const id of ["walkSky", "walkSettings", "soundButton"])
   $(id).addEventListener("click", () => walk.forTalk());
 const picking = villaPicking({
-  openRoom: rooms.open,
+  openRoom,
   host,
   scene,
   camera,

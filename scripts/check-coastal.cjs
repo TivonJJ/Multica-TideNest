@@ -169,7 +169,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.click("#closeMix");
     await p.keyboard.press("m");
     await p.waitForSelector("#radio:visible");
-    await p.selectOption("#station", "cove");
+    await p.click("[data-record=cove]");
     await shot("radio");
     await p.click("#closeMix");
     await p.click("#expand");

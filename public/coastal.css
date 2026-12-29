@@ -502,28 +502,69 @@ html:not(.home) #panelToggle,
 :is(#mix, #sounds) #radio {
   text-align: center;
 }
-:is(#mix, #sounds) #station {
-  width: 100%;
-  margin: 15px auto;
-}
 :is(#mix, #sounds) #listen {
   min-width: 130px;
   border-radius: 24px;
 }
-:is(#mix, #sounds) #radio:before {
-  content: "";
+
+.recordShelf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 6px 0 22px;
+}
+:is(#mix, #sounds) .recordShelf button {
+  padding: 12px 4px 9px;
+  font-size: 15px;
+}
+:is(#mix, #sounds) .recordShelf small {
+  color: inherit;
+  opacity: 0.88;
+}
+.recordShelf span {
+  --label: #df6843;
+  --ring: #ffcb70;
   display: block;
-  width: 102px;
-  height: 102px;
+  width: min(92px, 21vw);
+  aspect-ratio: 1;
   border-radius: 50%;
-  margin: 5px auto 0;
+  margin: 0 auto 10px;
   background:
-    radial-gradient(circle, #fff8df 0 5%, #ffb563 6% 28%, transparent 29%),
-    repeating-radial-gradient(circle, #ffffff17 0 1px, transparent 2px 4px),
-    conic-gradient(#154744, #477873, #123e3a, #649a8d, #154744);
+    radial-gradient(circle at 50% 37%, #fff5bf 0 3%, transparent 4%),
+    radial-gradient(
+      circle,
+      #132131 0 3%,
+      var(--label) 4% 19%,
+      var(--ring) 20% 24%,
+      transparent 25%
+    ),
+    repeating-radial-gradient(circle, #ffffff18 0 1px, transparent 1px 3px),
+    conic-gradient(
+      #0d1c28,
+      #506272,
+      #101523,
+      #101523,
+      #506272,
+      #0d1c28,
+      #0d1c28
+    );
   box-shadow:
-    0 6px 0 #133732,
-    0 10px 16px #0e2c3360;
+    0 3px 0 #17293d,
+    0 5px 9px #112b3433;
+}
+[data-record="cove"] span {
+  --label: #2187ac;
+  --ring: #72e6cd;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #radio:not([data-playing=""])[data-playing] [aria-pressed="true"] span {
+    animation: vinyl-spin 1.8s linear infinite;
+  }
+}
+@keyframes vinyl-spin {
+  to {
+    rotate: 360deg;
+  }
 }
 .skySwatch {
   position: relative;

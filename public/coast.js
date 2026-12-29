@@ -1,5 +1,6 @@
 import { climate } from "./climate.js";
 import { wildlife } from "./wildlife.js";
+import { avenue } from "./avenue.js";
 import { resort } from "./resort.js";
 import { beachscape } from "./beach.js";
 import { resident, conference } from "./villa-life.js";
@@ -163,7 +164,6 @@ export function coast(scene) {
     [9.9, -33],
     [1.92, -37.94],
     [-40, -14],
-    [6, 32],
   ]) {
     const boat = group(scene, x, -0.52, z);
     if (x < -30) boat.rotation.y = Math.PI / 2;
@@ -227,6 +227,7 @@ export function coast(scene) {
       0.417,
     );
   const house = group(scene, 0, 0, 0);
+  const traffic = avenue(house, land);
   const water = resort(house, land);
   const creatures = wildlife(land);
   creatures(0);
@@ -333,6 +334,7 @@ export function coast(scene) {
     sea.position.y = -0.64 + (swell - 1) * Math.sin(t * 1.8) * 0.044;
     creatures(t || 6);
     water(t);
+    traffic(t);
     rooms.update(t, position, walkers);
     ripples.position.x = Math.sin(t * 0.43) * 0.31;
     boats.forEach((boat, i) => {
@@ -348,6 +350,7 @@ export function coast(scene) {
     swivelChairs,
     update,
     report: rooms.report,
+    play: rooms.play,
   };
 }
 export function seated(p, a, index, style) {

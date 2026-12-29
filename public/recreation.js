@@ -1,10 +1,8 @@
 // The walking graph ends at pool coping. Activity coordinates are independent
 // of the saved approach so every exit (including a new route) lands on dry ground.
-export const pools = [
-  { x: 0, z: 13.12, w: 10.4, d: 5.36 },
-  { x: 0, z: -12.54, w: 6.72, d: 4.12 },
-];
-export const shower = { x: -7.56, z: 12.96 };
+export const curb = 12.85;
+export const pools = [{ x: 0, z: -12.54, w: 6.72, d: 4.12 }];
+export const shower = { x: 4.94, z: -11.06 };
 export const court = {
   x: 0,
   z: -20.75,
@@ -21,8 +19,8 @@ export const shells = [
   { x: -20.53, z: -4.35, name: "珍珠贝", color: 0xf5c2d5 },
 ];
 export const destinations = {
-  pool: { x: 0, z: 9.58, yaw: Math.PI, pitch: -0.35 },
-  shower: { x: -6.5, z: 12.96, yaw: Math.PI / 2, pitch: 0.04 },
+  pool: { x: 0.5, z: -9.63, yaw: 0.17, pitch: -0.35 },
+  shower: { x: shower.x + 1.06, z: shower.z, yaw: Math.PI / 2, pitch: 0.04 },
   volley: { x: 2.8, z: -18.1, yaw: 0.81, pitch: -0.1 },
   reef: { x: -20.15, z: -14.5, yaw: Math.PI / 2, pitch: -0.73 },
   fishing: { ...pier },
