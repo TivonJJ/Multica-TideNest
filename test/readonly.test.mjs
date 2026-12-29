@@ -85,6 +85,7 @@ test(
       bin,
       `#!/usr/bin/env node
  const args=process.argv.slice(2);
+ if(args.shift()!=="--profile"||args.shift()!=="fixture")process.exit(1);
  const key=args.slice(0,2).join(" ");
  if(process.env.SESSION_SECRET||process.env.ADMIN_PASSWORD_HASH||require("node:fs").existsSync(__dirname+"/fail")){
  console.error("SYNTHETIC_VALUE");process.exit(1);
@@ -109,6 +110,7 @@ test(
         PORT: "0",
         POLL_SECONDS: "1",
         MULTICA_BIN: bin,
+        MULTICA_PROFILE: "fixture",
         SESSION_SECRET: password,
         ADMIN_PASSWORD_HASH: hashPassword(password),
         ACK_FILE: join(dir, "acks"),
@@ -161,3 +163,30 @@ test(
     assert.doesNotMatch(logs + JSON.stringify(stale), /SYNTHETIC_VALUE/);
   },
 );
+
+test("汇总页只输出数值，忽略名称、原始响应和异常字段", async () => {
+  const { report } = await import("../scripts/workspace-report.mjs");
+  const html = report({
+    mode: "read-only",
+    agents: 7,
+    runtimes: 4,
+    schedules: 8,
+    blocked: { count: 3, partial: true },
+    in_review: { count: 0 },
+    sample: {
+      runs: 12,
+      started: 6,
+      completed: 10,
+      hasStatus: true,
+      name: "SYNTHETIC_VALUE",
+    },
+    raw: "SYNTHETIC_VALUE",
+  });
+  assert.match(html, /6 \/ 12/);
+  assert.match(html, /3⁺/);
+  assert.doesNotMatch(html, /SYNTHETIC_VALUE|<script/i);
+  assert.match(
+    report({ mode: "demo", agents: "<input>", blocked: {}, in_review: {} }),
+    /没有可供抽查/,
+  );
+});

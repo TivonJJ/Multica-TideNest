@@ -66,6 +66,8 @@ export function allowed(args) {
 export function reader(env = process.env) {
   const bin = env.MULTICA_BIN || (existsSync(desktop) ? desktop : "multica");
   const workspace = env.MULTICA_WORKSPACE_ID;
+  const profile = env.MULTICA_PROFILE;
+  const prefix = profile ? ["--profile", profile] : [];
   const childEnv = Object.fromEntries(
     Object.entries(env).filter(([key]) =>
       /^(?:PATH|HOME|USER|LANG|TMPDIR|XDG_CONFIG_HOME|MULTICA_(?:WORKSPACE_ID|SERVER_URL|PROFILE|API_KEY|TOKEN)|HTTPS?_PROXY|NO_PROXY|SSL_CERT_FILE)$/i.test(
@@ -74,11 +76,15 @@ export function reader(env = process.env) {
     ),
   );
   return async (args) => {
-    if (!allowed(args) || (workspace && !id(workspace)))
+    if (
+      !allowed(args) ||
+      (workspace && !id(workspace)) ||
+      (profile && !id(profile))
+    )
       throw Error("拒绝非只读命令或无效参数");
     let stdout;
     try {
-      ({ stdout } = await run(bin, [...args, "--output", "json"], {
+      ({ stdout } = await run(bin, [...prefix, ...args, "--output", "json"], {
         env: childEnv,
         maxBuffer: 64 * 1024 * 1024,
         timeout: 60000,
@@ -86,6 +92,8 @@ export function reader(env = process.env) {
       }));
     } catch (e) {
       if (e.code === "ENOENT") throw Error("未找到 Multica CLI");
+      if (/no server configured/i.test(e.stderr ?? ""))
+        throw Error("当前 CLI 配置未指定服务器，请检查 MULTICA_PROFILE");
       if (e.killed) throw Error("Multica 读取超时");
       if (
         /not logged in|unauthorized|authentication required|please log in|multica login/i.test(
