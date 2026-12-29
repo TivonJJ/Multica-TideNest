@@ -1317,3 +1317,238 @@ body:has(#talk[open]) {
     padding: 6px;
   }
 }
+#villaTools {
+  margin: 14px 0;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#villaTools button {
+  flex: auto;
+  font-size: 13px;
+  padding: 8px 9px;
+  color: #176357;
+  background: #e6f0e7;
+}
+#names button.calling::before {
+  content: "!";
+  background: #ffcb71;
+  color: #64350a;
+  font-weight: 900;
+  padding: 0 5px;
+  border-radius: 50%;
+  margin-right: 3px;
+}
+#names button.delivered::before {
+  content: "✓";
+  background: #85f3d8;
+  color: #11413c;
+}
+.sheet,
+.meetingCard {
+  width: min(430px, 94vw);
+  max-height: 86dvh;
+  overflow: auto;
+  background: #fffcf5;
+  color: #143f3a;
+  border: 1px solid #ffffff80;
+  border-radius: 24px;
+  box-shadow: 0 18px 68px #072c3240;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+.sheet::backdrop {
+  background: #08282c60;
+  backdrop-filter: blur(4px);
+}
+.sheet h2,
+.meetingCard h2 {
+  margin: 0 0 16px;
+  font-size: 21px;
+  letter-spacing: 0.02em;
+}
+.sheet label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+.sheet input[type="checkbox"] {
+  accent-color: #127266;
+  width: 17px;
+  height: 17px;
+}
+.sheet input:not([type]),
+.meetingCard input,
+.meetingCard textarea {
+  border-radius: 12px;
+  padding: 12px;
+  color: #143f3a;
+  background: #fffefa;
+  font: inherit;
+  width: 100%;
+  border: 1px solid #b7cfc5;
+}
+.shut {
+  float: right;
+  background: transparent;
+  color: #336c65;
+}
+.sheet .primary,
+.meetingCard #conferenceAsk {
+  background: #156b60;
+  color: white;
+}
+.sheet .primary {
+  width: 100%;
+  margin: 12px 0;
+}
+#guests,
+#turns {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+#guests label {
+  margin: 0;
+  padding: 6px;
+  background: #eef2e9;
+  border-radius: 10px;
+  gap: 4px;
+}
+#reportList {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  max-height: 42vh;
+  overflow: auto;
+}
+#reportList button {
+  text-align: left;
+}
+#lastMinutes,
+#taskStatus,
+#reportText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#lastMinutes {
+  font: inherit;
+  max-height: 21dvh;
+  overflow: auto;
+}
+#reportText {
+  background: #133232aa;
+  color: #ffdfa5;
+  border-radius: 14px;
+  padding: 12px;
+  max-height: 15dvh;
+  overflow: auto;
+}
+.prompts,
+.talkBar {
+  flex-wrap: wrap;
+}
+.exchange {
+  overflow: auto;
+}
+#viewport.inSession {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 19;
+}
+#viewport.inSession > :not(canvas) {
+  visibility: hidden;
+}
+#roundtable {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: linear-gradient(90deg, transparent 40%, #102c3255);
+  padding: 0;
+}
+#roundtable::backdrop {
+  background: transparent;
+}
+.meetingCard {
+  position: absolute;
+  right: 3%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(380px, 40vw);
+  background: #fffdf3ec;
+  backdrop-filter: blur(16px);
+  max-height: 94dvh;
+}
+.meetingCard small {
+  margin: 8px 0 16px;
+  color: #49736f;
+}
+.meetingCard .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.meetingCard .row button {
+  flex: auto;
+  padding: 8px;
+}
+.meetingCard textarea {
+  margin: 14px 0 6px;
+  resize: vertical;
+}
+.meetingCard input {
+  margin-bottom: 8px;
+}
+#floorName {
+  display: block;
+  margin: 14px 0 4px;
+}
+#statement {
+  margin: 0 0 14px;
+  color: #37756c;
+}
+#turns button {
+  padding: 6px 10px;
+  border-radius: 22px;
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .meetingCard {
+    width: 96%;
+    top: auto;
+    bottom: 1.5%;
+    right: 2%;
+    transform: none;
+    max-height: 53dvh;
+    padding: 16px;
+  }
+  .talkBar {
+    gap: 6px;
+    font-size: 12px;
+  }
+}
+#chirp {
+  pointer-events: auto;
+  cursor: pointer;
+  max-width: 164px;
+}
+#floorPin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 3px 11px;
+  border-radius: 18px;
+  background: #106450ed;
+  color: #fff7de;
+  max-width: 22vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 3px 16px #12293050;
+}
+#floorPin::before {
+  content: "●";
+  color: #a6ffcf;
+  margin-right: 6px;
+}

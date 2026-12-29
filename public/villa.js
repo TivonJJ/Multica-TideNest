@@ -1,3 +1,8 @@
+import { ground } from "./bay.js";
+import { roundtable } from "./roundtable.js";
+import { followUp } from "./follow-up.js";
+import { briefings } from "./briefings.js";
+import { skyControls } from "./climate.js";
 import { dialogueView } from "./dialogue-view.js";
 import { conversation } from "./conversation.js";
 import { villaPicking } from "./picking.js";
@@ -52,7 +57,11 @@ function expand(on) {
 }
 $("expand").onclick = () => expand(!host.classList.contains("expanded"));
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("talk").open && !walk.active && !$("mix").open)
+  if (
+    e.key === "Escape" &&
+    !document.querySelector("dialog[open]") &&
+    !walk.active
+  )
     expand(false);
 });
 const studio = photoStudio();
@@ -116,6 +125,10 @@ const solo = () => mode === "one" || mode === "face";
 const roster = () => [...agents, ...examples];
 const inVilla = () => mode === "house" || walk.active;
 const life = routines(plan);
+const skies = skyControls(villa.climateModel, () => {
+  renderer.shadowMap.needsUpdate = true;
+  invalidate = true;
+});
 const visitorStyle = () =>
   active === visitorProfile ? draft : currentStyle(visitorProfile);
 const closeUp = dialogueView({
@@ -131,7 +144,16 @@ const closeUp = dialogueView({
   redraw: () => (invalidate = true),
   resize: size,
 });
+let tasksEnabled = false;
+const available = () => connected && !stale;
+const assign = followUp({
+  enabled: () => available() && tasksEnabled,
+  roster,
+  record: (...args) => meeting.created(...args),
+});
 const talk = conversation({
+  assign,
+  quote: (...args) => meeting.quote(...args),
   view: closeUp,
   roster,
   available: () => connected && !stale,
@@ -139,8 +161,14 @@ const talk = conversation({
 });
 $("contact").onclick = () =>
   talk.open(active === visitorProfile ? undefined : active?.id);
+const reports = briefings({
+  plan,
+  open: talk.open,
+  pause: () => walk.forTalk(),
+  redraw: () => (invalidate = true),
+});
 const social = socialControls({
-  onTalk: talk.open,
+  onTalk: reports.speak,
   plan,
   visitorStyle,
   onGrab: (v) => walk.grab(v),
@@ -155,6 +183,8 @@ const social = socialControls({
 let previous,
   layoutChanged = false;
 const walk = walkControls({
+  speak: reports.speak,
+  simulate: reports.simulate,
   pick: (e) => picking.click(e),
   plan,
   canvas,
@@ -211,6 +241,33 @@ const walk = walkControls({
     previous = null;
   },
 });
+function renderBoard() {
+  const display = meeting.session
+    ? [meeting.session.title, "发言 · " + (meeting.speaker ?? "等待成员")]
+    : topics;
+  villa.report(agents, !available(), display);
+}
+const meeting = roundtable({
+  actors: () => actors,
+  available,
+  assign,
+  host,
+  scene,
+  renderer,
+  reduce,
+  prepare() {
+    walk.forTalk();
+    if (!inVilla()) view("house");
+  },
+  visitor: () => walk.visitorRoot,
+  ask: (id, title) => talk.open(id, null, title),
+  renderBoard,
+  redraw: () => (invalidate = true),
+});
+$("skyLabel").addEventListener("click", () => {
+  if (!inVilla()) view("house");
+});
+$("walkSky").addEventListener("click", () => walk.forTalk());
 const picking = villaPicking({
   host,
   scene,
@@ -220,7 +277,7 @@ const picking = villaPicking({
   actors: () => actors,
   inVilla,
   solo,
-  talk: talk.open,
+  talk: reports.speak,
   redraw: () => (invalidate = true),
 });
 function size() {
@@ -272,7 +329,7 @@ function size() {
   invalidate = true;
 }
 new ResizeObserver(() => {
-  if (closeUp.active) {
+  if (closeUp.active || meeting.session) {
     invalidate = true;
     return;
   }
@@ -300,6 +357,7 @@ function rebuild() {
   (inVilla() ? scene : studio).add(people);
   actors = [];
   house.visible = inVilla();
+  skies.enter(inVilla());
   house.getObjectByName("canopy").visible = walk.active && !walk.inspecting;
   const all = roster();
   const limit = inVilla() ? Math.min(Number(capacity.value), villaCapacity) : 6;
@@ -329,7 +387,7 @@ function rebuild() {
       walk.layoutChanged();
       layoutChanged = previousActors.some((v) => v.stationKey);
     }
-    villa.report(agents, stale || !connected, topics);
+    renderBoard();
   }
   for (const [i, a] of group.entries()) {
     const style = a === active ? draft : currentStyle(a);
@@ -419,10 +477,23 @@ renderer.setAnimationLoop((ms) => {
   )
     return;
   const dt = Math.min(0.12, (ms - last) / 1000);
-  if (inVilla() && !closeUp.active) {
-    life.update(actors, meetings, dt, {
+  if (
+    inVilla() &&
+    !closeUp.active &&
+    !walk.inspecting &&
+    !social.menu &&
+    !social.stage
+  ) {
+    life.update(actors, meeting.session ? [meeting.session] : meetings, dt, {
       reduced: reduce.matches,
       layout: layoutChanged,
+      wet: skies.wet,
+      report: reports.update(
+        actors,
+        meeting.session ? null : walk.position,
+        available() && !walk.carriedId,
+        meetings,
+      ),
       stale: stale || !connected,
       focus: social.focus ?? walk.seeking,
     });
@@ -445,6 +516,7 @@ renderer.setAnimationLoop((ms) => {
     if (!inVilla()) v.motion.yaw = Math.PI + yaw;
     animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
     if (!inVilla()) pose(v);
+    else v.body.position.y += ground(v.motion.z, v.motion.x);
   }
   if (closeUp.active) {
     closeUp.draw(ms);
@@ -453,6 +525,10 @@ renderer.setAnimationLoop((ms) => {
   if (inVilla()) {
     social.update(walk.canGreet, dt);
     villa.swivelChairs(actors);
+  }
+  if (meeting.session) {
+    meeting.draw(ms);
+    return;
   }
   const stage = social.stage;
   picking.frame(!stage && !walk.inspecting && !social.menu, walk.carriedId);
@@ -670,6 +746,7 @@ const events = new EventSource("/api/events");
 events.onerror = () => {
   connected = false;
   talk.sync(false);
+  meeting.sync();
   if (inVilla()) {
     villa.report(agents, true, topics);
     invalidate = true;
@@ -678,6 +755,7 @@ events.onerror = () => {
 };
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
+  reports.sync(data, !connected || stale);
   walk.snapshot(data, !connected || stale);
   meetings = data.meetings ?? [];
   topics = meetings
@@ -714,5 +792,12 @@ events.onmessage = (e) => {
     $("members").value = member.id;
     rebuild();
   }
-  talk.sync(!!data.chatEnabled);
+  tasksEnabled = !!(
+    data.tasksEnabled &&
+    data.sandbox &&
+    data.chatEnabled &&
+    !data.demo
+  );
+  talk.sync(!!data.chatEnabled, data.issues ?? []);
+  meeting.sync();
 };

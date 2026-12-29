@@ -43,6 +43,7 @@ export const breaks = [
   place("sea", "sea", 2.32, -9.13, 0, -0.69, 1.05, true),
 ];
 export const labels = {
+  report: "当面汇报",
   desk: "工位",
   meeting: "开会",
   coffee: "喝咖啡",
@@ -103,6 +104,11 @@ function advance(m, dt) {
     d = distance(m, next);
   if (d < 0.001) {
     if (m.path.length === 1) {
+      const remaining = angleDelta(m.goal.yaw - m.yaw);
+      if (Math.abs(remaining) > 0.04) {
+        m.yaw += remaining * Math.min(1, dt * 11);
+        return;
+      }
       m.yaw = m.goal.yaw;
       if (!m.goal.standing && m.stand > 0) {
         m.stand = Math.max(0, m.stand - dt / 0.4);
@@ -118,7 +124,11 @@ function advance(m, dt) {
   }
   m.phase = "walk";
   m.stand = 1;
-  const step = Math.min(d, dt * 1.68);
+  const turn = angleDelta(faceAngle(m, next) - m.yaw);
+  const step = Math.min(
+    d,
+    dt * 1.68 * (1 - 0.48 * Math.min(1, Math.abs(turn) / Math.PI)),
+  );
   m.yaw += angleDelta(faceAngle(m, next) - m.yaw) * Math.min(1, dt * 13);
   m.x += ((next.x - m.x) * step) / d;
   m.z += ((next.z - m.z) * step) / d;
@@ -170,7 +180,14 @@ export function routines(plan) {
     actors,
     meetings,
     dt,
-    { reduced = false, stale = false, layout = false, focus } = {},
+    {
+      reduced = false,
+      stale = false,
+      layout = false,
+      wet = false,
+      report,
+      focus,
+    } = {},
   ) {
     time += dt;
     const present = new Map(actors.map((v) => [v.agent.id, v]));
@@ -205,6 +222,8 @@ export function routines(plan) {
         reduced ||
         attending.has(id) ||
         !canRest(v.agent) ||
+        id === report?.id ||
+        (wet && pause.spot.phase === "sea") ||
         time >= pause.until
       )
         rest.delete(id);
@@ -220,6 +239,7 @@ export function routines(plan) {
           !canRest(a) ||
           attending.has(a.id) ||
           rest.has(a.id) ||
+          a.id === report?.id ||
           a.id === focus ||
           a.trial
         )
@@ -229,7 +249,7 @@ export function routines(plan) {
             ? breaks[1]
             : breaks
                 .map((_, n) => breaks[(destination + n) % breaks.length])
-                .find((p) => !occupied.has(p));
+                .find((p) => !(wet && p.phase === "sea") && !occupied.has(p));
         if (!spot || occupied.has(spot)) continue;
         rest.set(a.id, { spot, until: time + 31 });
         destination++;
@@ -241,7 +261,16 @@ export function routines(plan) {
     for (const v of actors) {
       const m = v.motion,
         id = v.agent.id;
-      const to = attending.get(id) ?? rest.get(id)?.spot ?? m.desk;
+      const calling =
+        report?.id === id &&
+        !attending.has(id) &&
+        !stale &&
+        v.agent.state !== "offline" &&
+        !v.agent.work.length;
+      const to =
+        attending.get(id) ??
+        (calling ? report.place : rest.get(id)?.spot) ??
+        m.desk;
       if (reduced || layout || v.agent.state === "offline") {
         settle(m, to);
       } else if (m.goal.key !== to.key) {

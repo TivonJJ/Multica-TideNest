@@ -43,6 +43,7 @@ const path = require("node:path");
             : body.op === "history"
               ? {
                   active,
+                  replyTo: active ? "mock" : null,
                   messages: active
                     ? [
                         { role: "user", content: "请说明阻塞原因" },
@@ -50,7 +51,7 @@ const path = require("node:path");
                       ]
                     : [],
                 }
-              : { sent: true },
+              : { sent: true, receipt: "mock" },
       });
     });
     // Use real meshes with deterministic locations in the DEMO page only.
@@ -227,6 +228,8 @@ window.fixture = {
       assert.ok((await p.innerText("#chirp")).includes(cry));
       if (kind === "cat") {
         assert.deepEqual(await p.evaluate(() => window.sounds), []);
+        await p.click("#chirp");
+        assert.match(await p.innerText("#chirp"), /♥/);
         await p.click("#studioMix");
         await p.check("#effects");
         await p.click("#closeMix");

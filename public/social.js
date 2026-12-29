@@ -323,7 +323,15 @@ export function socialControls({
     }
     for (const v of getActors()) {
       const reaction = v === current ? action : null;
-      reactFace(v.head, expressionFor(reaction));
+      const mood =
+        v.notice === "done"
+          ? "joy"
+          : v.motion.phase === "coffee"
+            ? "smile"
+            : v.agent.blocked.length && !v.agent.work.length
+              ? "worried"
+              : null;
+      reactFace(v.head, reaction ? expressionFor(reaction) : mood);
       if (v.turn || v === current || v.gesturing) {
         pose(
           v,

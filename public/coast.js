@@ -1,3 +1,4 @@
+import { climate } from "./climate.js";
 import { wildlife } from "./wildlife.js";
 import { resort } from "./resort.js";
 import { beachscape } from "./beach.js";
@@ -17,6 +18,7 @@ const cylinder = (p, c, x, y, z, w, h, d = w) =>
 export function palm(parent, x, z, k) {
   const p = group(parent, x, 0, z);
   p.scale.setScalar(k);
+  p.userData.palm = true;
   for (let i = 0; i < 12; i++)
     cylinder(
       p,
@@ -70,7 +72,8 @@ export function coast(scene) {
       }),
     ),
   );
-  scene.add(new T.HemisphereLight(0xfdf7ef, 0xfbd4b3, 1.57));
+  const hemi = new T.HemisphereLight(0xfdf7ef, 0xfbd4b3, 1.57);
+  scene.add(hemi);
   const sun = new T.DirectionalLight(0xfff0d2, 1.83);
   sun.position.set(-13, 23, 8);
   sun.castShadow = true;
@@ -317,18 +320,35 @@ export function coast(scene) {
     return true;
   }
   furnish(6);
+  const palms = [];
+  land.traverse((o) => {
+    if (o.userData.palm) palms.push(o);
+  });
+  const climateModel = climate({ scene, sky, sun, hemi, fill, sea, palms });
+  climateModel.set("day", "clear");
   function update(t, position, walkers) {
-    waves(t);
+    climateModel.tick(t);
+    const swell = climateModel.storm ? 2 : 1;
+    waves(t * swell);
+    sea.position.y = -0.64 + (swell - 1) * Math.sin(t * 1.8) * 0.044;
     creatures(t || 6);
     water(t);
     rooms.update(t, position, walkers);
     ripples.position.x = Math.sin(t * 0.43) * 0.31;
     boats.forEach((boat, i) => {
-      boat.position.y = -0.52 + Math.sin(t * 1.45 + i) * 0.043;
+      boat.position.y = -0.52 + Math.sin(t * 1.45 + i) * 0.043 * swell;
       boat.rotation.z = Math.sin(t * 0.83 + i) * 0.048;
     });
   }
-  return { house, plan, furnish, swivelChairs, update, report: rooms.report };
+  return {
+    climateModel,
+    house,
+    plan,
+    furnish,
+    swivelChairs,
+    update,
+    report: rooms.report,
+  };
 }
 export function seated(p, a, index, style) {
   const { x, z } = seatPosition(index);

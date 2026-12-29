@@ -141,7 +141,7 @@ export function figure(p, id, style, portrait = false) {
   const swim = outfit === "swim";
   const skirt = bib && accessory === "beret";
   const warm = 0xf6c381;
-  tailor(spine, cloth, [
+  const coat = tailor(spine, cloth, [
     [loose ? -0.057 : -0.014, 0.001],
     [loose ? -0.051 : -0.008, hem, 0.174, 0, 0.016, 0.65],
     [0.018, hem + 0.006, 0.184, 0, 0.023, 0.85],
@@ -302,8 +302,9 @@ export function figure(p, id, style, portrait = false) {
   if (portrait) head.scale.set(0.837, 0.957, 0.908);
   else head.scale.set(0.814, 0.934, 0.903);
   const eyes = sculptFace(head, style);
-  if (accessory === "straw") hatHair(group(head, 0, 0, 0), hair, cut);
-  else sculptHair(head, hair, cut);
+  const locks = group(head, 0, 0, 0);
+  if (accessory === "straw") hatHair(locks, hair, cut);
+  else sculptHair(locks, hair, cut);
   if (cut === "bun") oval(head, hair, 0, 0.492, 0.143, 0.438, 0.367, 0.4);
   if (accessory === "beret") {
     const hat = group(head, 0, 0.403, 0.008);
@@ -556,7 +557,7 @@ export function figure(p, id, style, portrait = false) {
     oval(wrist, tone, -s * 0.053, -0.009, -0.049, 0.068, 0.099, 0.071);
     limbs.push({ hip, knee, ankle, shoulder, elbow, wrist });
   }
-  return { body, spine, head, limbs, eyes, seed };
+  return { body, spine, head, limbs, eyes, seed, locks, coat };
 }
 function chair(root, color) {
   soft(root, color, 0, 0.419, 0, 0.57, 0.066, 0.52);
@@ -627,8 +628,24 @@ export function animate(v, t, dt) {
   const left = walk ? legPose(m.stride, 0, m.jog) : null;
   const mix = dt === 0 ? 1 : 1 - Math.exp(-14 * dt);
   const work = m.phase === "desk" && state === "work";
-  const typing = work && phase % 6 < 4.5;
-  const tilt = meeting ? -0.09 : state === "blocked" ? 0.13 : 0;
+  const pace = 0.9 + (v.seed % 7) * 0.035;
+  const typing = work && (phase * pace) % 6 < 4.5;
+  const thinking = work && !typing;
+  const weight = walk && dt ? 1 : 0;
+  if (v.locks)
+    v.locks.rotation.z +=
+      (0.027 * Math.sin(gait - 0.54) * weight - v.locks.rotation.z) * mix;
+  if (v.coat)
+    v.coat.rotation.y +=
+      (-0.055 * Math.cos(gait - 0.28) * weight - v.coat.rotation.y) * mix;
+  const tilt =
+    m.phase === "sit" || m.phase === "rise"
+      ? -0.19 * Math.sin(Math.PI * up)
+      : meeting
+        ? -0.09
+        : state === "blocked"
+          ? 0.13
+          : 0;
   // Hips carry the weight. Shoulders counter-rotate and the eyes stay level.
   const lean = walk ? (m.jog ? -0.125 : -0.055) : tilt * (1 - up);
   v.spine.rotation.x += (lean - v.spine.rotation.x) * mix;
@@ -675,7 +692,7 @@ export function animate(v, t, dt) {
     knee.rotation.x = leg ? leg.knee : (-(1 - up) * Math.PI) / 2;
     ankle.rotation.x = -hip.rotation.x - knee.rotation.x + (leg?.roll ?? 0);
     const rest = meeting ? 0.6 : work ? 0.51 : 0.21;
-    const tap = typing ? 0.048 * Math.sin(phase * 15 + i * Math.PI) : 0;
+    const tap = typing ? 0.048 * Math.sin(phase * 15 * pace + i * Math.PI) : 0;
     if (walk) shoulder.rotation.x = -swing - (m.jog ? 0.38 : 0.16);
     else shoulder.rotation.x += ((1 - up) * rest - shoulder.rotation.x) * mix;
     const forearm = (meeting ? 1.8 : work ? 1.75 : 1.1) + tap;
@@ -684,6 +701,11 @@ export function animate(v, t, dt) {
     else
       elbow.rotation.x +=
         ((1 - up) * (forearm - rest) - elbow.rotation.x) * mix;
+    if (i === 1 && (thinking || m.phase === "report")) {
+      const lift = thinking ? 1 : 0.5 + 0.5 * Math.sin(phase * pace * 3);
+      shoulder.rotation.x += (0.7 + 0.22 * lift - shoulder.rotation.x) * mix;
+      elbow.rotation.x += (1.35 + 0.69 * lift - elbow.rotation.x) * mix;
+    }
     if (v.cup && i === 0) {
       v.cup.visible = m.phase === "coffee";
       if (v.cup.visible) {

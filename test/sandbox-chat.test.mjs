@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { conversationService } from "../sandbox-chat.mjs";
 
-function setup() {
+function setup(create) {
   const writes = [];
   const fixture = {
     snapshot: {
@@ -50,6 +50,7 @@ function setup() {
       assert.deepEqual(args, ["issue", "get", "i"]);
       return fixture.issue;
     },
+    create,
   );
   fixture.post = async (data = {}, headers = {}) => {
     const req = Readable.from([JSON.stringify({ agentId: "a", ...data })]);
@@ -153,4 +154,77 @@ test("拦截同一成员的并发重复发送，异常工作区不发送正文",
   release();
   assert.equal((await pending).code, 502);
   assert.equal(ctx.writes.length, 1);
+});
+
+test("仅单独启用的待办服务接受二次确认，限制在沙盒已知成员，拒绝意外状态", async () => {
+  const task = { op: "create", title: "补验入口标识", confirm: "backlog" };
+  assert.equal((await setup().post(task)).code, 502);
+  const received = [];
+  let status = "backlog";
+  const f = setup(async (id, title) => {
+    received.push([id, title]);
+    return {
+      workspace_id: "sandbox",
+      assignee_id: id,
+      assignee_type: "agent",
+      identifier: "ATM-2",
+      status,
+    };
+  });
+  for (const patch of [
+    { confirm: false },
+    { title: " " },
+    { title: "a\nb" },
+    { agentId: "x" },
+    { title: "x".repeat(161) },
+  ])
+    assert.ok((await f.post({ ...task, ...patch })).code >= 400);
+  assert.equal(received.length, 0);
+  assert.deepEqual((await f.post(task)).data, { identifier: "ATM-2" });
+  assert.deepEqual(received, [["a", task.title]]);
+  status = "todo";
+  assert.equal((await f.post(task)).code, 502);
+  assert.deepEqual(f.writes, []);
+});
+
+test("成果摘要只取已完成任务本人的评论，剔除外部链接及其他成员", async () => {
+  const f = setup(),
+    data = { op: "output", issueId: "i" };
+  assert.equal((await f.post(data)).code, 502);
+  f.snapshot.issues = [{ status: "done", id: "i", agentId: "a" }];
+  assert.equal((await f.post(data)).code, 502);
+  Object.assign(f.issue, { status: "done", workspace_id: "sandbox" });
+  const comment = {
+    author_id: "a",
+    author_type: "agent",
+    issue_id: "i",
+    content: "交付 https://example.invalid/file",
+  };
+  f.history = [
+    comment,
+    { ...comment, author_id: "b" },
+    { ...comment, issue_id: "j" },
+    { ...comment, workspace_id: "wrong" },
+  ];
+  assert.deepEqual((await f.post(data)).data, { notes: ["交付 [链接]"] });
+  assert.deepEqual(f.writes, []);
+});
+
+test("会议引用须匹配最新发送回执，不把旧回复、失败或错误会话当作本次结果", async () => {
+  const f = setup();
+  const { receipt } = (await f.post(send)).data;
+  const history = async () => (await f.post({ op: "history" })).data;
+  assert.ok(receipt);
+  assert.equal((await history()).replyTo, null);
+  f.history.unshift({
+    chat_session_id: "s1",
+    role: "user",
+    id: "reply",
+    content: "提问",
+  });
+  assert.equal((await history()).replyTo, receipt);
+  f.history.at(-1).failure_reason = "failed";
+  assert.equal((await history()).replyTo, null);
+  f.history.at(-1).chat_session_id = "s2";
+  assert.equal((await f.post({ op: "history" })).code, 502);
 });

@@ -1,6 +1,15 @@
 // Only the explicit send button makes a submission. All borrowed workspace
 // text is rendered as text, never interpreted as markup or instructions.
-export function conversation({ roster, available, pause, view }) {
+import { cues } from "./voice.js";
+
+export function conversation({
+  roster,
+  available,
+  pause,
+  view,
+  assign,
+  quote,
+}) {
   const $ = (id) => document.getElementById(id);
   const panel = $("talk"),
     to = $("recipient"),
@@ -10,6 +19,8 @@ export function conversation({ roster, available, pause, view }) {
     status = $("talkStatus"),
     log = $("transcript"),
     fresh = $("freshChat");
+  const voice = cues(view.reply);
+  let report, agenda, latest, receipt;
   let live = false,
     busy = false,
     timer,
@@ -36,6 +47,10 @@ export function conversation({ roster, available, pause, view }) {
       : ({ working: "工作中", offline: "离线", idle: "空闲" }[member?.state] ??
         "");
     $("topic").hidden = !member?.blocked.length;
+    $("assign").hidden = !!member?.trial;
+    $("followUp").hidden = report?.status !== "done";
+    $("quote").hidden = !agenda || !latest || busy;
+    $("followUp").disabled = $("assign").disabled = busy;
     $("askWhy").hidden = !member?.blocked.length;
     $("askProgress").hidden = !!member?.blocked.length;
     $("showHistory").hidden = !can;
@@ -65,16 +80,21 @@ export function conversation({ roster, available, pause, view }) {
     clearTimeout(timer);
     if (token !== version || !panel.open || !enabled() || fresh.checked) return;
     try {
-      const { messages, active } = await request("history");
+      const { messages, active, replyTo } = await request("history");
+      const matched = receipt && receipt === replyTo;
       if (token !== version) return;
       if (
+        matched &&
         messages.at(-1)?.role === "assistant" &&
         status.textContent === "已提交，等待 Multica 回复"
       )
         status.textContent = "已收到回复";
-      const key = JSON.stringify([active, messages]);
+      const key = JSON.stringify([active, messages, matched]);
       if (key !== lastLog) {
-        if (lastLog && messages.at(-1)?.role === "assistant") view.reply();
+        const last = messages.at(-1);
+        latest = matched && last?.role === "assistant" ? last.content : null;
+        if (lastLog && latest) voice.say(to.value, "reply");
+        controls();
         lastLog = key;
         log.replaceChildren(
           ...messages.map((m) => {
@@ -124,7 +144,9 @@ export function conversation({ roster, available, pause, view }) {
   $("showHistory").onclick = () =>
     historyMode(!panel.classList.contains("history"));
   function load() {
+    voice.stop();
     view.focus(selected());
+    latest = null;
     historyMode(false);
     clearTimeout(timer);
     version++;
@@ -136,10 +158,15 @@ export function conversation({ roster, available, pause, view }) {
       ...list.map((i) => new Option(i.identifier + " · " + i.title, i.id)),
       new Option("不关联任务", ""),
     );
-    issues.value = saved?.issue ?? list[0]?.id ?? "";
+    issues.value =
+      report?.status === "blocked"
+        ? report.id
+        : report || agenda
+          ? ""
+          : (saved?.issue ?? list[0]?.id ?? "");
     if (issues.selectedIndex < 0) issues.value = "";
     status.textContent =
-      saved?.issue && !issues.value
+      saved?.issue && saved.text && !issues.value
         ? "原阻塞已变化，已取消关联，请核对草稿。"
         : "";
     lastLog = "";
@@ -150,17 +177,57 @@ export function conversation({ roster, available, pause, view }) {
       : fresh.checked
         ? "下一条消息将开启新会话。"
         : "读取会话…";
+    const info = $("reportText");
+    info.hidden = !report && !agenda;
+    if (agenda) info.textContent = "会议 · " + agenda;
+    if (report) {
+      const item = report,
+        token = version;
+      info.textContent =
+        (item.status === "done" ? "已完成" : "待决策") +
+        " · " +
+        item.identifier +
+        " " +
+        item.title +
+        (item.demo ? "\n" + item.description : "");
+      if (item.status === "done" && enabled()) {
+        request("output", { issueId: item.id })
+          .then(({ notes }) => {
+            if (version === token)
+              info.textContent +=
+                "\n" +
+                (notes.length
+                  ? "负责人评论\n" + notes.join("\n")
+                  : "未找到负责人评论，可以追问成果。");
+          })
+          .catch(() => {
+            if (version === token) info.textContent += "\n无法确认最新产出。";
+          });
+      }
+    }
     detail();
     history(version);
   }
-  function sync(next) {
+  let snapshotIssues = [];
+  function sync(next, items = snapshotIssues) {
+    snapshotIssues = items;
     next = next && available();
     const changed = live !== next;
     live = next;
     if (!panel.open || busy) return;
     const list = roster();
     const key = JSON.stringify(list.map((a) => [a.id, a.name, a.blocked]));
-    if (key !== signature || changed) {
+    let transitioned = false;
+    if (report && !report.demo && available()) {
+      const current = items.find(
+        (i) => i.id === report.id && i.agentId === to.value,
+      );
+      transitioned =
+        current?.status !== report.status || current?.title !== report.title;
+      if (transitioned)
+        report = ["blocked", "done"].includes(current?.status) ? current : null;
+    }
+    if (key !== signature || changed || transitioned) {
       const id = to.value;
       if (!selected()) {
         panel.close();
@@ -171,10 +238,35 @@ export function conversation({ roster, available, pause, view }) {
       to.replaceChildren(...list.map((a) => new Option(a.name, a.id)));
       to.value = id;
       load();
+      if (transitioned)
+        status.textContent =
+          report?.status === "done"
+            ? "已同步 · 任务完成"
+            : "任务信息有变化，请先核对草稿。";
     } else if (selected()) view.focus(selected());
     controls();
   }
-  to.onchange = load;
+  to.onchange = () => {
+    receipt = report = agenda = null;
+    load();
+  };
+  $("quote").onclick = () => {
+    if (latest && agenda) {
+      quote(to.value, latest);
+      $("quote").hidden = true;
+      latest = null;
+    }
+  };
+  $("assign").onclick = () =>
+    assign(selected(), draft.value.trim() || report?.title || agenda || "");
+  $("followUp").onclick = () =>
+    insert(
+      "关于 " +
+        report.identifier +
+        " " +
+        report.title +
+        "，请说明交付物、验证结果和建议的下一步。先只回复。",
+    );
   issues.onchange = () => {
     remember();
     detail();
@@ -185,6 +277,7 @@ export function conversation({ roster, available, pause, view }) {
   };
   fresh.onchange = () => {
     remember();
+    latest = null;
     version++;
     clearTimeout(timer);
     lastLog = "";
@@ -217,6 +310,8 @@ export function conversation({ roster, available, pause, view }) {
     }
   };
   panel.onclose = () => {
+    voice.stop();
+    receipt = report = agenda = latest = null;
     view.close();
     clearTimeout(timer);
     version++;
@@ -232,13 +327,15 @@ export function conversation({ roster, available, pause, view }) {
     controls();
     clearTimeout(timer);
     try {
-      await request("send", {
+      const result = await request("send", {
         text: draft.value,
         issueId: issues.value,
         fresh: fresh.checked,
       });
       drafts.delete(id);
       if (token !== version) return;
+      receipt = result.receipt;
+      latest = null;
       draft.value = "";
       fresh.checked = false;
       lastLog = "sent";
@@ -255,7 +352,7 @@ export function conversation({ roster, available, pause, view }) {
   };
   return {
     sync,
-    open(id) {
+    open(id, item, meeting) {
       const list = roster();
       if (
         !list.length ||
@@ -265,11 +362,19 @@ export function conversation({ roster, available, pause, view }) {
       )
         return;
       pause();
+      report = item;
+      agenda = meeting;
       to.replaceChildren(...list.map((a) => new Option(a.name, a.id)));
       if (list.some((a) => a.id === id)) to.value = id;
       signature = JSON.stringify(list.map((a) => [a.id, a.name, a.blocked]));
       panel.showModal();
       load();
+      if (report) voice.say(id, report.status);
+      if (agenda && !draft.value)
+        insert(
+          "关于会议「" + agenda + "」，请简要说明进展、风险和建议。先只回复。",
+        );
+      return true;
     },
   };
 }

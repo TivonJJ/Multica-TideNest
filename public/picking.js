@@ -43,6 +43,21 @@ export function villaPicking({
   });
   const buttons = new Map();
   let start, cry, timer;
+  function feedPet() {
+    const kind = cry?.userData.animal;
+    if (!cry?.visible || !["cat", "dog"].includes(kind)) return;
+    cry.userData.fedUntil = performance.now() + 1250;
+    bubble.textContent = "♥　" + cries[kind];
+    walk.effect(kind);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      cry = null;
+      bubble.hidden = true;
+      redraw();
+    }, 1380);
+    redraw();
+  }
+  bubble.onclick = feedPet;
   function project(root, h) {
     root.getWorldPosition(point);
     point.y += h;
@@ -108,6 +123,8 @@ export function villaPicking({
         b.textContent = a.name;
         b.title = a.name;
       }
+      b.classList.toggle("calling", !!v.notice);
+      b.classList.toggle("delivered", v.notice === "done");
       b.classList.toggle("blocked", !!a.blocked.length);
       const w = Math.min(
         dense ? 74 : 91,
@@ -177,9 +194,14 @@ export function villaPicking({
     if (!target) return false;
     if (target.userData.animal) {
       const kind = target.userData.animal;
+      if (cry === target && ["dog", "cat"].includes(kind)) {
+        feedPet();
+        return true;
+      }
       cry = target;
       clearTimeout(timer);
-      bubble.textContent = cries[kind];
+      bubble.textContent =
+        cries[kind] + (["cat", "dog"].includes(kind) ? " · 喂食" : "");
       if (kind !== "coach") walk.effect(kind);
       timer = setTimeout(() => {
         cry = null;
