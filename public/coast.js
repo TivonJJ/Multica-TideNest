@@ -1,3 +1,4 @@
+import { pavilion } from "./pavilion.js";
 import * as T from "three";
 import { shapes, workstation } from "./island.js";
 const { box, soft, oval, group, plant, mesh, round } = shapes;
@@ -42,11 +43,12 @@ function palm(parent, x, z, k) {
 export function coast(scene) {
   scene.background = new T.Color(0x9fe3ff);
   scene.fog = new T.Fog(0xd5f7ff, 20, 74);
-  scene.add(new T.HemisphereLight(0xfff6ef, 0xffdabe, 1.91));
-  const sun = new T.DirectionalLight(0xfff0d2, 2.08);
-  sun.position.set(-7, 13, 7);
+  scene.add(new T.HemisphereLight(0xfdf7ef, 0xfbd4b3, 1.57));
+  const sun = new T.DirectionalLight(0xfff0d2, 1.83);
+  sun.position.set(-8, 13, 5);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.radius = 4;
   sun.shadow.normalBias = 0.012;
   sun.shadow.bias = -0.00022;
   Object.assign(sun.shadow.camera, {
@@ -62,20 +64,37 @@ export function coast(scene) {
   const fill = new T.DirectionalLight(0xc8efff, 1.2);
   fill.position.set(3, 4, -7);
   scene.add(fill);
-  const sea = box(scene, 0x24baca, 0, -0.81, -30, 200, 0.3, 160);
-  sea.receiveShadow = false;
-  for (let i = 0; i < 135; i++) {
-    const x = Math.sin(i * 127.1) * 27,
-      z = -9 - ((i * 3.81) % 26);
+  const ocean = new T.PlaneGeometry(220, 190, 8, 160);
+  ocean.rotateX(-Math.PI / 2);
+  const pos = ocean.attributes.position;
+  const tints = [];
+  for (let i = 0; i < pos.count; i++) {
+    const z = pos.getZ(i);
+    const c = new T.Color(0x72dfca).lerp(
+      new T.Color(0x087ca9),
+      T.MathUtils.smoothstep(-z, 9, 25),
+    );
+    tints.push(c.r, c.g, c.b);
+  }
+  ocean.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
+  const sea = new T.Mesh(
+    ocean,
+    new T.MeshBasicMaterial({ vertexColors: true }),
+  );
+  sea.position.y = -0.64;
+  scene.add(sea);
+  for (let i = 0; i < 255; i++) {
+    const x = Math.sin(i * 127.1) * 24,
+      z = -9 - ((i * 3.81) % 20);
     oval(
       scene,
       i % 3 === 0 ? 0xaffaf6 : 0x69d9df,
       x,
-      -0.655,
+      -0.64,
       z,
-      0.39 + (i % 4),
-      0.015,
-      0.092,
+      0.11 + (i % 13) * 0.101,
+      0.012,
+      0.053,
     );
   }
   for (let i = 0; i < 8; i++) {
@@ -83,17 +102,20 @@ export function coast(scene) {
       scene,
       (i - 4) * 10,
       3.6 + ((i * 7) % 4),
-      -29 - ((i * 3) % 7),
+      -49 - ((i * 3) % 7),
     );
     for (let j = -2; j <= 2; j++)
       oval(cloud, 0xfffdf7, j * 1.07, 0, 0, 2.95, 2.1 - 0.71 * Math.abs(j), 2);
   }
   for (const [x, z] of [
-    [-7, -15],
-    [6, -21],
-    [1, -31],
+    [-12.9, -23],
+    [13.2, -24],
+    [0.34, -12.48],
   ]) {
     const boat = group(scene, x, -0.52, z);
+    if (Math.abs(x) < 1) boat.scale.setScalar(0.91);
+    oval(boat, 0x39291d, 0, 0.104, 0, 1.942, 0.176, 0.68);
+    oval(boat, 0x81edd9, 0, -0.104, 0, 2.67, 0.011, 0.96);
     oval(boat, cream, 0, 0, 0, 2.1, 0.43, 0.76);
     cylinder(boat, oak, 0, 1, 0, 0.06, 2.5);
     for (const s of [-1, 1]) {
@@ -117,47 +139,40 @@ export function coast(scene) {
     }
   }
   const land = group(scene, 0, 0, 0);
-  oval(land, 0xffdea0, 0, -0.82, 0, 34, 1.4, 22);
+  for (let i = 0; i < 4; i++) {
+    const edge = oval(
+      land,
+      i % 2 ? 0x82efd6 : 0xfaffef,
+      0,
+      -0.665 - i * 0.002,
+      0,
+      37 + i * 0.64,
+      0.084,
+      20.05 + i * 0.57,
+    );
+    edge.rotation.y = 0.032 * i;
+  }
+  oval(land, 0xf5cc90, 0, -1.067, 0, 44, 1.4, 25);
   for (const s of [-1, 1]) {
-    palm(land, s * 11, -3, 1.42);
-    palm(land, s * 10, 3, 1.12);
-    palm(land, s * 4, -7, 0.94);
+    palm(land, s * 12.14, -4.2, 1.89);
+    palm(land, s * 11.71, 3.12, 1.55);
+    palm(land, s * 4.67, -7.3, 1.16);
   }
   const deck = group(scene, 0, 0, 0);
-  for (let i = -9; i < 10; i++)
-    box(deck, i % 3 ? oak : 0xe9bd85, 0, -0.12, i * 0.59, 18.2, 0.238, 0.582);
-  const house = group(scene, 0, 0, 0);
-  for (const s of [-1, 1]) {
-    for (const z of [-4, 4])
-      for (const x of [3.38, 8.88])
-        soft(house, cream, s * x, 1.87, z, 0.24, 3.74, 0.24);
-    soft(house, cream, s * 8.9, 1.73, 0, 0.18, 3.46, 8.12);
-    soft(house, cream, s * 6.18, 1.7, -4, 5.49, 3.4, 0.22);
-    for (let i = -6; i <= 6; i++)
-      box(house, oak, s * 6.18 + i * 0.4, 1.67, -3.84, 0.21, 3.34, 0.09);
-    soft(house, cream, s * 6.16, 3.49, -4, 5.74, 0.32, 0.49);
-    soft(house, cream, s * 8.88, 3.49, 0, 0.41, 0.35, 8.4);
-    for (let i = 0; i < 4; i++)
-      box(house, oak, s * (8.6 - i * 1.53), 3.46, -2.77, 0.104, 0.137, 2.37);
-    plant(house, s * 3.43, 3.29);
-    plant(house, s * 8.14, -3.23);
-  }
-  // Curved beams mark the glazing above the sea-facing opening.
-  for (const z of [-4, -3.08, -2.16]) {
-    const arch = new T.TorusGeometry(1, 0.054, 10, 48, Math.PI);
-    mesh(house, arch, z === -4 ? cream : oak, 0, 3.43, z, 3.44, 0.87, 2);
-  }
-  for (let i = -3; i <= 3; i++)
+  soft(deck, cream, 0, -0.319, -0.15, 21.43, 0.54, 11.51);
+  for (let i = -18; i <= 13; i++)
     box(
-      house,
-      oak,
-      i * 0.93,
-      3.43 + 0.87 * Math.sqrt(1 - ((i * 0.93) / 3.44) ** 2),
-      -3.08,
-      0.093,
-      0.081,
-      1.94,
+      deck,
+      i % 3 ? 0xdca974 : 0xe2b386,
+      0,
+      -0.093,
+      i * 0.418,
+      21.35,
+      0.184,
+      0.412,
     );
+  const house = group(scene, 0, 0, 0);
+  pavilion(house);
   soft(house, 0xf5dcaf, 0, 0.009, 0.27, 1.88, 0.017, 7.37);
   // Sofa and coffee counter
   soft(house, 0xe9ce99, -6.15, 0.01, 1.45, 4.83, 0.018, 4.12);
@@ -246,30 +261,7 @@ export function coast(scene) {
     soft(desk, 0xf6d5a4, 0, 0.7, 0, 1.14, 0.08, 5.27);
     for (const z of [-2.4, 2.4]) soft(desk, cream, 0, 0.35, z, 0.76, 0.7, 0.12);
   }
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 3; i++) plant(house, sign * (6.15 + i * 1.12), 4.91);
-    soft(house, cream, sign * 6.98, 0.28, 4.91, 3.94, 0.53, 0.71);
-    for (let i = 0; i < 5; i++) {
-      oval(
-        house,
-        i % 2 ? gold : 0xef8254,
-        sign * (5.56 + i * 0.62),
-        1,
-        5.13,
-        0.31,
-        0.318,
-        0.31,
-      );
-    }
-    plant(house, sign * 4.14, -3.43);
-  }
-  for (const z of [5.84, 6.36, 6.88])
-    soft(house, oak, 0, -0.14 - (z - 5.84) * 0.18, z, 7.41, 0.21, 0.62);
-  const stage = group(scene, 0, 0, 0);
-  cylinder(stage, cream, 0, -0.1, -0.03, 2.12, 0.202);
-  cylinder(stage, green, 0, -0.136, -0.03, 2.17, 0.061);
-  for (const s of [-1, 1]) plant(stage, s * 1.93, -1.2);
-  return { house, stage, land };
+  return { house };
 }
 export function seated(p, a, index, style) {
   const s = index < 3 ? -1 : 1;

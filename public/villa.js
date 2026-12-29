@@ -1,3 +1,6 @@
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { photoStudio, pose, accessories } from "./portrait.js";
 import * as T from "three";
 import { coast, seated } from "./coast.js";
 import { figure, animate, lightStatus, signal } from "./island.js";
@@ -16,12 +19,69 @@ const host = $("viewport");
 const renderer = new T.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.type = T.PCFShadowMap;
 const canvas = renderer.domElement;
 host.append(canvas);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(34, 1, 0.05, 150);
-const { house, stage } = coast(scene);
+const { house } = coast(scene);
+const orbit = new OrbitControls(camera, canvas);
+orbit.enabled = false;
+orbit.enablePan = false;
+orbit.minPolarAngle = 0.58;
+orbit.maxPolarAngle = 1.43;
+orbit.minAzimuthAngle = -0.94;
+orbit.maxAzimuthAngle = 0.94;
+orbit.addEventListener("change", () => {
+  invalidate = true;
+});
+function expand(on) {
+  host.classList.toggle("expanded", on);
+  $("expand").setAttribute("aria-pressed", String(on));
+  $("expand").textContent = on ? "收起" : "放大";
+}
+$("expand").onclick = () => expand(!host.classList.contains("expanded"));
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") expand(false);
+});
+const studio = photoStudio();
+// Composite only the denoised contact shading over the native antialiased image.
+const ao = renderer.extensions.has("EXT_color_buffer_float")
+  ? new GTAOPass(
+      scene,
+      camera,
+      1,
+      1,
+      undefined,
+      { samples: 16, scale: 1.18, distanceExponent: 1.8 },
+      { samples: 12, radius: 5 },
+    )
+  : null;
+if (ao) ao.output = GTAOPass.OUTPUT.Off;
+function renderView(world) {
+  renderer.render(world, camera);
+  if (!ao) return;
+  const skip = [];
+  world.traverseVisible((obj) => {
+    if (obj.material?.transparent) {
+      obj.visible = false;
+      skip.push(obj);
+    }
+  });
+  ao.scene = world;
+  const previous = renderer.shadowMap.autoUpdate;
+  renderer.shadowMap.autoUpdate = false;
+  try {
+    ao.render(renderer);
+    const blend = ao.blendMaterial;
+    blend.uniforms.intensity.value = mode === "house" ? 0.67 : 0.49;
+    blend.uniforms.tDiffuse.value = ao.pdRenderTarget.texture;
+    ao.renderPass(renderer, blend, null);
+  } finally {
+    renderer.shadowMap.autoUpdate = previous;
+    for (const o of skip) o.visible = true;
+  }
+}
 const people = new T.Group();
 scene.add(people);
 let agents = [],
@@ -44,21 +104,36 @@ function size() {
   const w = host.clientWidth,
     h = host.clientHeight;
   renderer.setSize(w, h);
+  if (ao) {
+    const scale = Math.min(renderer.getPixelRatio(), 1600 / Math.max(w, h));
+    ao.setSize(Math.round(w * scale), Math.round(h * scale));
+    ao.updateGtaoMaterial(
+      mode === "house"
+        ? { radius: 1.24, thickness: 1.29 }
+        : { radius: 0.192, thickness: 0.207 },
+    );
+  }
   const aspect = w / h;
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
   const span = Math.max(0.25, aspect);
+  orbit.enabled = mode === "house";
   if (mode === "house") {
-    const distance = Math.max(23, 37 / span);
-    camera.position.set(0, distance * 0.53, distance * 0.848);
-    camera.lookAt(0, 1, 0);
+    const distance = Math.max(27, 45 / span);
+    camera.position.set(0, distance * 0.456 + 1.72, distance * 0.89);
+    orbit.minDistance = 13;
+    orbit.maxDistance = distance * 1.28;
+    orbit.target.set(0, 1.72, 0);
+    orbit.update();
     scene.fog.near = distance + 6;
     scene.fog.far = distance + 55;
   } else {
     const distance =
-      mode === "one" ? Math.max(5.13, 2.84 / span) : Math.max(6.5, 13 / span);
-    camera.position.set(0, 1.13 + distance * 0.081, distance - 3.2);
-    camera.lookAt(0, 1.033, -3.2);
+      mode === "one"
+        ? Math.max(5.25, 2.84 / span)
+        : Math.max(5.6, 11.92 / span);
+    camera.position.set(0, 1.12 + distance * 0.029, distance);
+    camera.lookAt(0, 1.01, 0);
     scene.fog.near = distance + 2;
     scene.fog.far = distance + 52;
   }
@@ -67,10 +142,9 @@ function size() {
 new ResizeObserver(size).observe(host);
 function rebuild() {
   people.clear();
+  (mode === "house" ? scene : studio).add(people);
   actors = [];
   house.visible = mode === "house";
-  stage.visible = mode === "one";
-  stage.position.z = -3.18;
   const all = roster();
   const start = Math.max(0, Math.floor(all.indexOf(active) / 6) * 6);
   const group =
@@ -83,9 +157,10 @@ function rebuild() {
       lightStatus(v, signal(a)[1]);
     } else {
       const root = new T.Group();
-      root.position.set((i - (group.length - 1) / 2) * 1.31, 0, -3.2);
+      root.position.set((i - (group.length - 1) / 2) * 1.127, 0, 0);
       people.add(root);
-      v = figure(root, a.id, style);
+      v = figure(root, a.id, style, true);
+      accessories(v, style);
       v.motion = {
         stand: 1,
         phase: "pose",
@@ -108,7 +183,7 @@ function rebuild() {
         Math.max(1, Math.ceil(all.length / 6));
   $("tip").textContent =
     mode === "house"
-      ? "每组六席 · 选择成员切换分组"
+      ? "拖动环绕 · 滚轮缩放 · 双击复位"
       : "按住拖动旋转 · 双击复位";
   host.dataset.count = String(actors.length);
   host.dataset.view = mode;
@@ -137,6 +212,7 @@ canvas.onpointermove = (e) => {
 };
 canvas.onlostpointercapture = () => (drag = undefined);
 canvas.ondblclick = () => {
+  if (mode === "house") return size();
   yaw = 0;
   invalidate = true;
 };
@@ -149,8 +225,9 @@ renderer.setAnimationLoop((ms) => {
   for (const v of actors) {
     if (mode !== "house") v.motion.yaw = Math.PI + yaw;
     animate(v, reduce.matches ? 1 : ms / 1000, 0);
+    if (mode !== "house") pose(v);
   }
-  renderer.render(scene, camera);
+  renderView(mode === "house" ? scene : studio);
 });
 function button(text, onclick) {
   const b = document.createElement("button");
