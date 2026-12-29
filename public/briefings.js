@@ -1,3 +1,4 @@
+import { inbox, kinds, messageKey } from "./inbox.js";
 import { bayMonitor } from "./bay-notices.js";
 import { faceAngle } from "./villa-life.js";
 
@@ -28,11 +29,25 @@ export function approachPlayer(plan, p, previous) {
   }
   return null;
 }
-export function briefings({ plan, open, pause, redraw }) {
+export function briefings({
+  plan,
+  open,
+  pause,
+  redraw,
+  locate,
+  ping,
+  available,
+}) {
   const $ = (id) => document.getElementById(id);
   const panel = $("reports"),
     read = bayMonitor();
-  let items = [],
+  const messages = inbox(),
+    toast = $("teamPing");
+  let filter = "all",
+    hideTimer,
+    toastKey,
+    rendered,
+    items = [],
     queue = [],
     goal,
     until = 0,
@@ -52,42 +67,141 @@ export function briefings({ plan, open, pause, redraw }) {
     list();
     redraw();
   }
-  function list() {
-    for (const id of ["briefs", "walkBriefs"])
-      $(id).textContent = "汇报" + (queue.length ? " · " + queue.length : "");
-    $("reportList").replaceChildren();
-    if (!items.length && !queue.length)
-      $("reportList").textContent = "暂无阻塞或已完成任务。";
-    for (const item of [...new Set([...queue, ...items])]) {
-      const b = document.createElement("button");
-      b.textContent =
-        (queue.includes(item) ? "• " : "") +
-        (item.status === "blocked" ? "待决策" : "已完成") +
-        "　" +
-        item.name +
-        " · " +
-        item.title;
-      b.onclick = () => {
-        panel.close();
-        speak(item.agentId, item);
-      };
-      $("reportList").append(b);
+  function visit(item) {
+    if (!available()) return;
+    if (item.demo) {
+      panel.close();
+      speak(item.agentId, item, true);
+      return;
     }
+    if (!locate(item)) return;
+    panel.close();
+    messages.mark(item);
+    queue = queue.filter((i) => messageKey(i) !== messageKey(item));
+    list();
+    redraw();
+  }
+  function list() {
+    const demo = queue.filter((i) => i.demo);
+    const count = messages.count + demo.length;
+    for (const id of ["briefs", "walkBriefs"]) {
+      $(id).textContent = "消息" + (count ? " · " + count : "");
+      $(id).classList.toggle("hasNews", count > 0);
+    }
+    if (
+      !toast.hidden &&
+      toastKey &&
+      !messages.list("unread").some((i) => messageKey(i) === toastKey)
+    )
+      toast.hidden = true;
+    if (!panel.open) return;
+    $("markAll").disabled = !count;
+    $("inboxStatus").textContent = available()
+      ? "本页未读 " + count + " · 仅显示当前快照中的记录"
+      : "连接中断或快照过期，暂停定位";
+    const rows = messages.list(filter);
+    if (["all", "unread", "blocked"].includes(filter)) rows.unshift(...demo);
+    const signature = JSON.stringify([
+      available(),
+      filter,
+      rows,
+      rows.map((i) => messages.isNew(i)),
+    ]);
+    if (rendered === signature) return;
+    rendered = signature;
+    const list = $("reportList");
+    list.replaceChildren();
+    if (!rows.length)
+      list.textContent =
+        filter === "unread" ? "没有未读消息。" : "暂无相关记录。";
+    for (const item of rows) {
+      const b = document.createElement("button"),
+        badge = document.createElement("b"),
+        title = document.createElement("strong"),
+        meta = document.createElement("small");
+      b.dataset.status = item.status;
+      b.disabled = !available();
+      b.classList.toggle("unread", item.demo || messages.isNew(item));
+      badge.textContent = kinds[item.status];
+      title.textContent = item.title;
+      const date = Date.parse(item.at);
+      meta.textContent = [
+        item.name,
+        item.identifier,
+        Number.isFinite(date) &&
+          new Date(date).toLocaleString("zh-CN", {
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      b.append(badge, title, meta);
+      b.onclick = () => visit(item);
+      list.append(b);
+    }
+  }
+  $("reportFilters").onclick = (e) => {
+    const b = e.target.closest("button[data-kind]");
+    if (!b) return;
+    filter = b.dataset.kind;
+    for (const child of $("reportFilters").children)
+      child.setAttribute("aria-pressed", String(child === b));
+    list();
+    $("reportList").scrollTop = 0;
+  };
+  $("markAll").onclick = () => {
+    messages.mark();
+    queue = [];
+    list();
+    redraw();
+  };
+  function announce(fresh) {
+    if (
+      !fresh.length ||
+      panel.open ||
+      document.querySelector("dialog[open]") ||
+      !$("viewport").matches('[data-view="house"]')
+    )
+      return;
+    const item =
+      fresh.find((i) => i.status === "failure") ??
+      fresh.find((i) => i.status === "blocked") ??
+      fresh[0];
+    toastKey = messageKey(item);
+    toast.hidden = false;
+    toast.textContent =
+      kinds[item.status] + " · " + item.name + "　" + item.title;
+    toast.onclick = () => {
+      const current = messages
+        .list("unread")
+        .find((i) => messageKey(i) === toastKey);
+      if (current) visit(current);
+      toast.hidden = true;
+    };
+    ping(
+      item.status === "blocked"
+        ? "blocked"
+        : item.status === "failure"
+          ? "failure"
+          : "success",
+    );
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => (toast.hidden = true), 6500);
   }
   function sync(data, reset) {
     const stamp = Date.parse(data.updatedAt);
     if (stamp < last) return;
     if (Number.isFinite(stamp)) last = stamp;
     const changes = read(data, reset);
-    const roster = new Map(data.agents.map((a) => [a.id, a]));
+    const fresh = messages.sync(data, changes, reset);
     items = data.stale
       ? []
-      : (data.issues ?? [])
-          .filter(
-            (i) =>
-              roster.has(i.agentId) && ["blocked", "done"].includes(i.status),
-          )
-          .map((i) => ({ ...i, name: roster.get(i.agentId).name }));
+      : messages.list().filter((i) => ["blocked", "done"].includes(i.status));
+    if (data.stale) toast.hidden = true;
+    else announce(fresh);
     queue = reset
       ? []
       : queue
@@ -120,6 +234,7 @@ export function briefings({ plan, open, pause, redraw }) {
   function speak(id, item = queue.find((i) => i.agentId === id), side = false) {
     if (!open(id, item, undefined, side)) return;
     if (item) {
+      messages.mark(item);
       queue = queue.filter((i) => i !== item);
       list();
       redraw();
@@ -170,8 +285,9 @@ export function briefings({ plan, open, pause, redraw }) {
   }
   $("walkBriefs").onclick = $("briefs").onclick = () => {
     pause();
-    list();
+    toast.hidden = true;
     panel.showModal();
+    list();
   };
-  return { sync, speak, update, simulate };
+  return { sync, speak, update, simulate, list };
 }

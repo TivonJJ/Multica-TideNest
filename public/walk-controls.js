@@ -604,6 +604,7 @@ export function walkControls({
       release();
       social.reset();
     },
+    notify: audio.notify,
     effect: audio.effect,
     grab(v) {
       if (

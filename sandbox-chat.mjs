@@ -211,28 +211,51 @@ export function conversationService(workspace, api, read, create) {
         sending.delete(id);
       }
     }
-    if (data.op === "output") {
-      const done = snapshot.issues?.find(
-        (i) => i.id === data.issueId && i.status === "done" && i.agentId === id,
+    if (data.op === "output" || data.op === "task") {
+      const issueId = data.issueId;
+      if (!valid(issueId)) throw Error();
+      const item = snapshot.issues?.find(
+        (i) => i.id === issueId && i.agentId === id,
       );
-      if (!done || !valid(done.id)) throw Error();
-      const full = await read(["issue", "get", done.id]);
+      const running = agent.work?.some((r) => r.issueId === issueId);
+      const past = snapshot.recent?.some(
+        (r) => r.issueId === issueId && r.agentId === id,
+      );
       if (
-        full.id !== done.id ||
+        data.op === "output"
+          ? item?.status !== "done"
+          : !item && !running && !past
+      )
+        throw Error();
+      const full = await read(["issue", "get", issueId]);
+      if (
+        full.id !== issueId ||
         full.workspace_id !== workspace ||
         full.assignee_id !== id ||
         full.assignee_type !== "agent" ||
-        full.status !== "done"
+        (item && full.status !== item.status)
       )
         throw Error();
-      const rows = await api("issues/" + done.id + "/comments");
+      const detail =
+        data.op === "task"
+          ? {
+              title: redact(full.title).slice(0, 240),
+              identifier: redact(full.identifier).slice(0, 60),
+              status: full.status,
+              description: redact(full.description).slice(0, 3000),
+            }
+          : {};
+      if (!["done", "in_review"].includes(full.status))
+        return { ...detail, notes: [] };
+      const rows = await api("issues/" + issueId + "/comments");
       const list = Array.isArray(rows) ? rows : rows?.comments;
       if (!Array.isArray(list)) throw Error();
       return {
+        ...detail,
         notes: list
           .filter(
             (c) =>
-              c.issue_id === done.id &&
+              c.issue_id === issueId &&
               c.author_type === "agent" &&
               c.author_id === id &&
               (!c.workspace_id || c.workspace_id === workspace) &&

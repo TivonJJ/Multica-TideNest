@@ -1,7 +1,8 @@
+import { workDetail, renderWork } from "./work-detail.js";
 import { success, failure } from "./metrics.js";
 
 const $ = (id) => document.getElementById(id);
-const date = (value) => {
+const date = (value, seconds = false) => {
   const time = Date.parse(value);
   return Number.isFinite(time)
     ? new Date(time).toLocaleString("zh-CN", {
@@ -9,6 +10,7 @@ const date = (value) => {
         day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
+        ...(seconds ? { second: "2-digit" } : {}),
       })
     : "";
 };
@@ -18,8 +20,9 @@ function element(tag, text, style) {
   if (style) el.className = style;
   return el;
 }
-function row(label, title, extra, style = "") {
-  const el = element("article", "", "workRow " + style);
+function row(open, [label, title, extra, style = "", ref]) {
+  const el = element(ref ? "button" : "article", "", "workRow " + style);
+  if (ref) el.onclick = () => open(ref);
   el.append(element("b", label), element("strong", title));
   if (extra) el.append(element("small", extra));
   return el;
@@ -70,13 +73,26 @@ export function workRows(member, snapshot) {
         title(r),
         [!queued && date(r.startedAt), r.now].filter(Boolean).join(" · "),
         queued ? "pending" : "running",
+        r.id ? { runId: r.id } : null,
       ];
     });
   for (const issue of member.blocked)
-    active.push(["阻塞", title({ issue }), "等待决策", "pending"]);
+    active.push([
+      "阻塞",
+      title({ issue }),
+      "等待决策",
+      "pending",
+      { issueId: issue.id },
+    ]);
   for (const issue of issues.values())
     if (issue.status === "in_review")
-      active.push(["待评审", title({ issue }), date(issue.updatedAt)]);
+      active.push([
+        "待评审",
+        title({ issue }),
+        date(issue.updatedAt),
+        "",
+        { issueId: issue.id },
+      ]);
   const past = recent.slice(0, 20).map((r) => {
     const ok = success.has(r.status),
       failed = failure.has(r.status);
@@ -91,6 +107,7 @@ export function workRows(member, snapshot) {
       title(r),
       date(r.completedAt),
       failed ? "failed" : "",
+      { runId: r.id },
     ];
   });
   return { active, past };
@@ -102,10 +119,12 @@ export function memberDrawer({
   enabled,
   request,
   snapshot,
+  discuss,
 }) {
   const panel = $("talk"),
     body = $("memberInfo"),
     tabs = [...$("memberTabs").children];
+  let target, detailKey;
   let version = 0,
     session,
     rows,
@@ -113,17 +132,40 @@ export function memberDrawer({
     live;
   const tab = () => panel.dataset.tab;
   const active = () => panel.classList.contains("drawer");
+  function inspect(ref) {
+    show("runs");
+    target = ref;
+    detailKey = null;
+    refreshDetail();
+    body.scrollTop = 0;
+  }
+  function refreshDetail() {
+    const model = workDetail(selected(), snapshot(), target);
+    const key = JSON.stringify([model, available(), enabled()]);
+    if (detailKey === key) return;
+    detailKey = key;
+    renderWork(body, model, {
+      date,
+      available: available(),
+      back: () => show("runs"),
+      fetchTask: enabled() ? (issueId) => request("task", { issueId }) : null,
+      discuss: (issueId, text) => {
+        show("chat");
+        discuss(issueId, text);
+      },
+    });
+  }
   function runs() {
     body.replaceChildren(element("h3", "当前任务"));
     if (!rows.active.length)
       body.append(element("p", "当前快照没有执行或待处理的任务。"));
-    for (const entry of rows.active) body.append(row(...entry));
+    for (const entry of rows.active) body.append(row(inspect, entry));
     body.append(element("h3", "最近执行"));
     if (snapshot().historyAvailable === false)
       body.append(element("p", "当前模式未提供执行历史。"));
     else if (!rows.past.length) body.append(element("p", "暂无近期执行记录。"));
     else {
-      for (const entry of rows.past) body.append(row(...entry));
+      for (const entry of rows.past) body.append(row(inspect, entry));
       body.append(
         element("small", "最多显示最近 20 次执行，任务是否完成以看板为准。"),
       );
@@ -233,7 +275,7 @@ export function memberDrawer({
   }
   function show(name) {
     version++;
-    session = null;
+    session = target = null;
     panel.dataset.tab = name;
     for (const b of tabs)
       b.setAttribute("aria-pressed", String(name === b.dataset.tab));
@@ -259,7 +301,8 @@ export function memberDrawer({
           : "暂无进行中的任务";
     $("memberNow").textContent = (available() ? "" : "快照已过期 · ") + text;
     const key = JSON.stringify(rows);
-    if (tab() === "runs" && signature !== key) runs();
+    if (target) refreshDetail();
+    else if (tab() === "runs" && signature !== key) runs();
     signature = key;
     const can = enabled();
     if (tab() === "sessions" && live !== can) show("sessions");
@@ -269,12 +312,17 @@ export function memberDrawer({
   $("memberNow").onclick = () => show("runs");
   return {
     active,
+    inspect,
     update,
     reset() {
       show("chat");
       update();
     },
     cancel() {
+      if (target) {
+        show("runs");
+        return true;
+      }
       if (session) {
         show("sessions");
         return true;

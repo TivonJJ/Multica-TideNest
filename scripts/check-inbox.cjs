@@ -1,0 +1,186 @@
+// Runs against a loopback DEMO. No message or task writes are allowed.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+(async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: "chromium",
+    args: ["--mute-audio"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 1366, height: 820 },
+      reducedMotion: "reduce",
+    });
+    const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
+    assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
+    const errors = [];
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    p.on("request", (r) => {
+      if (r.method() !== "GET") errors.push(r.method());
+    });
+    const shot = async (name) => {
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, "inbox-" + name + ".png"),
+        });
+    };
+    // First verify the actual demo adapter exposes a sample result.
+    await p.goto(url);
+    await p.waitForSelector("#viewport[data-view=house]");
+    await p.click("#briefs");
+    await p.click('[data-kind="done"]');
+    await p.locator("#reportList button").first().click();
+    await p.waitForSelector(".taskBody b + p");
+    assert.doesNotMatch(await p.innerText(".taskBody"), /未提供成果/);
+    await p.click("#talkClose");
+    await p.addInitScript(() => {
+      window.EventSource = class {
+        constructor() {
+          window.feed = this;
+        }
+      };
+    });
+    await p.goto(url);
+    await p.waitForFunction(() => window.feed?.onmessage);
+    const agents = ["乔", "澄", "林", "宁", "方", "周", "悠", "安", "夏"].map(
+      (name, i) => ({
+        id: "p" + i,
+        name,
+        blocked: [],
+        work: [],
+        portrait: i,
+        state: "idle",
+      }),
+    );
+    const at = (n) =>
+      new Date(Date.parse("2026-12-10T02:16:00Z") + n * 1000).toISOString();
+    const issue = {
+      id: "i",
+      agentId: "p8",
+      identifier: "ATM-37",
+      title: "海滨步道验收",
+      updatedAt: at(6),
+    };
+    const run = {
+      id: "r",
+      issueId: "i",
+      agentId: "p8",
+      status: "running",
+      createdAt: at(0),
+      dispatchedAt: at(1),
+      startedAt: at(2),
+    };
+    const feed = (n, state, stale = false) => {
+      const current = {
+        ...issue,
+        status: state,
+        notes: ["已调整木坡道坡度，现场复核通过。"],
+        description: "复核木坡道与泳池间的通行宽度。",
+      };
+      agents[8].work = state ? [] : [run];
+      agents[8].blocked = state === "blocked" ? [current] : [];
+      const data = {
+        agents,
+        updatedAt: at(n),
+        stale,
+        demo: true,
+        issues: state
+          ? [
+              current,
+              {
+                id: "review",
+                status: "in_review",
+                agentId: "p1",
+                title: "活动邀请函校对",
+                identifier: "ATM-40",
+                updatedAt: at(4),
+              },
+            ]
+          : [],
+        recent: state ? [{ ...run, status: "failed", completedAt: at(5) }] : [],
+      };
+      return p.evaluate(
+        (d) => window.feed.onmessage({ data: JSON.stringify(d) }),
+        data,
+      );
+    };
+    await feed(3);
+    await p.waitForSelector('#viewport[data-count="8"]');
+    assert.equal(await p.innerText("#briefs"), "消息");
+    await feed(7, "blocked");
+    await p.waitForSelector("#teamPing");
+    await p.click("#briefs");
+    await p.waitForSelector("#reports[open]");
+    await p.click('[data-kind="unread"]');
+    assert.equal(await p.locator("#reportList button").count(), 3);
+    await shot("list");
+    await p.click('#reportList [data-status="blocked"]');
+    await p.waitForSelector(".taskCard");
+    assert.equal(await p.inputValue("#recipient"), "p8");
+    assert.equal(await p.inputValue("#members"), "p8");
+    assert.equal(await p.locator(".logStep").count(), 5);
+    await shot("blocked");
+    await p.click('.taskActions button:text("给出决策")');
+    assert.equal(await p.inputValue("#draftMessage"), "我的决定是");
+    assert.equal(await p.inputValue("#blockers"), "i");
+    await p.click('#memberTabs [data-tab="runs"]');
+    await p.click("#memberInfo .workRow.failed");
+    await p.click(".taskActions button:first-child");
+    assert.match(await p.innerText("#talkStatus"), /保留原草稿/);
+    await p.fill("#draftMessage", "");
+    await p.click("#talkClose");
+    await feed(8, "done");
+    await p.click("#briefs");
+    await p.click('[data-kind="done"]');
+    await p.click("#reportList button");
+    await p.waitForSelector('.taskCard:has-text("现场复核通过")');
+    await shot("output");
+    await feed(9, "done", true);
+    assert.equal(await p.isDisabled(".taskActions button"), true);
+    await feed(10, "done");
+    await p.click(".taskActions button");
+    assert.match(await p.inputValue("#draftMessage"), /ATM-37/);
+    assert.equal(await p.inputValue("#blockers"), "");
+    await p.click("#talkClose");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.click("#briefs");
+    await p.click('[data-kind="all"]');
+    assert.ok(
+      await p.evaluate(() => {
+        const list = document.getElementById("reports");
+        return list.scrollWidth <= list.clientWidth;
+      }),
+    );
+    await shot("mobile");
+    await p.click("#markAll");
+    await p.click('[data-kind="unread"]');
+    assert.equal(await p.locator("#reportList button").count(), 0);
+    await p.keyboard.press("Escape");
+    assert.equal(await p.innerText("#briefs"), "消息");
+    await p.setViewportSize({ width: 1366, height: 820 });
+    await feed(11, "blocked");
+    await p.click("#teamPing");
+    await p.waitForSelector(".taskCard:has-text('待决策')");
+    assert.equal(await p.inputValue("#recipient"), "p8");
+    await feed(12, "done");
+    await p.waitForSelector(".taskCard:has-text('已完成')");
+    assert.equal(
+      await p.locator('.taskActions button:text("给出决策")').count(),
+      0,
+    );
+    assert.deepEqual(errors, []);
+    console.log(
+      "消息角标、筛选、跨组定位、任务日志、草稿保护、成果追问、断线、窄屏和全部已读通过",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

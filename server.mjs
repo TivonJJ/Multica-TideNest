@@ -167,6 +167,7 @@ async function currentWork(agentId) {
         id: r.id,
         kind: r.kind,
         status: r.status, issueId: r.issue_id,
+        createdAt: r.created_at, dispatchedAt: r.dispatched_at,
         startedAt: r.started_at ?? null,
         ...(queued ? { queued: true } : {}),
         ...(by ? { by } : {}),
@@ -262,6 +263,7 @@ async function issuePage(status) {
     id:i.id, identifier:redact(i.identifier), title:redact(i.title), status,
     agentId:i.assignee_type==="agent"?i.assignee_id:null,
     since:i.since, updatedAt:i.updated_at,
+    ...(DEMO ? { description:i.description, notes:i.notes ? [i.notes] : [] } : {}),
   })) };
 }
 
@@ -273,6 +275,7 @@ async function recentRuns(agents) {
       for (const r of page) {
         if (r.completed_at) runs.push({
           id: r.id, agentId: id, issueId: r.issue_id, status: r.status,
+          createdAt: r.created_at, dispatchedAt: r.dispatched_at,
           startedAt: r.started_at, completedAt: r.completed_at, kind: r.kind,
         });
       }

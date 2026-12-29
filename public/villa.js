@@ -187,6 +187,31 @@ $("contact").onclick = () => {
 const reports = briefings({
   plan,
   open: talk.open,
+  available,
+  ping: (kind) => walk.notify(kind),
+  locate(item) {
+    const member = agents.find((a) => a.id === item.agentId);
+    if (!member || !available()) return false;
+    if (!walk.active && !dirty) {
+      select(member);
+      if (!inVilla()) view("house");
+      const person = actors.find((v) => v.agent.id === member.id);
+      if (person && host.clientWidth > 650) {
+        const { x, z } = person.motion;
+        // Offset the lens so the selected desk stays in the uncovered area.
+        const offset =
+          (442 * 15 * Math.tan((camera.fov * Math.PI) / 360)) /
+          host.clientHeight;
+        orbit.target.set(x + offset, 1.35, z);
+        camera.position.set(x + offset, 10.35, z + 12);
+        orbit.update();
+      }
+    }
+    return talk.inspect(member.id, {
+      issueId: item.issueId,
+      runId: item.runId,
+    });
+  },
   pause: () => walk.forTalk(),
   redraw: () => (invalidate = true),
 });
@@ -782,6 +807,8 @@ events.onerror = () => {
   connected = false;
   $("loadScene").textContent = "连接中断，正在重试…";
   talk.sync(false);
+  reports.list();
+  $("teamPing").hidden = true;
   meeting.sync();
   if (inVilla()) {
     villa.report(agents, true, topics);
@@ -792,7 +819,7 @@ events.onerror = () => {
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
   memberSnapshot = data;
-  reports.sync(data, !connected || stale);
+  const resetReports = !connected || stale;
   walk.snapshot(data, !connected || stale);
   meetings = data.meetings ?? [];
   topics = meetings
@@ -837,6 +864,7 @@ events.onmessage = (e) => {
     data.chatEnabled &&
     !data.demo
   );
+  reports.sync(data, resetReports);
   talk.sync(!!data.chatEnabled, data.issues ?? []);
   meeting.sync();
   if (locate && member) talk.open(member.id, undefined, undefined, true);
