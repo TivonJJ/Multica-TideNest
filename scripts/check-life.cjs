@@ -71,6 +71,7 @@ const path = require("node:path");
     await p.selectOption("#members", { index: 2 });
     await p.click("button[data-view=house]");
     await p.click("#walk");
+    await p.keyboard.press("Tab");
     await p.click("#route");
     await p.click("#visit");
     await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });

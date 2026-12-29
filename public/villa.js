@@ -3,6 +3,7 @@ import { icon, settings } from "./coastal-ui.js";
 import { ground } from "./bay.js";
 import { roundtable } from "./roundtable.js";
 import { followUp } from "./follow-up.js";
+import { noticePortrait } from "./notice-portrait.js";
 import { briefings } from "./briefings.js";
 import { skyControls } from "./climate.js";
 import { dialogueView } from "./dialogue-view.js";
@@ -51,7 +52,7 @@ for (const args of [
   ["openWheel", "wheel", "动作轮盘 · E"],
   ["walkNames", "members", "显示头顶姓名"],
   ["perspective", "camera", "第三人称 · V"],
-  ["leave", "exit", "退出漫游 · I / Esc"],
+  ["leave", "exit", "退出漫游 · I"],
   ["walkSettings", "gear", "系统设置"],
   ["soundButton", "radio", "潮汐电台 · M"],
 ])
@@ -231,7 +232,9 @@ $("contact").onclick = () => {
   );
 };
 const rooms = teamRooms({ talk, pause: () => walk.forTalk(), available });
+const portrait = noticePortrait(renderer, () => memberSnapshot.agents ?? []);
 const reports = briefings({
+  portrait,
   plan,
   open: talk.open,
   available,
@@ -282,6 +285,7 @@ function openRoom(id) {
   else rooms.open(id);
 }
 const walk = walkControls({
+  portrait,
   onPlayback(track, progress) {
     villa.play(track, progress);
     invalidate = true;
@@ -346,7 +350,10 @@ const walk = walkControls({
 });
 function renderBoard() {
   const display = meeting.session
-    ? [meeting.session.title, "发言 · " + (meeting.speaker ?? "等待成员")]
+    ? [
+        meeting.session.title.replace(/\s+/g, " "),
+        "发言 · " + (meeting.speaker ?? "等待成员"),
+      ]
     : topics;
   let zone = "Asia/Shanghai";
   try {

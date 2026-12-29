@@ -65,6 +65,7 @@ const path = require("node:path");
     await p.selectOption("#capacity", "20");
     assert.equal(await p.getAttribute("#viewport", "data-count"), "20");
     await p.click("#walk");
+    await p.keyboard.press("Tab");
     const shot = async (name) => {
       await p.waitForTimeout(420);
       if (process.env.SHOTS)

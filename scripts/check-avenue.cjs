@@ -69,6 +69,7 @@ const path = require("node:path");
     await p.evaluate(() => window.lens(2.08, 1.7, 8.7, 2.06, 1.74, 20));
     await shot("out");
     await p.keyboard.press("i");
+    await p.keyboard.press("Tab");
     await p.waitForSelector("#viewport.walking");
     await p.click("#route");
     await p.click("[data-stop=avenue]");

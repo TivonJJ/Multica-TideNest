@@ -6,6 +6,7 @@ import { bayNotices } from "./bay-notices.js";
 import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
+  portrait,
   pick,
   onPlayback,
   openRoom,
@@ -34,7 +35,7 @@ export function walkControls({
     pause();
     perspective(false);
   }
-  const notices = bayNotices(scene, camera, actors, audio, simulate);
+  const notices = bayNotices(scene, camera, actors, audio, simulate, portrait);
   const tour = host.querySelector(".tour");
   const roof = house.getObjectByName("canopy");
   let visit,
@@ -43,6 +44,7 @@ export function walkControls({
     moves = ["KeyW", "KeyA", "KeyS", "KeyD"];
   let player,
     drag,
+    lockTipTimer,
     wasLocked = false,
     last,
     goal,
@@ -129,20 +131,33 @@ export function walkControls({
     $("lookHint").textContent = "鼠标未锁定，按住拖动环视";
   }
   document.addEventListener("pointerlockerror", dragHint);
-  function start() {
+  async function lockView() {
+    if (!canvas.requestPointerLock) return dragHint();
+    try {
+      await canvas.requestPointerLock();
+    } catch {
+      dragHint();
+    }
+  }
+  function start(event) {
     if (player) return;
     visit = beachVisit(audio.effect);
     body.reset();
     body.dress(visitorStyle());
     perspective(false);
     player = visitor(plan, reduce.matches);
-    $("lookHint").textContent = "拖动环视或单击锁定鼠标";
+    $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
     if (!canvas.requestPointerLock) dragHint();
     host.classList.add("walking");
     document.querySelector("aside").inert = true;
     document.querySelector("header").inert = true;
     enter();
     canvas.focus({ preventScroll: true });
+    if (
+      event?.pointerType !== "touch" &&
+      matchMedia("(any-pointer: fine)").matches
+    )
+      lockView();
   }
   $("walk").onclick = start;
   $("leave").onclick = leave;
@@ -169,7 +184,7 @@ export function walkControls({
     if (locked()) {
       wasLocked = false;
       document.exitPointerLock();
-      $("lookHint").textContent = "拖动环视或单击锁定鼠标";
+      $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
     }
   }
   function perspective(next) {
@@ -301,6 +316,11 @@ export function walkControls({
   $("greet").onclick = () => wheel(false);
   window.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
+    if (player && locked() && e.key === "Escape" && !social.menu) {
+      e.preventDefault();
+      release();
+      return;
+    }
     if (notices.open) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -351,12 +371,23 @@ export function walkControls({
     if (e.code === "KeyI" && !e.repeat && !e.isComposing) {
       e.preventDefault();
       if (player) leave();
-      else start();
+      else start(e);
       return;
     }
     if (!player && !e.repeat && e.code === "KeyM")
       return $("studioMix").click();
     if (!player) return;
+    if (
+      e.code === "KeyL" &&
+      !e.repeat &&
+      !e.isComposing &&
+      $("directions").hidden
+    ) {
+      e.preventDefault();
+      if (locked()) release();
+      else lockView();
+      return;
+    }
     if (locked() && e.code === "Tab") {
       e.preventDefault();
       release();
@@ -434,13 +465,29 @@ export function walkControls({
     pause();
   });
   document.addEventListener("pointerlockchange", () => {
+    clearTimeout(lockTipTimer);
+    $("lockTip").hidden = true;
     if (locked()) {
-      if (!player || notices.open || $("mix").open) document.exitPointerLock();
+      if (
+        !player ||
+        notices.open ||
+        !$("directions").hidden ||
+        document.querySelector("dialog[open]")
+      )
+        document.exitPointerLock();
       else {
         wasLocked = true;
-        $("lookHint").textContent = "移动鼠标环视 · Tab 释放鼠标";
+        $("lockTip").hidden = false;
+        lockTipTimer = setTimeout(() => ($("lockTip").hidden = true), 3000);
+        $("lookHint").textContent = "移动鼠标环视 · Esc / L 释放鼠标";
       }
-    } else if (wasLocked) leave();
+    } else if (wasLocked) {
+      wasLocked = false;
+      cancelPress();
+      pause();
+      if (social.menu) social.reset();
+      $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
+    }
   });
   document.addEventListener("mousemove", (e) => {
     if (locked() && !social.menu && !social.stage) {
@@ -487,17 +534,13 @@ export function walkControls({
   canvas.addEventListener("pointerup", async (e) => {
     if (!player || drag?.id !== e.pointerId || drag.moved || social.menu)
       return;
-    try {
-      if (
-        (!visit.sports.activity && pick(e)) ||
-        clickScene() ||
-        e.pointerType !== "mouse"
-      )
-        return;
-      await canvas.requestPointerLock?.();
-    } catch {
-      dragHint();
-    }
+    if (
+      (!visit.sports.activity && pick(e)) ||
+      clickScene() ||
+      e.pointerType !== "mouse"
+    )
+      return;
+    await lockView();
   });
   function update(ms) {
     if (!player || document.querySelector("dialog[open]:not(#mix)")) return;
