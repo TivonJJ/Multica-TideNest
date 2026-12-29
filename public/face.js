@@ -265,10 +265,38 @@ export function sculptFace(
     hair,
     accessory,
     mouthY,
+    mouth: head.children.at(-1),
     original: head.children.slice(first),
     variants: new Map(),
   });
   return eyes;
+}
+
+// Quantized openings reuse the curved geometry cache. Only the lips move,
+// keeping the character's own brows, blink and smile between replies.
+export function speakingMouth(head, openness = null) {
+  const state = masks.get(head);
+  if (!state || state.kind) return;
+  const { mouth, profile, mouthY } = state;
+  mouth.visible = openness === null;
+  if (openness === null) {
+    if (state.speech) state.speech.visible = false;
+    return;
+  }
+  const step = Math.round(Math.max(0, Math.min(1, openness)) * 6);
+  const height = 0.011 + 0.006 * step;
+  state.speech ??= addPatch(
+    head,
+    profile,
+    0,
+    mouthY,
+    0.053,
+    height,
+    0.003,
+    grin,
+  );
+  state.speech.visible = true;
+  state.speech.geometry = patch(profile, 0, mouthY, 0.053, height, 0.003);
 }
 
 // Eyelids, brows and mouth sit on the same curved surface as the saved face.

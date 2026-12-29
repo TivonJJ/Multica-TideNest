@@ -1,6 +1,6 @@
 // Only the explicit send button makes a submission. All borrowed workspace
 // text is rendered as text, never interpreted as markup or instructions.
-export function conversation({ roster, available, pause }) {
+export function conversation({ roster, available, pause, view }) {
   const $ = (id) => document.getElementById(id);
   const panel = $("talk"),
     to = $("recipient"),
@@ -30,6 +30,16 @@ export function conversation({ roster, available, pause }) {
   }
   function controls() {
     const can = enabled();
+    const member = selected();
+    $("talkState").textContent = member?.blocked.length
+      ? "有阻塞"
+      : ({ working: "工作中", offline: "离线", idle: "空闲" }[member?.state] ??
+        "");
+    $("topic").hidden = !member?.blocked.length;
+    $("askWhy").hidden = !member?.blocked.length;
+    $("askProgress").hidden = !!member?.blocked.length;
+    $("showHistory").hidden = !can;
+    fresh.parentElement.hidden = !can;
     $("talkMode").textContent = !available()
       ? "快照不可用，发送已暂停"
       : can
@@ -37,7 +47,7 @@ export function conversation({ roster, available, pause }) {
         : "只读预览 · 仅草拟，未连接真实会话";
     to.disabled = issues.disabled = draft.disabled = busy;
     $("askWhy").disabled = busy || !issues.value;
-    $("decide").disabled = busy;
+    $("askProgress").disabled = $("decide").disabled = busy;
     fresh.disabled = busy || !can;
     send.disabled = busy || !can || !draft.value.trim();
     send.textContent = busy ? "发送中…" : can ? "发送到 Multica" : "仅预览";
@@ -64,6 +74,7 @@ export function conversation({ roster, available, pause }) {
         status.textContent = "已收到回复";
       const key = JSON.stringify([active, messages]);
       if (key !== lastLog) {
+        if (lastLog && messages.at(-1)?.role === "assistant") view.reply();
         lastLog = key;
         log.replaceChildren(
           ...messages.map((m) => {
@@ -75,7 +86,9 @@ export function conversation({ roster, available, pause }) {
         );
         if (!messages.length)
           log.textContent = active ? "正在等待回复…" : "发送首条消息时创建会话";
-        log.scrollTop = log.scrollHeight;
+        log.scrollTop = panel.classList.contains("history")
+          ? log.scrollHeight
+          : 0;
       }
       if (active) timer = setTimeout(() => history(token), 3000);
     } catch {
@@ -102,7 +115,17 @@ export function conversation({ roster, available, pause }) {
         box.textContent = "无法确认最新任务详情，请核对当前阻塞。";
     }
   }
+  function historyMode(show) {
+    panel.classList.toggle("history", show);
+    $("showHistory").setAttribute("aria-pressed", String(show));
+    $("showHistory").textContent = show ? "回到对话" : "对话记录";
+    log.scrollTop = show ? log.scrollHeight : 0;
+  }
+  $("showHistory").onclick = () =>
+    historyMode(!panel.classList.contains("history"));
   function load() {
+    view.focus(selected());
+    historyMode(false);
     clearTimeout(timer);
     version++;
     const saved = drafts.get(to.value);
@@ -121,7 +144,9 @@ export function conversation({ roster, available, pause }) {
         : "";
     lastLog = "";
     log.textContent = !enabled()
-      ? "当前成员的阻塞任务来自看板快照。"
+      ? issues.value
+        ? "这项任务正在等待决策。可以先拟一条消息，询问卡在哪里。"
+        : "当前为预览模式，可以先写下要讨论的内容。"
       : fresh.checked
         ? "下一条消息将开启新会话。"
         : "读取会话…";
@@ -146,7 +171,7 @@ export function conversation({ roster, available, pause }) {
       to.replaceChildren(...list.map((a) => new Option(a.name, a.id)));
       to.value = id;
       load();
-    }
+    } else if (selected()) view.focus(selected());
     controls();
   }
   to.onchange = load;
@@ -177,13 +202,22 @@ export function conversation({ roster, available, pause }) {
     draft.oninput();
     draft.focus();
   }
+  $("askProgress").onclick = () =>
+    insert("手头的工作进展如何？有什么需要我帮忙的吗？");
   $("askWhy").onclick = () =>
     insert(
       "请说明当前任务的阻塞原因、已经尝试过的方案，以及需要我做出的决定。先只回复，不修改任务。",
     );
   $("decide").onclick = () => insert("我的决定是");
   $("talkClose").onclick = () => panel.close();
+  panel.oncancel = (e) => {
+    if (panel.classList.contains("history")) {
+      e.preventDefault();
+      historyMode(false);
+    }
+  };
   panel.onclose = () => {
+    view.close();
     clearTimeout(timer);
     version++;
     remember();
@@ -207,7 +241,7 @@ export function conversation({ roster, available, pause }) {
       if (token !== version) return;
       draft.value = "";
       fresh.checked = false;
-      lastLog = "";
+      lastLog = "sent";
       status.textContent = "已提交，等待 Multica 回复";
     } catch {
       if (token === version)

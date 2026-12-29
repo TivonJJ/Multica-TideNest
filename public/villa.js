@@ -1,3 +1,4 @@
+import { dialogueView } from "./dialogue-view.js";
 import { conversation } from "./conversation.js";
 import { villaPicking } from "./picking.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -117,7 +118,21 @@ const inVilla = () => mode === "house" || walk.active;
 const life = routines(plan);
 const visitorStyle = () =>
   active === visitorProfile ? draft : currentStyle(visitorProfile);
+const closeUp = dialogueView({
+  host,
+  renderer,
+  scene,
+  studio,
+  people,
+  actors: () => actors,
+  inVilla,
+  reduce,
+  visitor: () => walk.visitorRoot,
+  redraw: () => (invalidate = true),
+  resize: size,
+});
 const talk = conversation({
+  view: closeUp,
   roster,
   available: () => connected && !stale,
   pause: () => walk.forTalk(),
@@ -257,6 +272,10 @@ function size() {
   invalidate = true;
 }
 new ResizeObserver(() => {
+  if (closeUp.active) {
+    invalidate = true;
+    return;
+  }
   if (
     canvas.clientWidth !== host.clientWidth ||
     canvas.clientHeight !== host.clientHeight
@@ -400,7 +419,7 @@ renderer.setAnimationLoop((ms) => {
   )
     return;
   const dt = Math.min(0.12, (ms - last) / 1000);
-  if (inVilla()) {
+  if (inVilla() && !closeUp.active) {
     life.update(actors, meetings, dt, {
       reduced: reduce.matches,
       layout: layoutChanged,
@@ -426,6 +445,10 @@ renderer.setAnimationLoop((ms) => {
     if (!inVilla()) v.motion.yaw = Math.PI + yaw;
     animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
     if (!inVilla()) pose(v);
+  }
+  if (closeUp.active) {
+    closeUp.draw(ms);
+    return;
   }
   if (inVilla()) {
     social.update(walk.canGreet, dt);
@@ -670,7 +693,6 @@ events.onmessage = (e) => {
   scope = data.sandbox ? "atm-sandbox" : data.demo ? "演示" : "当前工作区";
   stale = data.stale;
   connected = true;
-  talk.sync(!!data.chatEnabled);
   connection();
   let id = active?.id;
   if (initial) {
@@ -692,4 +714,5 @@ events.onmessage = (e) => {
     $("members").value = member.id;
     rebuild();
   }
+  talk.sync(!!data.chatEnabled);
 };
