@@ -120,6 +120,23 @@ try {
     await villa.waitForSelector("#memberInfo small");
     await villa.click("#talkClose");
     console.log("已验证登录、当前会话入口和成员会话列表，没有发送消息");
+    await villa.click("#briefs");
+    const item = villa
+      .locator(
+        "#reportList button:is([data-status=blocked],[data-status=in_review],[data-status=done])",
+      )
+      .first();
+    if (await item.count()) {
+      const detail = villa.waitForResponse(
+        (r) =>
+          r.url() === url + "/api/sandbox-chat" &&
+          r.request().postDataJSON()?.op === "task",
+      );
+      await item.click();
+      if (!(await detail).ok()) throw Error("任务详情只读预检失败");
+      await villa.waitForSelector(".taskCard");
+      console.log("已验证任务详情只读访问");
+    } else console.log("暂无可检查的任务，跳过详情请求");
   }
   console.log(
     "海滨别墅已加载，预设成员",

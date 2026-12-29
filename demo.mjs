@@ -81,7 +81,16 @@ export function createDemoCli() {
     id: uid(200 + i, "c"),
     identifier: `DEMO-${101 + i}`,
     title,
-    description: `Demo issue: ${title}.`,
+    description: "演示任务 · " + title,
+    notes: ({
+      0:"周报初稿已完成，包含团队进度、风险和下周计划。请确认活动日期。",
+      2:"已核对两个投放渠道的日预算，待评审调整建议。",
+      4:"已合并重复条目并保留最新联系方式，抽查通过。",
+      6:"报告已按区域拆分，完成数据源和总量交叉核验。",
+      8:"已修复失效链接，重新检查未发现错误。",
+      10:"已汇总今日报道并按主题分类。",
+      11:"已提交审查意见和回归测试清单。"
+    })[i],
     status: ["done", "in_progress", "in_review", "todo", "done", "blocked", "done", "in_progress", "done", "todo", "done", "done"][i],
     priority: ["none", "high", "medium", "low"][i % 4],
     assignee_type: "agent",
@@ -102,7 +111,7 @@ export function createDemoCli() {
   const runsOf = (agentId, n = 4) =>
     Array.from({ length: n }, (_, k) => {
       const t = start - (k + 1) * 2_700_000 - (parseInt(agentId.slice(-3), 10) % 7) * 600_000;
-      const issue = issues[(parseInt(agentId.slice(-3), 10) + k) % issues.length];
+      const issue = (k===0 && issues.find(item=>item.assignee_id===agentId&&["done","in_review"].includes(item.status))) || issues[(parseInt(agentId.slice(-3), 10) + k) % issues.length];
       return {
         id: uid(Number(agentId.slice(-3)) * 100 + k, "e"),
         agent_id: agentId,
@@ -147,7 +156,7 @@ export function createDemoCli() {
     if (a === "issue" && b === "list") {
       const status = args[args.indexOf("--status") + 1];
       if (args.includes("--status") && status === "blocked") {
-        return { has_more: false, issues: [...blockedIds].map((id, k) => ({ id: uid(400 + k, "c"), identifier: `DEMO-9${k}`, status: "blocked", since: iso(start - (k ? 18 : 42) * 60000), title: k ? "等待登录授权" : "缺少接口密钥", assignee_type: "agent", assignee_id: id })) };
+        return { has_more: false, issues: [...blockedIds].map((id, k) => ({ id: uid(400 + k, "c"), identifier: `DEMO-9${k}`, status: "blocked", since: iso(start - (k ? 18 : 42) * 60000), description:k?"请确认负责人能否完成登录授权。":"请确认凭据配置负责人，切勿在对话中发送密钥。", title: k ? "等待登录授权" : "缺少接口密钥", assignee_type: "agent", assignee_id: id })) };
       }
       return { issues: args.includes("--status") ? issues.filter((i) => i.status === status) : issues, has_more: false };
     }

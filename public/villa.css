@@ -2236,3 +2236,231 @@ body:has(#talk[open]) {
     font-size: 10px;
   }
 }
+
+/* Team inbox and scoped run history */
+#reports {
+  width: min(520px, 95vw);
+}
+#reports h2 {
+  margin-bottom: 7px;
+}
+#reports h3 {
+  font-size: 14px;
+  margin: 16px 0 7px;
+}
+#reports label {
+  font-size: 13px;
+  margin-bottom: 6px;
+  gap: 6px;
+}
+#reports input {
+  accent-color: #126e65;
+}
+.inboxBar,
+#reportFilters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.inboxBar {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+#markAll {
+  padding: 5px 8px;
+  font-size: 12px;
+  background: transparent;
+  color: #126e65;
+}
+#reportFilters button {
+  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 22px;
+}
+#reportList {
+  max-height: 43dvh;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#reportList button {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr 8px;
+  gap: 4px 12px;
+  padding: 13px;
+  background: white;
+  border: 1px solid #e1e9e1;
+  box-shadow: 0 2px 0 #153f3610;
+  border-radius: 14px;
+}
+#reportList button:hover,
+#memberInfo button.workRow:hover {
+  border-color: #509e8f;
+}
+#reportList small {
+  grid-column: 2;
+}
+#reportList b {
+  font-size: 12px;
+  background: #dbf3e9;
+  color: #106351;
+  padding: 3px 8px;
+  border-radius: 7px;
+}
+#reportList [data-status="blocked"] b {
+  background: #ffebd8;
+  color: #9d4915;
+}
+#reportList [data-status="in_review"] b {
+  background: #e5efff;
+  color: #385887;
+}
+#reportList [data-status="failure"] b {
+  background: #ffe4dd;
+  color: #a53528;
+}
+#reportList .unread {
+  background: #eff9f4;
+}
+#reportList .unread:after {
+  content: "";
+  grid-row: 1;
+  grid-column: 3;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f4763c;
+}
+#villaTools #briefs.hasNews,
+#walkBriefs.hasNews {
+  background: #ffdeb7;
+  color: #713408;
+}
+#teamPing {
+  position: absolute;
+  top: 142px;
+  right: 16px;
+  z-index: 3;
+  padding: 12px 18px;
+  text-align: left;
+  background: #143f3af0;
+  color: white;
+  box-shadow: 0 6px 24px #073d3b38;
+  border-radius: 16px;
+  max-width: min(340px, 90vw);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.home #teamPing {
+  top: 78px;
+}
+.walking #teamPing {
+  display: none;
+}
+@media (max-width: 570px) {
+  .home #teamPing {
+    top: 108px;
+  }
+}
+#memberInfo button.workRow {
+  cursor: pointer;
+  position: relative;
+  padding-right: 28px;
+}
+#memberInfo button.workRow:after {
+  content: "›";
+  position: absolute;
+  right: 13px;
+  top: 10px;
+  font-size: 20px;
+  color: #598776;
+}
+.taskCard {
+  border: 1px solid #e6e7db;
+  border-radius: 16px;
+  background: #fffefa;
+  padding: 15px;
+  margin: 8px 0 18px;
+}
+#memberInfo .taskCard h3 {
+  font-size: 17px;
+  margin: 5px 0 12px;
+}
+.taskCard small {
+  color: #14695e;
+  font-weight: 600;
+}
+.taskBody p {
+  line-height: 1.7;
+  margin: 4px 0 12px;
+}
+.taskBody b {
+  display: block;
+  color: #257463;
+  font-size: 13px;
+}
+.taskActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#memberInfo .taskActions button {
+  border-radius: 17px;
+  background: #e5f3ed;
+  color: #126456;
+  box-shadow: 0 2px 0 #bcdacf;
+  font-size: 13px;
+}
+#memberInfo .taskActions button:last-child {
+  color: #fff;
+  background: #147468;
+  box-shadow: 0 2px 0 #0f4e46;
+}
+.logStep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.logStep:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #45a991;
+  border: 3px solid #d1f0df;
+  border-radius: 50%;
+}
+.logStep time {
+  font-size: 12px;
+  color: #567069;
+  font-variant-numeric: tabular-nums;
+}
+.logStep + small {
+  margin-top: 12px;
+}
+#reports #reportFilters button[aria-pressed="true"] {
+  background: #166e63;
+  color: white;
+  box-shadow: 0 2px 0 #0e453e;
+}
+#reports h3:has(+ #actionLog:empty) {
+  display: none;
+}
+body:has(#talk.drawer[open]) #names button.selectedMember {
+  outline: 3px solid #fff6c1;
+  background: #087665;
+  box-shadow: 0 0 0 6px #06534966;
+}
+@media (max-width: 500px) {
+  #reportFilters {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 9px;
+  }
+  #reports .inboxBar {
+    clear: both;
+  }
+}

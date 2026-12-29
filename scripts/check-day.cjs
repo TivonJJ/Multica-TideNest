@@ -4,7 +4,8 @@ const { chromium } = require("playwright");
 const path = require("node:path");
 (async () => {
   const browser = await chromium.launch({
-    headless: process.env.HEADED !== "1",
+    headless: true,
+    channel: "chromium",
     args: ["--mute-audio"],
   });
   try {
@@ -49,6 +50,12 @@ const path = require("node:path");
               : [],
           },
           issue: { description: "木坡道距离浅水区太近。" },
+          task: {
+            status: "done",
+            title: "海滨步道验收",
+            identifier: "DEMO-1",
+            notes: ["木坡道已向西调整，现场验收通过。"],
+          },
           output: { notes: ["木坡道已向西调整，现场验收通过。"] },
         }[data.op],
       });
@@ -139,8 +146,8 @@ const path = require("node:path");
     await feed("done", true);
     await p.click("#briefs");
     await p.click("#reportList button");
-    await p.waitForSelector("#reportText:text('现场验收通过')");
-    await p.click("#followUp");
+    await p.waitForSelector(".taskCard:has-text('现场验收通过')");
+    await p.click(".taskActions button:has-text('追问成果')");
     assert.match(await p.inputValue("#draftMessage"), /DEMO-1/);
     await shot("done");
     await p.click("#talkClose");

@@ -38,6 +38,20 @@ export function conversation({
     enabled,
     request,
     snapshot,
+    discuss(issueId, text) {
+      if (busy || !available()) return;
+      if (draft.value.trim()) {
+        status.textContent = "已保留原草稿，请先处理后再从执行详情发起追问。";
+        draft.focus();
+        return;
+      }
+      if (issueId && !selected()?.blocked.some((i) => i.id === issueId)) return;
+      report = agenda = null;
+      $("reportText").hidden = true;
+      issues.value = issueId;
+      issues.onchange();
+      insert(text);
+    },
   });
   function setDrawer(on) {
     panel.classList.toggle("drawer", on);
@@ -403,6 +417,11 @@ export function conversation({
   };
   return {
     sync,
+    inspect(id, ref) {
+      if (!this.open(id, undefined, undefined, true)) return false;
+      drawer.inspect(ref);
+      return true;
+    },
     open(id, item, meeting, side = false) {
       const list = roster();
       if (

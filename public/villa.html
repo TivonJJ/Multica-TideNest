@@ -58,6 +58,7 @@
         <button id="expand" type="button" aria-pressed="false">放大</button>
         <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
         <p id="loadScene" role="status">正在进入海滨别墅…</p>
+        <button id="teamPing" hidden aria-live="polite"></button>
         <div id="names"></div>
         <button id="chirp" hidden></button>
         <div class="tour">
@@ -156,7 +157,7 @@
               <button data-stop="fishing">钓鱼</button>
               <button id="walkSky">时间天气</button
               ><button id="walkGather">召集会议</button
-              ><button id="walkBriefs">汇报</button>
+              ><button id="walkBriefs">消息</button>
               <button id="example" hidden>模拟通知</button>
             </div>
             <small
@@ -187,7 +188,7 @@
         <div class="row" id="villaTools">
           <button id="skyLabel">白天 · 晴朗</button
           ><button id="gather">海景会议室</button
-          ><button id="briefs">汇报</button>
+          ><button id="briefs">消息</button>
         </div>
         <div class="row" id="layout">
           <label for="capacity">每组工位</label>
@@ -274,9 +275,22 @@
         </div>
       </section>
     </dialog>
-    <dialog id="reports" class="sheet" aria-label="团队汇报">
+    <dialog id="reports" class="sheet" aria-label="消息中心">
       <form method="dialog"><button class="shut">关闭 ×</button></form>
-      <h2>团队汇报</h2>
+      <h2>消息中心</h2>
+      <div class="inboxBar">
+        <small id="inboxStatus" role="status"></small
+        ><button id="markAll">全部已读</button>
+      </div>
+      <div id="reportFilters" role="group" aria-label="筛选消息">
+        <button data-kind="all" aria-pressed="true">全部</button>
+        <button data-kind="unread" aria-pressed="false">未读</button>
+        <button data-kind="blocked" aria-pressed="false">待决策</button>
+        <button data-kind="in_review" aria-pressed="false">待评审</button>
+        <button data-kind="done" aria-pressed="false">成果</button>
+        <button data-kind="failure" aria-pressed="false">失败</button>
+      </div>
+      <div id="reportList"></div>
       <label
         ><input
           id="visits"
@@ -284,8 +298,7 @@
           checked
         />漫游时允许成员来找我</label
       >
-      <small>仅显示快照中的任务，点选可与负责人当面沟通。</small>
-      <div id="reportList"></div>
+      <small>点消息查看负责人和执行详情。已读只在本页生效。</small>
       <h3>本页已记录的待办</h3>
       <div id="actionLog"></div>
     </dialog>

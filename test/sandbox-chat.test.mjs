@@ -286,3 +286,46 @@ test("历史会话隔离成员、工作区、分页游标和发送目标，拒�
   assert.equal(f.writes[0].path, "chat/sessions");
   assert.equal(f.writes[1].path, "chat/sessions/s1/messages");
 });
+
+test("详情只读核对快照、工作区、状态、负责人，只返回本人脱敏评论", async () => {
+  const f = setup(),
+    request = { op: "task", issueId: "i" };
+  Object.assign(f.issue, {
+    workspace_id: "sandbox",
+    title: "验收",
+    identifier: "ATM-1",
+    status: "in_review",
+  });
+  assert.equal((await f.post(request)).code, 502);
+  f.snapshot.issues = [{ id: "i", status: "in_review", agentId: "a" }];
+  f.history = [
+    {
+      author_type: "agent",
+      author_id: "a",
+      issue_id: "i",
+      content: "已交付 token=redactme",
+    },
+    { author_type: "agent", author_id: "b", issue_id: "i", content: "other" },
+  ];
+  const result = await f.post(request);
+  assert.equal(result.code, 200);
+  assert.deepEqual(result.data.notes, ["已交付 [已隐藏]"]);
+  assert.ok(!result.data.description.includes("https:"));
+  for (const patch of [
+    { workspace_id: "elsewhere" },
+    { assignee_id: "b" },
+    { status: "done" },
+  ]) {
+    const original = f.issue;
+    f.issue = { ...original, ...patch };
+    assert.equal((await f.post(request)).code, 502);
+    f.issue = original;
+  }
+  f.snapshot.issues = [];
+  f.snapshot.recent = [{ issueId: "i", agentId: "b" }];
+  assert.equal((await f.post(request)).code, 502);
+  f.snapshot.agents[0].work = [{ issueId: "i" }];
+  f.issue.status = "in_progress";
+  assert.deepEqual((await f.post(request)).data.notes, []);
+  assert.deepEqual(f.writes, []);
+});

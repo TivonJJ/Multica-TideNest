@@ -4,7 +4,8 @@ const { chromium } = require("playwright");
 const path = require("node:path");
 (async () => {
   const browser = await chromium.launch({
-    headless: process.env.HEADED !== "1",
+    headless: true,
+    channel: "chromium",
     args: ["--mute-audio"],
   });
   try {
