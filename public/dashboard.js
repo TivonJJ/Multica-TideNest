@@ -429,14 +429,14 @@ function sync() {
   $("sync").textContent =
     (!online
       ? "连接中断 · "
-      : age > data.pollSeconds * 2
+      : data.stale || age > data.pollSeconds * 2
         ? "快照过期 · "
         : "") + (data ? age + " 秒前同步" : "等待数据");
 }
 function accept(next) {
   if (data && next.updatedAt < data.updatedAt) return;
   const first = !data;
-  const events = notifyEvents(next, !online);
+  const events = notifyEvents(next, !online || next.stale || data?.stale);
   const focus = document.activeElement;
   data = next;
   online = true;

@@ -7,7 +7,7 @@
 // atual de cada agente. Histórico e ações ficam em actions.mjs, atrás de
 // login. Instruções, env, MCP e skills nunca saem do servidor.
 
-import { execFile } from "node:child_process";
+import { reader, records, issuePages, taskPages, redact } from "./readonly.mjs";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -17,7 +17,6 @@ import { createMeetings } from "./meetings.mjs";
 import { createHistory } from "./history.mjs";
 import { createManage } from "./manage.mjs";
 import { createDemoCli, demoMeetings } from "./demo.mjs";
-import { createToday } from "./today.mjs";
 import { summarize } from "./context.mjs";
 
 // `node server.mjs --hash-password 'senha'` imprime o valor de ADMIN_PASSWORD_HASH.
@@ -31,7 +30,7 @@ const HOST = process.env.HOST ?? "127.0.0.1";
 const POLL_SECONDS = Number(process.env.POLL_SECONDS ?? 30);
 // Leitura leve (só `agent list`) para o status mudar em segundos, não em meio minuto.
 const FAST_SECONDS = Number(process.env.FAST_SECONDS ?? 2);
-const MULTICA = process.env.MULTICA_BIN ?? "multica";
+
 // DEMO=1: agentes fictícios de uma CLI simulada (para conhecer o painel sem um workspace Multica).
 const DEMO = process.env.DEMO === "1";
 const demoCli = DEMO ? createDemoCli() : null;
@@ -92,43 +91,17 @@ const acks = {
   },
 };
 
-/** Roda a CLI. Alguns comandos (delete) não aceitam --output: passe { json: false }. */
-function multica(args, { json = true } = {}) {
-  if (DEMO) return demoCli(args);
-  return new Promise((resolve, reject) => {
-    execFile(
-      MULTICA,
-      [...(process.env.MULTICA_WORKSPACE_ID ? ["--workspace-id", process.env.MULTICA_WORKSPACE_ID] : []), ...(json ? [...args, "--output", "json"] : args)],
-      { maxBuffer: 64 * 1024 * 1024, timeout: 60_000, windowsHide: true },
-      (err, stdout, stderr) => {
-        if (err) return reject(Object.assign(err, { stderr }));
-        if (!json) return resolve(stdout);
-        try {
-          resolve(JSON.parse(stdout));
-        } catch (e) {
-          reject(new Error(`JSON inválido de multica ${args.join(" ")}: ${e.message}`));
-        }
-      },
-    );
-  });
-}
+// The desktop fallback is reserved for the explicit one-shot preflight.
+const multica = demoCli ?? reader({ ...process.env, MULTICA_BIN: process.env.MULTICA_BIN || "multica" });
 
 // "Claude (Studio-Mac)" → "Studio-Mac"
 function machineOf(runtime) {
   const m = /\(([^)]+)\)\s*$/.exec(runtime?.name ?? "");
-  return m ? m[1] : runtime?.custom_name || runtime?.name || "Sem máquina";
-}
-
-// O painel pode ficar público: e-mails e telefones citados em títulos de
-// issues ou descrições viram "f***@dominio" e "(telefone)".
-function redact(text) {
-  return String(text ?? "")
-    .replace(/([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, "$1***@$2")
-    .replace(/(?:\+?55[\s-]?)?\(?\b\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}\b/g, "(telefone)");
+  return redact(m ? m[1] : runtime?.custom_name || runtime?.name || "未知设备");
 }
 
 function emojiOf(avatarUrl) {
-  return avatarUrl?.startsWith("emoji:") ? avatarUrl.slice(6) : "🤖";
+  return typeof avatarUrl==="string" && avatarUrl.startsWith("emoji:") ? redact(avatarUrl.slice(6)).slice(0,12) : "🤖";
 }
 
 const issueCache = new Map(); // id → { at, issue }
@@ -138,7 +111,7 @@ async function issueById(id) {
   if (hit && Date.now() - hit.at < 5 * 60_000) return hit.issue;
   const full = await multica(["issue", "get", id]);
   const project = full.project_id ? (await projectNames().catch(() => new Map())).get(full.project_id) : null;
-  const issue = { id: full.id ?? id, identifier: full.identifier, title: redact(full.title), status: full.status, ...(project ? { project } : {}) };
+  const issue = { id: full.id ?? id, identifier: redact(full.identifier), title: redact(full.title), status: full.status, ...(project ? { project } : {}) };
   issueCache.set(id, { at: Date.now(), issue });
   return issue;
 }
@@ -171,13 +144,13 @@ const QUEUED_RUN = new Set(["queued", "pending", "waiting_local_directory"]);
 async function currentWork(agentId) {
   workAt.set(agentId, Date.now());
   const runs = await multica(["agent", "tasks", agentId, "--limit", "15"]);
-  const list = Array.isArray(runs) ? runs : (runs.tasks ?? runs.runs ?? []);
+  const list = records(runs, "tasks", "runs");
   const active = [...list.filter((r) => LIVE_RUN.has(r.status)), ...list.filter((r) => QUEUED_RUN.has(r.status))];
   return Promise.all(
     active.map(async (r) => {
       const queued = QUEUED_RUN.has(r.status);
-      const by = r.attribution?.initiator?.name ?? null;
-      const ctx = queued ? null : await runContext(r.id).catch(() => null);
+      const by = DEMO ? r.attribution?.initiator?.name : null;
+      const ctx = !DEMO || queued ? null : await runContext(r.id).catch(() => null);
       const base = {
         id: r.id,
         kind: r.kind,
@@ -195,8 +168,7 @@ async function currentWork(agentId) {
           return base;
         }
       }
-      const who = r.attribution?.initiator?.name;
-      return { ...base, label: r.kind === "chat" ? `Chat${who ? ` com ${who}` : ""}` : r.kind };
+      return base;
     }),
   );
 }
@@ -205,13 +177,13 @@ let squadCache = { at: 0, byAgent: new Map() };
 /** agente → nome do squad (cache de 5 min; squads mudam pouco). */
 async function squadsByAgent() {
   if (Date.now() - squadCache.at < 5 * 60_000) return squadCache.byAgent;
-  const squads = await multica(["squad", "list"]);
+  const squads = records(await multica(["squad", "list"]), "squads");
   const byAgent = new Map();
   for (const sq of squads.filter((q) => !q.archived_at)) {
-    const members = await multica(["squad", "member", "list", sq.id]);
+    const members = records(await multica(["squad", "member", "list", sq.id]), "members");
     for (const m of members) {
       if (m.member_type === "agent" && !byAgent.has(m.member_id)) {
-        byAgent.set(m.member_id, { name: sq.name, leader: m.role === "leader" });
+        byAgent.set(m.member_id, { name: redact(sq.name), leader: m.role === "leader" });
       }
     }
   }
@@ -246,7 +218,7 @@ async function lastRunOf(id) {
 
 async function buildSchedules() {
   const res = await multica(["autopilot", "list"]);
-  const list = res.autopilots ?? [];
+  const list = records(res,"autopilots");
   const out = [];
   // Em lotes de 6 para não abrir 35 processos da CLI de uma vez.
   for (let i = 0; i < list.length; i += 6) {
@@ -272,27 +244,21 @@ async function buildSchedules() {
   return out.sort((a, b) => (a.nextRunAt ?? "9").localeCompare(b.nextRunAt ?? "9"));
 }
 
-/** Todas as issues "Em revisão" (até 5 páginas de 100). */
 async function issuePage(status) {
-  const issues = [];
-  for (let page = 0; page < 5; page++) {
-    const res = await multica(["issue", "list", "--status", status, "--limit", "100", "--offset", String(page * 100), "--fields", "id,identifier,title,assignee_type,assignee_id,updated_at"]);
-    for (const i of res.issues ?? []) issues.push({
-      id: i.id, identifier: i.identifier, title: redact(i.title), status,
-      agentId: i.assignee_type === "agent" ? i.assignee_id : null,
-      since: i.since, updatedAt: i.updated_at,
-    });
-    if (!res.has_more) return { issues, partial: res.has_more !== false };
-  }
-  return { issues, partial: true };
+  const {issues,partial} = await issuePages(multica,status);
+  return { partial, issues: issues.map(i=>({
+    id:i.id, identifier:redact(i.identifier), title:redact(i.title), status,
+    agentId:i.assignee_type==="agent"?i.assignee_id:null,
+    since:i.since, updatedAt:i.updated_at,
+  })) };
 }
 
 async function recentRuns(agents) {
   const runs = [];
   for (let i = 0; i < agents.length; i += 6) {
     await Promise.all(agents.slice(i, i + 6).map(async ({ id }) => {
-      const res = await multica(["agent", "tasks", id, "--limit", "30"]);
-      for (const r of Array.isArray(res) ? res : res.tasks ?? res.runs ?? []) {
+      const {runs: page} = await taskPages(multica,id);
+      for (const r of page) {
         if (r.completed_at) runs.push({
           id: r.id, agentId: id, issueId: r.issue_id, status: r.status,
           startedAt: r.started_at, completedAt: r.completed_at, kind: r.kind,
@@ -305,22 +271,23 @@ async function recentRuns(agents) {
 
 async function buildSnapshot() {
   const includeHistory = DEMO || handleActions.enabled;
-  const [agents, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw] = await Promise.all([
+  const [agentsRaw, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw] = await Promise.all([
     multica(["agent", "list"]),
     multica(["runtime", "list"]),
     issuePage("blocked"),
     squadsByAgent().catch(() => new Map()),
-    DEMO ? null : meetings.refresh().catch(() => {}),
-    buildSchedules().catch((e) => {
-      console.error(`agendadas: ${e.message}`);
+    DEMO ? null : meetings.refresh({ persist: false }).catch(() => {}),
+    buildSchedules().catch(() => {
+      console.error("日程刷新失败");
       return snapshot?.schedules ?? [];
     }),
     // Issues "Em revisão" por agente: quem já entregou e espera revisão.
     issuePage("in_review"), includeHistory ? issuePage("done") : { issues: [], partial: true },
   ]);
+  const agents = records(agentsRaw,"agents");
   const inReview = new Map();
   for (const i of reviewRaw.issues ?? []) if (i.agentId) inReview.set(i.agentId, (inReview.get(i.agentId) ?? 0) + 1);
-  const runtimes = Array.isArray(runtimesRaw) ? runtimesRaw : (runtimesRaw.runtimes ?? []);
+  const runtimes = records(runtimesRaw,"runtimes");
   const runtimeById = new Map(runtimes.map((r) => [r.id, r]));
   const blocked = blockedRaw.issues;
 
@@ -338,7 +305,7 @@ async function buildSnapshot() {
     const name = machineOf(rt);
     const m = machines.get(name) ?? { name, online: false, providers: [] };
     m.online ||= rt.status === "online";
-    m.providers.push({ provider: rt.provider, online: rt.status === "online" });
+    m.providers.push({ provider: redact(rt.provider), online: rt.status === "online" });
     machines.set(name, m);
   }
 
@@ -354,14 +321,12 @@ async function buildSnapshot() {
     else if (!online) state = "offline";
     return {
       id: a.id,
-      name: a.name,
+      name: redact(a.name),
       emoji: emojiOf(a.avatar_url),
-      description: redact(a.description),
       state,
-      provider: rt?.provider ?? "?",
+      provider: redact(rt?.provider ?? "?"),
       machine: machineOf(rt),
       squad: squads.get(a.id)?.name ?? null,
-      look: looks.get(a.id),
       leader: squads.get(a.id)?.leader ?? false,
       work: work.get(a.id) ?? [],
       blocked: myBlocked,
@@ -374,6 +339,7 @@ async function buildSnapshot() {
   return {
     updatedAt: observedAt,
     demo: DEMO,
+    meetings: meetings.active().map(m => ({ ...m, title: redact(m.title), identifier: redact(m.identifier) })),
     partial: !DEMO || [blockedRaw, reviewRaw, doneRaw].some(page => page.partial),
     issues: [...blockedRaw.issues, ...reviewRaw.issues, ...doneRaw.issues],
     recent,
@@ -406,16 +372,15 @@ async function poll() {
       );
       // Quem o painel acabou de acionar continua "chegando à mesa" até o Multica confirmar.
       applyStarting(next.agents);
-      const firstLoad = !snapshot;
+
       snapshot = next;
       lastError = null;
-      if (firstLoad) {
-        today.refresh(next.agents.map((a) => a.id)).then(broadcast, () => {});
-      }
+
       broadcast();
-    } catch (e) {
-      lastError = e.message;
-      console.error(`[${new Date().toISOString()}] falha ao ler Multica: ${e.message}`);
+    } catch {
+      lastError = "工作区暂时不可用";
+      console.error(lastError);
+      broadcast();
     }
   })();
   await polling;
@@ -423,9 +388,6 @@ async function poll() {
   pollTimer = setTimeout(poll, POLL_SECONDS * 1000);
 }
 
-// Execuções de hoje por agente: relê a cada 5 min e avisa os navegadores.
-const today = createToday({ multica });
-setInterval(() => snapshot && today.refresh(snapshot.agents.map((a) => a.id)).then(broadcast, () => {}), 5 * 60_000).unref();
 const changedAt = new Map(); // agentId → quando a leitura rápida viu o status mudar
 
 // ---------- tempo real ----------
@@ -433,8 +395,8 @@ const changedAt = new Map(); // agentId → quando a leitura rápida viu o statu
 const clients = new Set();
 function officeBody() {
   return snapshot
-    ? { ...snapshot, meetings: meetings.active(), agents: snapshot.agents.map((ag) => ({ ...ag, look: looks.get(ag.id), today: today.of(ag.id) })) }
-    : { error: lastError ?? "carregando" };
+    ? { ...snapshot, stale: Boolean(lastError) }
+    : { error: lastError ?? "数据加载中" };
 }
 let lastSent = "";
 function broadcast() {
@@ -486,8 +448,8 @@ function markStarting(agentId, label = "Iniciando…") {
 async function fastPoll() {
   clearTimeout(fastTimer);
   try {
-    if (snapshot) {
-      const list = await multica(["agent", "list"]);
+    if (snapshot && !lastError) {
+      const list = records(await multica(["agent", "list"]),"agents");
       const byId = new Map(list.filter((a) => !a.archived_at).map((a) => [a.id, a]));
       // Agente novo ou arquivado: a leitura completa resolve.
       if (byId.size !== snapshot.agents.length || snapshot.agents.some((a) => !byId.has(a.id))) {
@@ -505,7 +467,7 @@ async function fastPoll() {
           }
           if (a.state !== "working") return a;
           // Parou: volta ao estado de base (pendência > desligado > ocioso) e conta a execução de hoje.
-          today.finished(a.id);
+
           const offline = snapshot.machines.find((m) => m.name === a.machine)?.online === false;
           return { ...a, state: a.blocked.length ? "blocked" : offline ? "offline" : "idle", work: [] };
         });
@@ -536,8 +498,8 @@ async function fastPoll() {
         }
       }
     }
-  } catch (e) {
-    console.error(`[${new Date().toISOString()}] leitura rápida: ${e.message}`);
+  } catch {
+    console.error("状态刷新失败");
   }
   // Logo depois de uma ação pelo painel lê a cada 1,5 s; no resto do tempo, FAST_SECONDS.
   fastTimer = setTimeout(fastPoll, Date.now() < boostUntil ? 1500 : FAST_SECONDS * 1000);
@@ -563,7 +525,7 @@ const meetings = createMeetings({ multica, file: MEETING_FILE, onStart, onChange
 if (!DEMO) await meetings.load();
 const history = createHistory({ multica, redact, getSnapshot: () => snapshot });
 const handleActions = createActions({ multica, redact, onChange: refreshNow, onStart, onScheduleStart, acks, looks, meetings, history, manage: createManage({ multica, redact }), demo: DEMO });
-if (!DEMO) { await looks.load(); await acks.load(); }
+if (!DEMO) await acks.load();
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
