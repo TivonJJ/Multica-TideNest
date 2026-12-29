@@ -5,45 +5,33 @@ import { strand } from "./sculpt.js";
 const faces = new Map(),
   skins = new Map(),
   features = new Map();
+// The temples stay nearly vertical. A separate rounded jaw tapers below
+// the cheekbones without spreading sideways or flattening the chin.
 const profiles = {
-  peach: { width: 1, chin: 0.275, roundness: 2.12, eyeX: 0.151, eyeY: -0.036 },
-  heart: {
-    width: 0.944,
-    chin: 0.285,
-    roundness: 1.84,
-    eyeX: 0.144,
-    eyeY: -0.033,
-  },
-  oval: {
-    width: 0.949,
-    chin: 0.31,
-    roundness: 2.04,
-    eyeX: 0.148,
-    eyeY: -0.027,
-  },
+  peach: { width: 0.382, chin: 0.343, taper: 0.36, eyeX: 0.15, eyeY: -0.055 },
+  heart: { width: 0.368, chin: 0.354, taper: 0.605, eyeX: 0.145, eyeY: -0.046 },
+  oval: { width: 0.359, chin: 0.369, taper: 0.25, eyeX: 0.144, eyeY: -0.047 },
 };
 const exp = Math.exp,
   sq = (x) => x * x;
 function section(profile, y) {
-  const lower = y < -0.022;
-  const f = lower
-    ? Math.max(0, (-y - 0.022) / (profile.chin - 0.022))
-    : Math.max(0, (y + 0.022) / 0.427);
-  const exponent = lower ? profile.roundness : 2.28;
-  const r = Math.max(0, 1 - f ** exponent) ** (1 / exponent);
-  const cheek = exp(-sq((y + 0.107) / 0.081));
-  return [
-    (0.383 + cheek * 0.007) * profile.width * r,
-    0.363 * r,
-    lower ? -0.079 * f * f : 0,
-  ];
+  const cheek = -0.069;
+  if (y >= cheek) {
+    const t = (y - cheek) / (0.405 - cheek);
+    const r = Math.sqrt(Math.max(0, 1 - t ** 2.47));
+    return [profile.width * r, 0.36 * r, 0];
+  }
+  const t = (cheek - y) / (profile.chin + cheek);
+  const curve = Math.sqrt(Math.max(0, 1 - t * t));
+  const jaw = curve * Math.sqrt(1 - profile.taper * t * t * t);
+  return [profile.width * jaw, 0.36 * curve, -0.144 * t * t];
 }
 function front(profile, x, y) {
   const [w, d, offset] = section(profile, y);
   const a = Math.min(1, Math.abs(x) / Math.max(0.00001, w));
-  const nose = 0.008 * exp(-sq(x / 0.025) - sq((y + 0.086) / 0.023));
+  const nose = 0.016 * exp(-sq(x / 0.024) - sq((y + 0.12) / 0.026));
   const cheek =
-    0.006 * exp(-sq((Math.abs(x) - 0.211) / 0.11) - sq((y + 0.113) / 0.058));
+    0.005 * exp(-sq((Math.abs(x) - 0.21) / 0.105) - sq((y + 0.133) / 0.052));
   return offset - d * Math.sqrt(1 - a ** 2.32) - nose - cheek;
 }
 function base(profile) {
@@ -65,18 +53,20 @@ function base(profile) {
       pos.push(x, y, z);
       const blush = back
         ? 0
-        : exp(-sq((Math.abs(x) - 0.231) / 0.077) - sq((y + 0.112) / 0.046));
+        : exp(-sq((Math.abs(x) - 0.227) / 0.074) - sq((y + 0.137) / 0.042));
       const light =
         (1 - 0.17 * T.MathUtils.smoothstep(y, 0.105, 0.24)) *
         (1 - 0.08 * (1 - Math.abs(Math.cos(theta))));
       const glow = back
         ? 0
         : 0.082 *
-          exp(-sq((Math.abs(x) - 0.21) / 0.069) - sq((y + 0.094) / 0.024));
+          exp(-sq((Math.abs(x) - 0.21) / 0.069) - sq((y + 0.116) / 0.024));
+      const tip = back ? 0 : exp(-sq(x / 0.017) - sq((y + 0.114) / 0.013));
+      const shadow = back ? 0 : exp(-sq(x / 0.015) - sq((y + 0.137) / 0.007));
       colors.push(
-        light * (1 + 0.11 * blush + glow),
-        light * (1 - 0.56 * blush + glow),
-        light * (1 - 0.044 * blush + glow),
+        light * (1 + 0.11 * blush + glow + 0.105 * tip - 0.16 * shadow),
+        light * (1 - 0.56 * blush + glow + 0.14 * tip - 0.31 * shadow),
+        light * (1 - 0.044 * blush + glow + 0.085 * tip - 0.29 * shadow),
       );
       if (j) {
         const k = (j - 1) * n + i,
@@ -130,24 +120,35 @@ function enamel(paint) {
  gl_FragColor=vec4(col,1.);}`,
   });
 }
+// Curved upper lid, translucent amber lower iris and two reflected lights.
+// Local coordinates are shared by both eyes to keep the light direction stable.
 const iris = enamel(`
- p.x*=1.17;
- float d=length(p);
- if(d>.94)discard;
- vec3 ink=vec3(.148,.075,.089);
- col=mix(vec3(.74,.385,.165),ink,smoothstep(-.95,.36,p.y));
- col=mix(col,ink,smoothstep(.74,.9,d));
- col=mix(col,ink,dotMask(p-vec2(0.,.17),.585));
- col+=vec3(.11,.085,.107)*smoothstep(.31,.99,p.y);
- col=mix(col,vec3(1.,.99,.96),dotMask(p-vec2(.274,.416),.209));
- col=mix(col,vec3(1.,.872,.616),dotMask(p-vec2(-.386,-.397),.105));
- col+=vec3(.12,.098,.056)*dotMask((p-vec2(.13,-.62))*vec2(1.,2.5),.24);
+ vec2 q=vec2(p.x*1.135,(p.y+.013)*1.017);
+ float d=length(q);
+ float top=.755-.386*p.x*p.x;
+ if(d>1. || p.y>top)discard;
+ vec3 ink=vec3(.129,.072,.102);
+ vec3 sclera=mix(vec3(.989,.868,.791),vec3(.713,.52,.49),smoothstep(.018,.82,p.y));
+ vec2 uv=vec2(p.x*1.265,p.y-.008);
+ float r=length(uv);
+ col=mix(vec3(.76,.409,.211),vec3(.29,.129,.141),smoothstep(-.86,.36,p.y));
+ col=mix(col,ink,smoothstep(.78,.99,r));
+ col=mix(col,ink,dotMask((uv-vec2(0.,.108))*vec2(1.11,.873),.608));
+ col=mix(col,vec3(.3,.209,.302),.49*smoothstep(.05,.57,p.y));
+ col+=vec3(.117,.092,.057)*dotMask((uv-vec2(.05,-.676))*vec2(1.,3.2),.35);
+ sclera=mix(sclera,vec3(.693,.396,.337),smoothstep(.942,1.,d));
+ col=mix(sclera,col,1.-smoothstep(.944,1.01,r));
+ col=mix(col,ink,smoothstep(top-.118,top-.025,p.y));
+ col=mix(col,vec3(1.,.994,.978),dotMask((p-vec2(.238,.356))*vec2(1.,.885),.175));
+ col=mix(col,vec3(1.,.898,.767),dotMask(p-vec2(-.315,-.367),.091));
+ col=mix(col,vec3(1.,.964,.862),dotMask(p-vec2(.408,.1),.049));
 `);
 const grin = enamel(`
- float rim=.33+.17*p.x*p.x;
+ float rim=.376+.078*p.x*p.x;
  float bottom=.48-1.32*sqrt(max(0.,1.-p.x*p.x));
  if(abs(p.x)>.982||p.y>rim||p.y<bottom)discard;
  col=mix(vec3(.4,.118,.128),vec3(.21,.047,.057),smoothstep(-.5,.5,p.y));
+ col=mix(col,vec3(1.,.87,.79),smoothstep(.135,.202,p.y-.31*p.x*p.x));
  col=mix(col,mix(vec3(.882,.294,.341),vec3(1.,.55,.483),smoothstep(-.85,-.21,p.y)),dotMask((p-vec2(.019,-.95))*vec2(.8,1.),.814));
 `);
 function addPatch(parent, profile, x, y, w, h, lift, material) {
@@ -173,6 +174,7 @@ export function sculptFace(
     skins.set(skin, material);
   }
   const surface = new T.Mesh(faces.get(face), skins.get(skin));
+  surface.name = "face";
   surface.castShadow = surface.receiveShadow = true;
   head.add(surface);
   const eyes = [];
@@ -194,13 +196,22 @@ export function sculptFace(
     eye.position.set(x, y, front(profile, x, y));
     head.add(eye);
     if (!happy) {
-      const size = face === "oval" ? 0.072 : 0.077;
-      const pupil = addPatch(eye, profile, x, y, size, size, 0.012, iris);
+      const size = face === "oval" ? 0.077 : 0.082;
+      const pupil = addPatch(
+        eye,
+        profile,
+        x,
+        y,
+        size,
+        size * 0.955,
+        0.009,
+        iris,
+      );
       pupil.position.set(0, 0, 0);
     }
     const lid = line(
       ink,
-      happy ? 0.012 : 0.008,
+      happy ? 0.011 : 0.009,
       happy
         ? [
             [x - 0.063, y - 0.018],
@@ -210,25 +221,34 @@ export function sculptFace(
             [x + 0.062, y - 0.014],
           ]
         : [
-            [x - s * 0.051, y + 0.039],
-            [x - s * 0.017, y + 0.068],
-            [x + s * 0.024, y + 0.065],
-            [x + s * 0.054, y + 0.046],
-            [x + s * 0.073, y + 0.05],
+            [x - s * 0.067, y + 0.028],
+            [x - s * 0.03, y + 0.055],
+            [x + s * 0.019, y + 0.059],
+            [x + s * 0.057, y + 0.044],
+            [x + s * 0.091, y + 0.049],
           ],
     );
     eye.add(lid);
     lid.position.copy(eye.position).negate();
+    if (!happy) {
+      const lash = line(ink, 0.005, [
+        [x + s * 0.047, y + 0.045],
+        [x + s * 0.063, y + 0.034],
+        [x + s * 0.084, y + 0.03],
+      ]);
+      eye.add(lash);
+      lash.position.copy(eye.position).negate();
+    }
     eyes.push(eye);
-    const brow = y + (accessory === "glasses" ? 0.164 : 0.14);
-    line(hair, 0.011, [
-      [x - s * 0.062, brow - 0.014],
+    const brow = y + (accessory === "glasses" ? 0.168 : 0.133);
+    line(hair, face === "oval" ? 0.008 : 0.009, [
+      [x - s * 0.062, brow - (face === "heart" ? 0.006 : 0.014)],
       [x - s * 0.017, brow + 0.002],
       [x + s * 0.023, brow - 0.001],
-      [x + s * 0.056, brow - 0.018],
+      [x + s * 0.056, brow - (face === "oval" ? 0.009 : 0.018)],
     ]);
   }
-  const mouthY = eyeY - (accessory === "glasses" ? 0.119 : 0.103);
+  const mouthY = eyeY - (accessory === "glasses" ? 0.137 : 0.128);
   if (expression === "soft")
     line(0x682b25, 0.0072, [
       [-0.043, mouthY + 0.009],
@@ -237,6 +257,6 @@ export function sculptFace(
       [0.033, mouthY],
       [0.045, mouthY + 0.012],
     ]);
-  else addPatch(head, profile, 0, mouthY, 0.058, 0.063, 0.002, grin);
+  else addPatch(head, profile, 0, mouthY, 0.06, 0.054, 0.003, grin);
   return eyes;
 }

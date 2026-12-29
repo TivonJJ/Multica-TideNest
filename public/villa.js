@@ -129,9 +129,9 @@ function size() {
     scene.fog.near = distance + 6;
     scene.fog.far = distance + 55;
   } else if (mode === "face") {
-    const d = Math.max(2.32, 2.38 / span);
-    camera.position.set(0, 1.62, d);
-    camera.lookAt(0, 1.55, 0);
+    const d = Math.max(2.51, 2.45 / span);
+    camera.position.set(0, 1.68, d);
+    camera.lookAt(0, 1.59, 0);
   } else {
     const distance = solo()
       ? Math.max(5.25, 2.84 / span)
