@@ -26,18 +26,51 @@ export function tone(audio, kind, level, playing) {
 }
 
 const $ = (id) => document.getElementById(id);
-export function radio() {
+export function radio(onPlayback) {
+  const records = [
+    { id: "latte", title: "午后咖啡", genre: "轻爵士" },
+    { id: "cove", title: "静海", genre: "氛围钢琴" },
+  ];
   $("radio").innerHTML = `
   <legend>潮汐电台 · 本地循环</legend>
-  <select id="station" aria-label="选择情景音乐">
-    <option value="latte">午后咖啡 · 轻爵士</option>
-    <option value="cove">静海 · 氛围钢琴</option>
-  </select>
+  <select id="station" hidden>${records.map(({ id, title }) => `<option value="${id}">${title}</option>`).join("")}</select>
+  <div class="recordShelf" role="group" aria-label="选择唱片">
+    ${records.map(({ id, title, genre }) => `<button type="button" data-record="${id}"><span aria-hidden="true"></span>${title}<small>${genre}</small></button>`).join("")}
+  </div>
   <button id="listen" type="button" aria-pressed="false">播放音乐</button>
   <label>音乐音量 <input type="range" id="musicVolume" value="45"></label>
   <small role="status" id="radioState"></small>`;
   const track = new Audio(),
     btn = $("listen");
+  const selector = $("station");
+  const choices = $("radio").querySelectorAll("[data-record]");
+  function selection() {
+    for (const choice of choices)
+      choice.setAttribute(
+        "aria-pressed",
+        String(choice.dataset.record === selector.value),
+      );
+  }
+  for (const choice of choices)
+    choice.onclick = () => {
+      selector.value = choice.dataset.record;
+      selector.dispatchEvent(new Event("change"));
+    };
+  selection();
+  function display(record) {
+    $("radio").dataset.playing = record?.id ?? "";
+    onPlayback?.(record, () => track.currentTime / track.duration || 0);
+  }
+  track.addEventListener("playing", () => {
+    if (
+      enabled &&
+      !track.paused &&
+      track.currentSrc.endsWith("/" + selector.value + ".mp3")
+    )
+      display(records[selector.selectedIndex]);
+  });
+  for (const event of ["pause", "waiting", "emptied", "error"])
+    track.addEventListener(event, () => display(null));
   track.loop = true;
   let enabled = false,
     ducked = false,
@@ -49,6 +82,7 @@ export function radio() {
   $("musicVolume").oninput = volume;
   volume();
   async function update() {
+    selection();
     const request = ++version;
     btn.textContent = enabled ? "暂停音乐" : "播放音乐";
     btn.setAttribute("aria-pressed", String(enabled));
@@ -93,7 +127,7 @@ export function radio() {
 
 export function surfLevel(p) {
   if (!p) return 0;
-  const open = Math.max(-p.z - 8.5, -p.x - 14, p.z - 8.5);
+  const open = Math.max(-p.z - 8.5, -p.x - 14);
   return Math.min(1, Math.max(0, open / 10));
 }
 
@@ -139,8 +173,8 @@ function seaBreeze() {
   };
 }
 
-export function villaAudio() {
-  const station = radio(),
+export function villaAudio(onPlayback) {
+  const station = radio(onPlayback),
     playing = new Set(),
     fx = new Map();
   let context;

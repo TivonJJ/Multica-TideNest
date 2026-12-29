@@ -49,7 +49,7 @@ test("五种互动使用不同表情，恢复本人眼睛、眉毛与嘴型", ()
     assert.equal(head.children.length, originals.length + 6);
   }
 });
-test("临时模型可以在两座池边抛出，只响一次水声，结束不改 Agent 工位或任务", () => {
+test("临时模型可以从露台池边两处抛出，只响一次水声，结束不改 Agent 工位或任务", () => {
   const scene = new T.Scene(),
     sounds = [];
   const hero = figure(scene, "visitor", defaultStyle(visitorProfile));
@@ -62,6 +62,7 @@ test("临时模型可以在两座池边抛出，只响一次水声，结束不�
     carry.grab(actor);
     const outfit = carry.active.guest;
     assert.equal(carry.toss(stops.entry), false);
+    assert.equal(carry.toss(stops.avenue), false);
     assert.equal(carry.toss(stops.beach), false);
     assert.equal(carry.toss(p), true);
     assert.equal(carry.toss(p), false);

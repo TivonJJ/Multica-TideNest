@@ -88,7 +88,7 @@ const path = require("node:path");
     await p.waitForSelector("#mix[open]");
     await p.click("#listen");
     await p.waitForFunction(() => window.played.includes("latte.mp3"));
-    await p.selectOption("#station", "cove");
+    await p.click("[data-record=cove]");
     await p.waitForFunction(() => window.played.includes("cove.mp3"));
     await p.click('button[data-section="audio"]');
     for (const id of ["swim", "reel"]) {

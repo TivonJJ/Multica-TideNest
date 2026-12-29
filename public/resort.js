@@ -61,10 +61,9 @@ function basin(parent, { x, z, w, d }) {
 }
 
 // The fixed frame owns the collision bounds even when the guest takes
-// the clothes back. The rail faces the entrance pool.
+// the clothes back. The rail faces the terrace.
 function clothesRack(parent) {
-  const frame = group(parent, shower.x + 0.24, 0, shower.z - 2.52);
-  frame.rotation.y = -Math.PI / 2;
+  const frame = group(parent, shower.x + 1.67, 0, shower.z - 1.28);
   const stand = group(frame, 0, 0, 0);
   stand.userData.solid = true;
   soft(stand, wood, 0, 0.14, 0, 1.52, 0.15, 0.59);
@@ -112,7 +111,7 @@ function rinse(parent) {
     side.userData.solid = true;
     for (let j = 0; j < 7; j++)
       soft(side, wood, -0.78 + 0.16 * j, 1.1, 0, 0.14, 2.2, 0.093);
-    plant(p, -0.49, 1.8 * s);
+    if (s > 0) plant(p, -0.49, 1.8);
   }
   for (let i = -5; i <= 5; i++)
     box(p, 0xd19c60, i * 0.144, 0.031, 0, 0.127, 0.06, 1.83);
@@ -285,32 +284,6 @@ function net(parent) {
 }
 
 export function resort(house, land) {
-  soft(land, ivory, 0, -0.34, 12.86, 19.94, 0.59, 8.86);
-  for (let i = 0; i < 28; i++)
-    box(
-      land,
-      i % 2 ? 0xe0a978 : 0xe3b380,
-      0,
-      -0.05,
-      8.96 + i * 0.296,
-      19.88,
-      0.105,
-      0.293,
-    );
-  for (let i = 0; i < 3; i++) {
-    soft(house, wood, 7.45, 0.226, 11.42 + i * 1.8, 2.46, 0.43, 1.21);
-    soft(
-      house,
-      i % 2 ? 0x91d5cb : ivory,
-      7.45,
-      0.48,
-      11.42 + i * 1.8,
-      2.4,
-      0.16,
-      1.18,
-    );
-    soft(house, 0xfcac51, 8.26, 0.64, 11.42 + i * 1.8, 0.54, 0.22, 1.07);
-  }
   rinse(house);
   clothesRack(house);
   west(house, land);

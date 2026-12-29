@@ -1,4 +1,4 @@
-import { destinations } from "./recreation.js";
+import { curb, destinations } from "./recreation.js";
 import { slope, lounges, approach } from "./bay.js";
 // Fill two widely spaced seats per island, then the middle and ends.
 // Each index stays put as the visible group grows.
@@ -11,6 +11,7 @@ export function seatPosition(i) {
 }
 export const stops = {
   ...destinations,
+  avenue: { x: 0, z: 11.48, yaw: Math.PI - 0.79, pitch: -0.035 },
   entry: { x: 0, z: 7.85, yaw: 0, pitch: -0.08 },
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
   cafe: { x: -10.81, z: -3.78, yaw: 0, pitch: -0.11 },
@@ -27,8 +28,8 @@ export const doors = [
 ];
 export function room({ x, z }) {
   if (x < -15.7) return "西岸礁滩";
-  if (z > 8.5 && z < 9.19 && Math.abs(x + 4.47) < 1.95) return "别墅入口";
-  if (z > 8.5) return x < -6 && z > 11 ? "露天淋浴" : "入户泳池";
+  if (z > 9.2) return "椰林大道";
+  if (x > 4 && z < -10 && z >= slope.top) return "露天淋浴";
   if (z <= slope.end) return "潮汐湾沙滩";
   if (z < slope.top) return "海滨步道";
   if (z < -8.35) return "海景露台";
@@ -87,7 +88,7 @@ export function floorPlan(footprints, seats) {
       x >= -21.94 &&
       x <= 13.93 &&
       z >= -25.1 &&
-      z <= 16.83 &&
+      z <= curb - margin &&
       !walls.some(
         (w) => x >= w.left && x <= w.right && z >= w.back && z <= w.front,
       )

@@ -47,8 +47,8 @@ const path = require("node:path");
         window.poolOutfit=()=>house.getObjectByName("pool-outfit").visible;
         window.rackShot=()=>{
           const lens=new T.PerspectiveCamera(44,1.5,0.1,88);
-          lens.position.set(-3.75,1.55,10.65);
-          lens.lookAt(-7.4,1.08,11.53);
+          lens.position.set(6.5,1.55,-8.44);
+          lens.lookAt(6.05,1.08,-12.3);
           renderer.render(scene,lens);
           const url=canvas.toDataURL();
           invalidate=true;
