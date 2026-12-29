@@ -266,3 +266,102 @@ body:has(#viewport.expanded) {
     padding: 5px 7px;
   }
 }
+
+#walk,
+.tour,
+.walking :is(nav, #expand, .caption) {
+  display: none;
+}
+#viewport[data-view="house"]:not(.walking) #walk {
+  display: block;
+  position: absolute;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #126e65;
+  color: white;
+  border-radius: 24px;
+  padding: 10px 20px;
+  box-shadow: 0 5px 14px #16433738;
+}
+kbd {
+  font: 12px system-ui;
+  border: 1px solid currentColor;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.walking .tour {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  position: absolute;
+  inset: 18px;
+  pointer-events: none;
+}
+.tour button {
+  pointer-events: auto;
+}
+#location,
+#leave,
+.directions {
+  box-shadow: 0 6px 20px #16433726;
+  border-radius: 22px;
+  padding: 10px 18px;
+  background: #fffef8ef;
+  white-space: nowrap;
+}
+#location,
+#visit {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#location {
+  background: #104f49f2;
+  color: white;
+}
+.directions {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px;
+  text-align: center;
+  max-width: 100%;
+  white-space: normal;
+}
+.directions div {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.directions button {
+  border-radius: 18px;
+  white-space: nowrap;
+}
+#visit {
+  max-width: 168px;
+}
+.directions small {
+  margin: 6px 10px 2px;
+}
+@media (max-width: 760px) {
+  #viewport[data-view="house"]:not(.walking) #walk {
+    bottom: 44px;
+    padding: 6px 14px;
+  }
+  .walking .tour {
+    inset: 10px;
+    font-size: 12px;
+  }
+  .directions {
+    width: 100%;
+  }
+  .directions button {
+    padding: 6px 9px;
+  }
+  #visit {
+    max-width: 86px;
+  }
+}

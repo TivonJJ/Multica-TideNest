@@ -29,6 +29,26 @@
           ><button data-view="house">别墅预览</button>
         </nav>
         <button id="expand" type="button" aria-pressed="false">放大</button>
+        <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
+        <div class="tour">
+          <strong id="location" role="status">别墅入口</strong>
+          <button id="leave" type="button">退出漫游　<kbd>Esc</kbd></button>
+          <div class="directions">
+            <div aria-label="自动带路" role="group">
+              <button data-stop="entry">入口</button>
+              <button data-stop="desk" id="visit">工位</button>
+              <button data-stop="lounge">休息室</button>
+              <button data-stop="meeting">会议室</button>
+              <button data-stop="terrace">露台</button>
+            </div>
+            <small
+              >点目的地自动带路 · WASD 移动 · 空格跳跃 ·
+              <span id="lookHint" role="status"
+                >拖动环视或单击锁定鼠标</span
+              ></small
+            >
+          </div>
+        </div>
         <div class="caption">
           <strong id="title"></strong
           ><small id="tip">按住拖动旋转 · 双击复位</small>

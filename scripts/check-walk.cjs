@@ -1,0 +1,143 @@
+// With a local DEMO=1 server. Never attach to a personal browser profile.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+(async () => {
+  const headed = process.env.HEADED === "1";
+  const browser = await chromium.launch({
+    headless: !headed,
+    args: headed ? [] : ["--enable-unsafe-swiftshader"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 960, height: 600 },
+      reducedMotion: headed ? "no-preference" : "reduce",
+    });
+    p.setDefaultTimeout(30000);
+    const errors = [];
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
+    assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
+    await p.goto(url + "/villa.html");
+    const wait = (view) =>
+      p.waitForSelector('#viewport[data-view="' + view + '"]');
+    await wait("one");
+    await p.selectOption("#members", { index: 2 });
+    const member = await p.inputValue("#members");
+    await p.focus("#members");
+    await p.keyboard.press("5");
+    await wait("one");
+    await p.click("button[data-view=house]");
+    await wait("house");
+    await p.click("#walk");
+    await wait("walk");
+    const shot = async (name) => {
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, "walk-" + name + ".png"),
+        });
+    };
+    await shot("entry");
+    await p.keyboard.down("w");
+    await p.keyboard.press("Space");
+    await p.waitForFunction(
+      () => document.querySelector("#location").textContent === "办公区",
+    );
+    await p.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await p.keyboard.up("w");
+    for (const [stop, room] of [
+      ["desk", "办公区"],
+      ["meeting", "会议室"],
+      ["lounge", "休息室"],
+      ["terrace", "海景露台"],
+    ]) {
+      const selector = '[data-stop="' + stop + '"]';
+      await p.click(selector);
+      await p.waitForSelector(selector + "[aria-pressed=true]");
+      await p.waitForSelector(selector + "[aria-pressed=false]");
+      assert.equal(await p.innerText("#location"), room);
+      await shot(stop);
+      console.log(stop, room);
+    }
+    await p.keyboard.press("Escape");
+    await wait("house");
+    assert.equal(
+      await p.locator("#expand").getAttribute("aria-pressed"),
+      "false",
+    );
+    assert.equal(await p.inputValue("#members"), member);
+    await p.click("button[data-view=face]");
+    await wait("face");
+    await p.keyboard.press("5");
+    await wait("walk");
+    await p.mouse.move(350, 260);
+    await p.mouse.down();
+    await p.mouse.move(445, 275, { steps: 4 });
+    await p.mouse.up();
+    await p.click("#leave");
+    await wait("face");
+    assert.equal(await p.inputValue("#members"), member);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.click("button[data-view=house]");
+    await p.click("#expand");
+    await p.click("#walk");
+    await wait("walk");
+    assert.ok(
+      await p.evaluate(() =>
+        [...document.querySelectorAll(".tour button")].every((b) => {
+          const r = b.getBoundingClientRect();
+          return (
+            r.left >= 0 &&
+            r.right <= innerWidth &&
+            r.top >= 0 &&
+            r.bottom <= innerHeight
+          );
+        }),
+      ),
+    );
+    if (headed) {
+      await p.bringToFront();
+      await p.waitForFunction(() => document.hasFocus());
+    }
+    await p.mouse.click(190, 400);
+    await p.waitForFunction(
+      () =>
+        document.pointerLockElement === document.querySelector("canvas") ||
+        document.querySelector("#lookHint").textContent.includes("未锁定"),
+    );
+    if (await p.evaluate(() => !!document.pointerLockElement)) {
+      await p.evaluate(() => document.exitPointerLock());
+      console.log("指针锁定及释放检查通过");
+    } else {
+      console.log("当前环境未锁定指针，验证拖动环视");
+      const clip = { x: 100, y: 200, width: 180, height: 250 };
+      const before = await p.screenshot({ clip });
+      await p.mouse.down();
+      await p.mouse.move(350, 350, { steps: 4 });
+      await p.mouse.up();
+      await p.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      assert.ok(!before.equals(await p.screenshot({ clip })));
+      await p.click("#leave");
+    }
+    await wait("house");
+    assert.equal(
+      await p.locator("#expand").getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.deepEqual(errors, []);
+    console.log("漫游、跨室带路和退出恢复检查通过");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

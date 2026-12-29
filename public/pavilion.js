@@ -70,6 +70,35 @@ function vault(parent) {
     0.14,
   );
   pane(section(() => -4.48, lip, shell, -0.05, 0.055));
+  // Complete the cutaway roof over the visitor only in first person.
+  const canopy = group(parent, 0, 0, 0);
+  canopy.name = "canopy";
+  canopy.visible = false;
+  const cover = section(lip, () => 4.98, shell, -0.05, 0.055);
+  pane(cover);
+  canopy.add(cover);
+  canopy.add(
+    section(
+      () => 4.98,
+      () => 5.23,
+      shell,
+      0,
+      0.29,
+    ),
+  );
+  for (let i = -11; i <= 11; i++) {
+    const x = i * 0.85;
+    box(
+      canopy,
+      timber,
+      x,
+      elevation(x) - 0.155,
+      (lip(x) + 4.98) / 2,
+      0.079,
+      0.174,
+      4.98 - lip(x),
+    );
+  }
   section((x) => lip(x) - 0.32, lip, shell, 0, 0.315);
   section(lip, (x) => lip(x) + 0.008, brass, -0.305, 0.063);
   glow(section(lip, (x) => lip(x) + 0.01, shell, -0.27, 0.023));
@@ -177,7 +206,8 @@ export function pavilion(p) {
       mesh(p, round, shell, spot, 0.253, 5.68, 0.787, 0.215, 0.787);
       flowers(p, spot, 5.68, 0.86);
     }
-    flowers(p, s * 3.84, 3.79, 1.32);
+    if (s < 0) flowers(p, -3.84, 3.79, 1.32);
+    else flowers(p, 8.48, 3.79, 1.32);
     flowers(p, s * 8.61, -3.24, 1.16);
     // Deck loungers and sunshade
     for (const x of [1.46, 2.47]) {
