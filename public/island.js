@@ -154,8 +154,8 @@ export function figure(p, id, style, portrait = false) {
     [0.457, 0.129, 0.127, 0, 0.003, 0.68],
     [0.469, 0.001],
   ]);
-  oval(spine, tone, 0, 0.473, 0, 0.163, 0.247, 0.168);
-  oval(spine, pants, 0, 0.001, 0, 0.456, 0.133, 0.286);
+  const neck = oval(spine, tone, 0, 0.473, 0, 0.163, 0.247, 0.168);
+  const waist = oval(spine, pants, 0, 0.001, 0, 0.456, 0.133, 0.286);
   if (hoodie) {
     oval(spine, cloth, 0, 0.393, 0.114, 0.566, 0.296, 0.394);
     soft(spine, cloth, 0, 0.134, -0.179, 0.32, 0.158, 0.055);
@@ -557,7 +557,7 @@ export function figure(p, id, style, portrait = false) {
     oval(wrist, tone, -s * 0.053, -0.009, -0.049, 0.068, 0.099, 0.071);
     limbs.push({ hip, knee, ankle, shoulder, elbow, wrist });
   }
-  return { body, spine, head, limbs, eyes, seed, locks, coat };
+  return { body, spine, head, limbs, eyes, seed, locks, coat, neck, waist };
 }
 function chair(root, color) {
   soft(root, color, 0, 0.419, 0, 0.57, 0.066, 0.52);

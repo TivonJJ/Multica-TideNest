@@ -113,6 +113,7 @@ export function walkControls({
     player = null;
     audio.shore(null);
     body.hide();
+    body.reset();
     notices.clear();
     tour.classList.remove("inspecting", "resting", "playing");
     wasLocked = false;

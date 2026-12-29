@@ -60,6 +60,47 @@ function basin(parent, { x, z, w, d }) {
   };
 }
 
+// The fixed frame owns the collision bounds even when the guest takes
+// the clothes back. The rail faces the entrance pool.
+function clothesRack(parent) {
+  const frame = group(parent, shower.x + 0.24, 0, shower.z - 2.52);
+  frame.rotation.y = -Math.PI / 2;
+  const stand = group(frame, 0, 0, 0);
+  stand.userData.solid = true;
+  soft(stand, wood, 0, 0.14, 0, 1.52, 0.15, 0.59);
+  for (const s of [-1, 1]) {
+    post(stand, wood, s * 0.698, 0.965, 0, 0.065, 1.93);
+    post(stand, brass, s * 0.698, 1.83, 0, 0.077, 0.12);
+    oval(stand, brass, s * 0.698, 1.962, 0, 0.09, 0.09, 0.09);
+    soft(stand, wood, s * 0.698, 0.062, 0, 0.13, 0.12, 0.65);
+  }
+  post(stand, brass, 0, 1.85, 0, 0.047, 1.45).rotation.z = Math.PI / 2;
+  // A striped towel stays on the short end of the rail.
+  soft(stand, 0x58b9b0, 0.455, 1.41, 0, 0.315, 0.97, 0.118);
+  for (const y of [1.02, 1.09])
+    soft(stand, ivory, 0.455, y, 0, 0.318, 0.033, 0.124);
+  const hanger = group(stand, -0.192, 1.85, 0);
+  mesh(
+    hanger,
+    new T.TorusGeometry(0.076, 0.012, 9, 28, Math.PI * 1.48),
+    brass,
+    0,
+    -0.036,
+    0,
+    1,
+    1,
+    1,
+  ).rotation.y = Math.PI / 2;
+  post(hanger, brass, 0, -0.15, 0, 0.025, 0.12);
+  for (const s of [-1, 1])
+    soft(hanger, wood, s * 0.133, -0.25, 0, 0.33, 0.054, 0.051).rotation.z =
+      -s * 0.37;
+  soft(hanger, wood, 0, -0.305, 0, 0.58, 0.036, 0.034);
+  const stored = group(frame, 0, 0, 0);
+  stored.name = "pool-outfit";
+  stored.userData.decor = true;
+  stored.visible = false;
+}
 function rinse(parent) {
   const p = group(parent, shower.x, 0, shower.z);
   const back = group(p, -0.81, 0, 0);
@@ -271,6 +312,7 @@ export function resort(house, land) {
     soft(house, 0xfcac51, 8.26, 0.64, 11.42 + i * 1.8, 0.54, 0.22, 1.07);
   }
   rinse(house);
+  clothesRack(house);
   west(house, land);
   net(house);
   const water = pools.map((pool) => basin(house, pool));

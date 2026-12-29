@@ -60,6 +60,7 @@ test("临时模型可以在两座池边抛出，只响一次水声，结束不�
   for (const dest of [stops.terrace, stops.pool]) {
     const p = { ...dest };
     carry.grab(actor);
+    const outfit = carry.active.guest;
     assert.equal(carry.toss(stops.entry), false);
     assert.equal(carry.toss(stops.beach), false);
     assert.equal(carry.toss(p), true);
@@ -68,7 +69,12 @@ test("临时模型可以在两座池边抛出，只响一次水声，结束不�
       carry.advance(p, 0.1);
       animate(hero, 1, 0.1);
       carry.render(hero, p, false);
-      if (i === 16) assert.equal(carry.active.swimmer.body.visible, true);
+      if (i === 16) {
+        assert.equal(carry.active.guest, outfit);
+        assert.ok(outfit.body.visible);
+        assert.deepEqual(carry.active.cast.children, [outfit.body]);
+        assert.equal(carry.active.flight.splashed, true);
+      }
     }
     assert.equal(carry.active, null);
     assert.equal(p.x, dest.x);

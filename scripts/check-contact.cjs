@@ -148,6 +148,16 @@ window.fixture = {
     await p.click("#askWhy");
     assert.equal(sent.length, 0);
     await p.emulateMedia({ reducedMotion: "no-preference" });
+    assert.equal((await p.innerText("#sendMessage")).trim(), "");
+    assert.equal(
+      await p.getAttribute("#sendMessage", "aria-label"),
+      "发送到 Multica",
+    );
+    assert.ok(await p.isVisible("#sendMessage svg"));
+    await p.check("#freshChat");
+    assert.ok(await p.isChecked("#freshChat"));
+    await p.uncheck("#freshChat");
+    await shot("send");
     await p.click("#sendMessage");
     await p.waitForSelector('#transcript .assistant:has-text("模拟回复")');
     await p.waitForTimeout(700);

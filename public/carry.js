@@ -6,7 +6,7 @@ import { reactFace } from "./face.js";
 const { group, oval } = shapes;
 const { smoothstep: step, lerp } = T.MathUtils;
 
-// The live actor is never reparented. Both rigs below belong only to this walk.
+// The live actor is never reparented. One temporary rig keeps its outfit throughout the throw.
 export function carryRig(parent, play) {
   const root = group(parent, 0, 0, 0);
   root.visible = false;
@@ -20,18 +20,9 @@ export function carryRig(parent, play) {
     const cast = group(root, 0, 0, 0);
     const { style, agent } = v;
     const guest = figure(cast, agent.id, style);
-    const swimmer = figure(cast, agent.id, {
-      ...style,
-      accessory: "none",
-      outfit: "swim",
-      cloth: 0x159caa,
-      pants: 0x22486b,
-    });
-    for (const body of [guest, swimmer]) {
-      body.motion = { x: 0, z: 0, yaw: 0, phase: "stand", stand: 1, stride: 0 };
-      body.agent = { work: [], blocked: [] };
-    }
-    held = { id: agent.id, name: agent.name, guest, swimmer, cast, age: 0 };
+    guest.motion = { x: 0, z: 0, yaw: 0, phase: "stand", stand: 1, stride: 0 };
+    guest.agent = { work: [], blocked: [] };
+    held = { id: agent.id, name: agent.name, guest, cast, age: 0 };
   }
   function release() {
     if (!held) return;
@@ -63,7 +54,7 @@ export function carryRig(parent, play) {
   function render(v, p, reduce) {
     if (!held) return;
     root.visible = true;
-    const { guest, swimmer, age, flight } = held;
+    const { guest: actor, age, flight } = held;
     const t = flight?.time ?? 0;
     const lift = reduce ? 1 : step(age, 0, 0.46);
     const u = reduce
@@ -88,9 +79,6 @@ export function carryRig(parent, play) {
       l.shoulder.rotation.z = (i ? 1 : -1) * (0.18 + 0.29 * arm);
       l.elbow.rotation.x = lerp(l.elbow.rotation.x, 0.36, arm);
     });
-    const actor = wet ? swimmer : guest;
-    swimmer.body.visible = wet;
-    guest.body.visible = !wet;
     animate(actor, age, 0);
     const angle = (-Math.PI / 2 + 0.075 * spin) * (1 - step(u, 0.26, 0.94));
     actor.body.rotation.set(0, Math.PI, angle, "ZXY");

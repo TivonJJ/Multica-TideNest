@@ -35,6 +35,26 @@ const path = require("node:path");
         return play.call(this);
       };
     });
+    // Test-only lens for the poolside wardrobe, never shipped to the player.
+    await p.route("**/villa.js", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body:
+          (await response.text()) +
+          `
+        window.poolOutfit=()=>house.getObjectByName("pool-outfit").visible;
+        window.rackShot=()=>{
+          const lens=new T.PerspectiveCamera(44,1.5,0.1,88);
+          lens.position.set(-3.75,1.55,10.65);
+          lens.lookAt(-7.4,1.08,11.53);
+          renderer.render(scene,lens);
+          const url=canvas.toDataURL();
+          invalidate=true;
+          return url;
+        };`,
+      });
+    });
     await p.goto(url + "/villa.html");
     await p.waitForSelector("#viewport[data-view=one]");
     await p.keyboard.press("5");
@@ -84,9 +104,18 @@ const path = require("node:path");
     await press("v");
     await p.click("#use");
     await ready("游动");
+    await p.waitForFunction(() => window.poolOutfit());
+    if (process.env.SHOTS) {
+      const data = await p.evaluate(() => window.rackShot());
+      require("node:fs").writeFileSync(
+        path.join(process.env.SHOTS, "bay-rack.png"),
+        Buffer.from(data.split(",")[1], "base64"),
+      );
+    }
     await press("f");
     await shot("swim");
     await press("r");
+    await p.waitForFunction(() => !window.poolOutfit());
     await play("shower", "冲洗");
     await shot("shower");
     await press("e");

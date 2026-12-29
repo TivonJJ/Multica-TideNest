@@ -58,14 +58,20 @@ export function conversation({
     $("talkMode").textContent = !available()
       ? "快照不可用，发送已暂停"
       : can
-        ? "atm-sandbox · 消息会触发真实 Agent 运行"
-        : "只读预览 · 仅草拟，未连接真实会话";
+        ? "atm-sandbox · 发送会启动真实 Agent"
+        : "只读预览 · 仅草稿";
     to.disabled = issues.disabled = draft.disabled = busy;
     $("askWhy").disabled = busy || !issues.value;
     $("askProgress").disabled = $("decide").disabled = busy;
     fresh.disabled = busy || !can;
     send.disabled = busy || !can || !draft.value.trim();
-    send.textContent = busy ? "发送中…" : can ? "发送到 Multica" : "仅预览";
+    send.title = busy
+      ? "发送中…"
+      : can
+        ? "发送到 Multica"
+        : "预览模式，无法发送";
+    send.setAttribute("aria-label", send.title);
+    send.setAttribute("aria-busy", String(busy));
   }
   async function request(op, extra = {}) {
     const response = await fetch("/api/sandbox-chat", {
@@ -138,7 +144,9 @@ export function conversation({
   function historyMode(show) {
     panel.classList.toggle("history", show);
     $("showHistory").setAttribute("aria-pressed", String(show));
-    $("showHistory").textContent = show ? "回到对话" : "对话记录";
+    const historyButton = $("showHistory");
+    historyButton.title = show ? "回到对话" : "对话记录";
+    historyButton.setAttribute("aria-label", historyButton.title);
     log.scrollTop = show ? log.scrollHeight : 0;
   }
   $("showHistory").onclick = () =>
