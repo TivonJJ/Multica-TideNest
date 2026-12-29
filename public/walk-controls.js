@@ -1,3 +1,7 @@
+import { beachVisit, lounges } from "./bay.js";
+import { visitorBody } from "./visitor-body.js";
+import { villaAudio } from "./radio.js";
+import { bayNotices } from "./bay-notices.js";
 import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
@@ -5,12 +9,24 @@ export function walkControls({
   canvas,
   host,
   camera,
+  scene,
+  house,
+  actors,
+  visitorStyle,
   selected,
   social,
   enter,
   exit,
 }) {
   const $ = (id) => document.getElementById(id);
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const body = visitorBody(scene, house, camera);
+  const audio = villaAudio();
+  const notices = bayNotices(scene, camera, actors, audio);
+  const tour = host.querySelector(".tour");
+  const roof = house.getObjectByName("canopy");
+  let visit,
+    third = false;
   const keys = new Set(),
     moves = ["KeyW", "KeyA", "KeyS", "KeyD"];
   let player,
@@ -35,6 +51,9 @@ export function walkControls({
     pause();
     social.reset();
     player = null;
+    body.hide();
+    notices.clear();
+    tour.classList.remove("inspecting", "resting");
     wasLocked = false;
     if (locked()) document.exitPointerLock();
     host.classList.remove("walking");
@@ -48,10 +67,11 @@ export function walkControls({
   document.addEventListener("pointerlockerror", dragHint);
   function start() {
     if (player) return;
-    player = visitor(
-      plan,
-      matchMedia("(prefers-reduced-motion: reduce)").matches,
-    );
+    visit = beachVisit(audio.effect);
+    body.reset();
+    body.dress(visitorStyle());
+    perspective(false);
+    player = visitor(plan, reduce.matches);
     $("lookHint").textContent = "拖动环视或单击锁定鼠标";
     if (!canvas.requestPointerLock) dragHint();
     host.classList.add("walking");
@@ -66,6 +86,7 @@ export function walkControls({
     b.onclick = () => {
       if (!player) return;
       pause();
+      if (visit.bed >= 0) visit.use("e", player.position);
       const agent = selected();
       if (b.dataset.stop === "desk" && !agent) return;
       const target =
@@ -77,18 +98,87 @@ export function walkControls({
       canvas.focus({ preventScroll: true });
     };
   }
-  function interact() {
-    if (!player || !social.open()) return false;
+  function release() {
     pause();
     if (locked()) {
       wasLocked = false;
       document.exitPointerLock();
       $("lookHint").textContent = "拖动环视或单击锁定鼠标";
     }
+  }
+  function perspective(next) {
+    third = next;
+    $("perspective").setAttribute("aria-pressed", String(third));
+    $("perspective").firstChild.nodeValue =
+      (third ? "第一人称" : "第三人称") + " ";
+    changed = true;
+  }
+  $("perspective").onclick = () => perspective(!third);
+  function use(key) {
+    if (!player || player.airborne || goal || notices.open || social.menu)
+      return false;
+    if (!visit.use(key, player.position)) return false;
+    if (key === "e" && visit.bed >= 0) notices.arrive();
+    pause();
     return true;
   }
+  function interact() {
+    if (use("e")) return true;
+    if (!player || third || notices.open || !social.open(visit.cup === "hand"))
+      return false;
+    release();
+    return true;
+  }
+  $("use").onclick = interact;
+  $("table").onclick = () => use("r");
+  $("drink").onclick = () => use("f");
+  function inspect() {
+    if (!player || !notices.inspect(visit.bed >= 0)) return;
+    release();
+    social.reset();
+    body.hide();
+    roof.visible = false;
+    tour.classList.add("inspecting");
+  }
+  function resume() {
+    notices.clear(true);
+    roof.visible = true;
+    tour.classList.remove("inspecting");
+    canvas.focus({ preventScroll: true });
+    changed = true;
+  }
+  $("bayNotice").onclick = inspect;
+  $("resume").onclick = resume;
+  $("stay").onclick = leave;
+  $("studioMix").onclick = () => $("mix").showModal();
+  $("soundButton").onclick = () => {
+    release();
+    $("mix").showModal();
+  };
+  $("mix").onclose = () => {
+    if (player) canvas.focus({ preventScroll: true });
+    changed = true;
+  };
+  canvas.addEventListener(
+    "wheel",
+    (e) => {
+      if (!player || !third || notices.open) return;
+      e.preventDefault();
+      body.zoom(e.deltaY);
+      changed = true;
+    },
+    { passive: false },
+  );
   $("greet").onclick = interact;
   window.addEventListener("keydown", (e) => {
+    if ($("mix").open) return;
+    if (notices.open) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        resume();
+      }
+      return;
+    }
     if (social.menu) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -114,12 +204,26 @@ export function walkControls({
       start();
       return;
     }
+    if (!player && !e.repeat && e.code === "KeyM")
+      return $("studioMix").click();
     if (!player) return;
+    if (!e.repeat) {
+      if (e.code === "KeyV") return perspective(!third);
+      if (e.code === "KeyM") return $("soundButton").click();
+      if (e.code === "KeyN") {
+        if ($("bayNotice").hidden && !$("example").hidden) $("example").click();
+        else inspect();
+        return;
+      }
+      if (e.code === "KeyF") return use("f");
+      if (e.code === "KeyR") return use("r");
+    }
     if (e.code === "KeyE" && !e.repeat) {
       interact();
       return;
     }
     if (e.code === "Space" && e.target.closest?.("button")) return;
+    if (visit.bed >= 0) return;
     if (moves.includes(e.code)) {
       if (!keys.size) last = performance.now();
       keys.add(e.code);
@@ -138,7 +242,7 @@ export function walkControls({
   document.addEventListener("visibilitychange", pause);
   document.addEventListener("pointerlockchange", () => {
     if (locked()) {
-      if (!player) document.exitPointerLock();
+      if (!player || notices.open || $("mix").open) document.exitPointerLock();
       else {
         wasLocked = true;
         $("lookHint").textContent = "移动鼠标环视 · Esc 退出漫游";
@@ -152,7 +256,7 @@ export function walkControls({
     }
   });
   canvas.addEventListener("pointerdown", (e) => {
-    if (!player || social.menu || e.button !== 0) return;
+    if (!player || notices.open || social.menu || e.button !== 0) return;
     if (locked()) {
       interact();
       return;
@@ -184,6 +288,11 @@ export function walkControls({
   });
   function update(ms) {
     if (!player) return;
+    if (notices.open) {
+      changed = false;
+      notices.frame();
+      return;
+    }
     const agent = selected();
     const desk = $("visit");
     if (desk.disabled !== !agent) desk.disabled = !agent;
@@ -204,10 +313,33 @@ export function walkControls({
     last = ms;
     player.advance(dt, keys);
     const p = player.position;
-    camera.position.set(p.x, 1.55 + p.height, p.z);
-    camera.rotation.set(p.pitch, p.yaw, 0, "YXZ");
+    if (!third && visit.bed >= 0) {
+      const yaw = lounges[visit.bed].yaw;
+      p.yaw = yaw + Math.max(-1.42, Math.min(1.42, p.yaw - yaw));
+      p.pitch = Math.max(-0.97, Math.min(0.65, p.pitch));
+    }
+    body.render(p, visit, third, ms / 1000, dt, reduce.matches);
+    tour.classList.toggle("resting", visit.bed >= 0);
+    const a = visit.actions(p);
+    for (const [id, label, key] of [
+      ["use", a.primary, "E"],
+      ["table", a.secondary, "R"],
+    ]) {
+      const b = $(id);
+      b.hidden = !label || player.navigating || player.airborne;
+      if (label && b.textContent !== label + "　" + key)
+        b.textContent = label + "　" + key;
+    }
+    $("drink").hidden = !a.drink || player.navigating;
+    $("drink").disabled = visit.sipping;
+    const sipLabel = visit.sipping ? "品尝中…" : "喝一口　F";
+    if ($("drink").textContent !== sipLabel) $("drink").textContent = sipLabel;
+    $("bayActions").hidden = social.menu;
+
     if (!player.navigating) goal = null;
-    const title = room(p) + (goal ? "　→　" + goal.textContent : "");
+    const title =
+      (visit.bed >= 0 ? "伞下躺椅" : room(p)) +
+      (goal ? "　→　" + goal.textContent : "");
     if ($("location").textContent !== title) $("location").textContent = title;
     for (const b of host.querySelectorAll("[data-stop]")) {
       const pressed = String(b === goal);
@@ -216,21 +348,34 @@ export function walkControls({
     }
   }
   return {
+    snapshot(data, reset) {
+      notices.snapshot(data, reset, !!player);
+    },
+    get inspecting() {
+      return notices.open;
+    },
+    get canGreet() {
+      return (
+        player &&
+        !third &&
+        !goal &&
+        !notices.open &&
+        visit.bed < 0 &&
+        $("use").hidden
+      );
+    },
+    get position() {
+      return player?.position;
+    },
     layoutChanged() {
       if (!player) return;
       pause();
-      if (!plan.free(player.position))
-        player = visitor(
-          plan,
-          matchMedia("(prefers-reduced-motion: reduce)").matches,
-        );
+      if (!plan.free(player.position)) player = visitor(plan, reduce.matches);
     },
     get active() {
       return !!player;
     },
-    get guiding() {
-      return !!goal;
-    },
+
     get seeking() {
       return goal === $("visit") ? seat?.id : null;
     },
@@ -238,6 +383,7 @@ export function walkControls({
       return (
         player &&
         (changed ||
+          (!notices.open && visit.sipping) ||
           social.moving ||
           keys.size ||
           player.navigating ||

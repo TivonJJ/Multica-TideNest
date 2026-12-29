@@ -318,3 +318,60 @@ export function sculptHair(head, hair, cut) {
     }
   }
 }
+
+// Hair surfaces are shared with the team. Cache a fitted version without
+// changing the originals, so removing a hat restores the full hairstyle.
+const underBrim = new WeakMap();
+export function hatHair(hairGroup, hair, cut) {
+  sculptHair(hairGroup, hair, cut);
+  const bob = cut === "bob";
+  // Short overlapping locks break up the smooth back of the hair cap.
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 0.082,
+      d = 0.4 - i * i * 0.007;
+    strand(
+      hairGroup,
+      hair,
+      [
+        [x * 0.66, 0.235, d - 0.09],
+        [x * 0.94 - 0.018, 0.14, d - 0.033],
+        [x + 0.018, 0.024, d - 0.006],
+        [x * 1.055, -0.077, d - 0.016],
+        [
+          x * 0.98 - 0.024,
+          -0.173 - 0.025 * Math.sin(i * 4) - (bob ? 0.099 : 0),
+          d - 0.088,
+        ],
+      ],
+      0.076,
+    );
+  }
+
+  for (const part of hairGroup.children) {
+    const source = part.geometry;
+    if (!underBrim.has(source)) {
+      const geo = source.clone(),
+        v = geo.attributes.position;
+      for (let i = 0; i < v.count; i++) {
+        const x = v.getX(i),
+          y = v.getY(i),
+          z = v.getZ(i);
+        // Signed height along the tilted crown. Leave the fringe alone.
+        const h = y + 0.109 * z - 0.218;
+        const top = T.MathUtils.smoothstep(h, 0.02, 0.27);
+        const r = Math.hypot(x / 0.413, (z - 0.013) / 0.388);
+        const gather = Math.min(1, (1 - top * 0.52) / Math.max(0.001, r));
+        const k = T.MathUtils.lerp(
+          1,
+          gather,
+          T.MathUtils.smoothstep(h, -0.112, -0.018),
+        );
+        v.setXYZ(i, x * k, y - 0.34 * Math.max(0, h), 0.013 + (z - 0.013) * k);
+      }
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      underBrim.set(source, geo);
+    }
+    part.geometry = underBrim.get(source);
+  }
+}

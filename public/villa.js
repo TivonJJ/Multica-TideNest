@@ -5,10 +5,12 @@ import * as T from "three";
 import { villaCapacity } from "./walk.js";
 import { routines, labels as places } from "./villa-life.js";
 import { socialControls } from "./social.js";
+import { sunHat } from "./visitor-body.js";
 import { walkControls } from "./walk-controls.js";
 import { coast, seated } from "./coast.js";
 import { figure, animate, lightStatus, signal } from "./island.js";
 import {
+  visitorProfile,
   currentStyle,
   defaultStyle,
   styleKey,
@@ -47,7 +49,7 @@ function expand(on) {
 }
 $("expand").onclick = () => expand(!host.classList.contains("expanded"));
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !walk.active) expand(false);
+  if (e.key === "Escape" && !walk.active && !$("mix").open) expand(false);
 });
 const studio = photoStudio();
 // Composite only the denoised contact shading over the native antialiased image.
@@ -126,6 +128,11 @@ const walk = walkControls({
   canvas,
   host,
   camera,
+  scene,
+  house,
+  actors: () => actors,
+  visitorStyle: () =>
+    active === visitorProfile ? draft : currentStyle(visitorProfile),
   social,
   selected() {
     const index = actors.findIndex((v) => v.agent === active);
@@ -231,7 +238,7 @@ function rebuild() {
   (inVilla() ? scene : studio).add(people);
   actors = [];
   house.visible = inVilla();
-  house.getObjectByName("canopy").visible = walk.active;
+  house.getObjectByName("canopy").visible = walk.active && !walk.inspecting;
   const all = roster();
   const limit = inVilla() ? villaCapacity : 6;
   const start = Math.max(0, Math.floor(all.indexOf(active) / limit) * limit);
@@ -269,6 +276,7 @@ function rebuild() {
       people.add(root);
       v = figure(root, a.id, style, true);
       accessories(v, style);
+      if (a === visitorProfile) sunHat(v, style);
       v.motion = {
         stand: 1,
         phase: "pose",
@@ -345,7 +353,7 @@ renderer.setAnimationLoop((ms) => {
   if (inVilla())
     villa.update(
       reduce.matches ? 0 : ms / 1000,
-      walk.active ? camera.position : null,
+      walk.active ? walk.position : null,
       actors.filter((v) => v.motion.phase === "walk").map((v) => v.motion),
     );
   if (inVilla() && !reduce.matches && ms - lastShadow >= 200) {
@@ -360,7 +368,7 @@ renderer.setAnimationLoop((ms) => {
     if (!inVilla()) pose(v);
   }
   if (inVilla()) {
-    social.update(walk.active && !walk.guiding, dt);
+    social.update(walk.canGreet, dt);
     villa.swivelChairs(actors);
   }
   renderView(inVilla() ? scene : studio);
@@ -384,13 +392,14 @@ const names = {
   accessory: "配饰",
   accent: "点缀色",
 };
+const options = { ...choices, accessory: [...choices.accessory, "straw"] };
 for (const [slot, name] of Object.entries(names)) {
   const field = document.createElement("fieldset"),
     legend = document.createElement("legend"),
     list = document.createElement("div");
   legend.textContent = name;
   list.id = slot;
-  for (const value of choices[slot]) {
+  for (const value of options[slot]) {
     const b = button(labels[value] ?? "", () => {
       draft[slot] = value;
       if (!compatible(draft.cut, draft.accessory)) draft.accessory = "none";
@@ -419,13 +428,15 @@ founders.forEach(([name], portrait) => {
 function controls() {
   $("editor").hidden = !active;
   $("clear").hidden = !examples.length;
+  $("myLook").disabled = busy;
   $("add").disabled = busy || examples.length >= 36;
   $("members").disabled = busy || !active;
   $("clear").disabled = busy;
   if (!active) return;
   for (const slot of Object.keys(choices)) {
     [...$(slot).children].forEach((b, i) => {
-      const value = choices[slot][i];
+      const value = options[slot][i];
+      if (value === "straw") b.hidden = active !== visitorProfile;
       b.setAttribute("aria-pressed", draft[slot] === value);
       b.disabled =
         busy || (slot === "accessory" && !compatible(draft.cut, value));
@@ -455,7 +466,9 @@ function updateMembers() {
   const next = JSON.stringify(all.map((m) => [m.id, m.name]));
   if (next === rosterSignature) return;
   rosterSignature = next;
-  $("members").replaceChildren(...all.map((m) => new Option(m.name, m.id)));
+  $("members").replaceChildren(
+    ...[...all, visitorProfile].map((m) => new Option(m.name, m.id)),
+  );
 }
 function select(a) {
   active = a;
@@ -471,8 +484,18 @@ function mayLeave() {
   return !busy && (!dirty || confirm("放弃尚未保存的形象修改？"));
 }
 $("members").onchange = () => {
-  if (mayLeave()) select(roster().find((a) => a.id === $("members").value));
+  if (mayLeave())
+    select(
+      [...roster(), visitorProfile].find((a) => a.id === $("members").value),
+    );
   else $("members").value = active.id;
+};
+$("myLook").onclick = () => {
+  if (active !== visitorProfile) {
+    if (!mayLeave()) return;
+    select(visitorProfile);
+  }
+  view("one");
 };
 $("add").onclick = () => {
   if (!mayLeave()) return;
@@ -555,6 +578,7 @@ events.onerror = () => {
 };
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
+  walk.snapshot(data, !connected || stale);
   meetings = data.meetings ?? [];
   topics = meetings
     .filter((m) => m.status === "in_progress")
@@ -579,7 +603,10 @@ events.onmessage = (e) => {
     }
   }
   initial = false;
-  const member = roster().find((a) => a.id === id);
+  const member =
+    active === visitorProfile
+      ? visitorProfile
+      : roster().find((a) => a.id === id);
   if (!member || !dirty) select(member ?? agents[0]);
   else {
     active = member;

@@ -95,6 +95,7 @@ export const labels = {
   jacket: "工装",
   glasses: "圆框眼镜",
   beret: "贝雷帽",
+  straw: "遮阳草帽",
   phones: "耳机",
   bows: "发带",
   headset: "耳麦",
@@ -176,7 +177,7 @@ export const choices = {
 };
 export function compatible(cut, item) {
   if (["bun", "twins"].includes(cut))
-    return !["beret", "phones", "headset"].includes(item);
+    return !["beret", "phones", "headset", "straw"].includes(item);
   return item !== "bows";
 }
 export function validStyle(style) {
@@ -191,11 +192,36 @@ export function validStyle(style) {
     compatible(style.cut, style.accessory)
   );
 }
+// Local visitor is never included in the stream roster or server wardrobe.
+export const visitorProfile = {
+  id: "local:visitor",
+  name: "我 · 漫游形象",
+  work: [],
+  blocked: [],
+};
 export function defaultStyle(agent) {
+  if (agent === visitorProfile)
+    return {
+      ...defaultStyle({ id: agent.id, portrait: 2 }),
+      hair: 0x603631,
+      outfit: "jacket",
+      cloth: 0xffeed2,
+      pants: 0x4f836e,
+      accent: 0xff9531,
+      accessory: "straw",
+    };
   const { seed, ...style } = appearance(agent);
   return style;
 }
+export function validVisitorStyle(style) {
+  if (style?.accessory !== "straw") return validStyle(style);
+  return (
+    compatible(style.cut, "straw") &&
+    validStyle({ ...style, accessory: "none" })
+  );
+}
 export function styleKey(a) {
+  if (a === visitorProfile) return "atm.visitor.v1";
   return "atm.villa.v1." + a.id;
 }
 export function currentStyle(a) {
@@ -204,7 +230,8 @@ export function currentStyle(a) {
     return validStyle(a.style) ? { ...defaults, ...a.style } : defaults;
   try {
     const style = JSON.parse(localStorage.getItem(styleKey(a)));
-    if (validStyle(style)) return { ...defaults, ...style };
+    if (a === visitorProfile ? validVisitorStyle(style) : validStyle(style))
+      return { ...defaults, ...style };
   } catch {}
   return defaults;
 }

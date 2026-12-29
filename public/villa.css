@@ -469,3 +469,201 @@ kbd {
   max-height: 100%;
   overflow: auto;
 }
+
+.walkTools,
+#bayActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.walkTools button,
+#bayActions button {
+  white-space: nowrap;
+  border-radius: 22px;
+  box-shadow: 0 6px 20px #16433726;
+}
+.walkTools button:not([aria-pressed="true"]) {
+  background: #fffdf5f5;
+}
+#bayActions {
+  position: absolute;
+  bottom: 96px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+}
+#bayActions button,
+#resume {
+  background: #104f49f5;
+  color: white;
+}
+#bayNotice,
+#inspection,
+#mix {
+  background: #fffcf3f7;
+  color: #163d3b;
+  box-shadow: 0 10px 35px #07392f35;
+  border: 1px solid #fff;
+  border-radius: 20px;
+  padding: 16px 20px;
+}
+#bayNotice,
+#inspection {
+  position: absolute;
+  top: 58px;
+  right: 0;
+  max-width: min(94%, 320px);
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+#bayNotice strong,
+#inspection strong {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 5px;
+}
+#bayNotice strong::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #f69922;
+  margin-right: 8px;
+}
+#bayNotice[data-kind="success"] strong::before {
+  background: #28aa87;
+}
+#bayNotice span {
+  color: #126e65;
+}
+#inspection {
+  top: 0;
+}
+#inspection small {
+  margin-bottom: 8px;
+}
+.tour.inspecting > :not(#inspection) {
+  display: none;
+}
+#mix {
+  width: min(420px, 94vw);
+  padding: 24px;
+}
+#mix::backdrop {
+  background: #0e393753;
+}
+#mix h2 {
+  margin: 0;
+}
+#mix button,
+#inspection button {
+  border-radius: 18px;
+}
+#closeMix {
+  float: right;
+}
+#mix label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-weight: 400;
+}
+#mix input {
+  accent-color: #157466;
+}
+#mix input[type="range"] {
+  margin-left: auto;
+}
+#radioState {
+  color: #9c5a25;
+}
+#example {
+  color: #806040;
+  background: #f5ead6;
+}
+@media (max-width: 760px) {
+  .walkTools {
+    justify-content: flex-end;
+    gap: 3px;
+    max-width: 64%;
+  }
+  .walkTools button,
+  #leave,
+  #location,
+  #bayActions button {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .walkTools kbd {
+    display: none;
+  }
+  #bayActions,
+  #greet {
+    bottom: 162px;
+  }
+  #bayNotice {
+    top: 80px;
+    padding: 10px 14px;
+  }
+  #inspection {
+    top: auto;
+    bottom: 0;
+    right: 50%;
+    transform: translateX(50%);
+  }
+}
+.tour.resting :is(.directions, #reticle),
+#bayActions[hidden],
+.tour:has(#chat:not([hidden])) #bayActions {
+  display: none;
+}
+.tour.resting #bayActions {
+  bottom: 6px;
+}
+
+.walking .tour button:focus:not(:focus-visible) {
+  outline: none;
+}
+#bayNotice {
+  z-index: 1;
+}
+#inspection {
+  max-height: 100%;
+  overflow: auto;
+}
+.walkTools {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  #mix label {
+    font-size: 13px;
+  }
+  #mix input[type="range"] {
+    max-width: 42%;
+  }
+  #bayNotice {
+    max-width: 85%;
+    font-size: 12px;
+  }
+  #bayNotice strong {
+    font-size: 14px;
+  }
+}
+
+#studioMix {
+  white-space: nowrap;
+  border-radius: 20px;
+  padding: 6px 12px;
+}
+#connection {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}

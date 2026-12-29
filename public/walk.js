@@ -1,3 +1,4 @@
+import { slope, lounges, approach } from "./bay.js";
 // Floor coordinates in metres. The first six retain their original desks.
 // Add a second pair of islands, then extend all four toward the sea and lobby.
 export const villaCapacity = 20;
@@ -10,9 +11,10 @@ export function seatPosition(i) {
 export const stops = {
   entry: { x: 0, z: 7.85, yaw: 0, pitch: -0.08 },
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
-  cafe: { x: -10.83, z: -3.13, yaw: 0.13, pitch: -0.08 },
+  cafe: { x: -10.81, z: -3.78, yaw: 0, pitch: -0.11 },
   meeting: { x: 11.05, z: -1.08, yaw: 0, pitch: -0.065 },
   office: { x: 10.98, z: 6.37, yaw: 0, pitch: -0.06 },
+  beach: approach(lounges[0]),
   terrace: { x: 0, z: -9.45, yaw: 0, pitch: -0.14 },
 };
 export const doors = [
@@ -20,6 +22,8 @@ export const doors = [
   { start: 4.7, end: 6.76 },
 ];
 export function room({ x, z }) {
+  if (z <= slope.end) return "潮汐湾沙滩";
+  if (z < slope.top) return "海滨步道";
   if (z < -8.35) return "海景露台";
   if (x > 8) return z < 0 ? "会议室" : "我的办公室";
   if (x < -8) return z < 0 ? "咖啡吧" : "休息室";
@@ -46,13 +50,28 @@ export function floorPlan(footprints, seats) {
   }
   // The terrace only extends through the central opening.
   walls.push(
-    { left: -16, right: -7.48, back: -14, front: -8.05 },
-    { left: 7.48, right: 16, back: -14, front: -8.05 },
+    { left: -16, right: -7.48, back: slope.end, front: -8.05 },
+    { left: 7.48, right: 16, back: slope.end, front: -8.05 },
+    // The pool and the rest of the deck have no access to the sand.
+    {
+      left: -16,
+      right: slope.x - slope.half + margin,
+      back: slope.end,
+      front: slope.top,
+    },
+    {
+      left: slope.x + slope.half - margin,
+      right: 16,
+      back: slope.end,
+      front: slope.top,
+    },
+    { left: -16, right: -11.6, back: -26, front: slope.end },
+    { left: 11.6, right: 16, back: -26, front: slope.end },
   );
   function free({ x, z }) {
     return (
       Math.abs(x) <= 13.93 &&
-      z >= -12.32 &&
+      z >= -25.1 &&
       z <= 8.03 &&
       !walls.some(
         (w) => x >= w.left && x <= w.right && z >= w.back && z <= w.front,
@@ -151,7 +170,7 @@ export function visitor(plan, reduceMotion = false) {
   function look(dx, dy) {
     position.yaw -= dx * 0.003;
     position.pitch = Math.max(
-      -1.25,
+      -1.49,
       Math.min(1.25, position.pitch - dy * 0.003),
     );
   }

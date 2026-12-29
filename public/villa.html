@@ -18,6 +18,8 @@
   <body>
     <header>
       <a href="/#v=3d">← 办公室</a><strong>ATM　/　形象工作室</strong
+      ><button type="button" id="studioMix" aria-haspopup="dialog">
+        ♫ 电台</button
       ><span id="connection" role="status">连接中…</span>
     </header>
     <main>
@@ -32,7 +34,26 @@
         <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
         <div class="tour">
           <strong id="location" role="status">别墅入口</strong>
-          <button id="leave" type="button">退出漫游　<kbd>Esc</kbd></button>
+          <div class="walkTools">
+            <button id="perspective" type="button" aria-pressed="false">
+              第三人称 <kbd>V</kbd>
+            </button>
+            <button id="soundButton" type="button" aria-haspopup="dialog">
+              ♫ 电台 <kbd>M</kbd>
+            </button>
+            <button id="leave" type="button">退出漫游　<kbd>Esc</kbd></button>
+          </div>
+          <button id="bayNotice" aria-live="polite" hidden>
+            <strong id="summary"></strong>
+            <span>回办公室 →　<kbd>N</kbd></span>
+          </button>
+          <section id="inspection" hidden>
+            <small id="source"></small>
+            <strong id="subject"></strong>
+            <p id="detail"></p>
+            <button id="resume"></button>
+            <button id="stay">退出漫游</button>
+          </section>
           <div id="reticle" aria-hidden="true"></div>
           <button id="greet" hidden></button>
           <div id="chat" role="group" aria-label="面对面互动" hidden>
@@ -53,6 +74,11 @@
             </details>
           </div>
           <div id="reply" role="status" hidden></div>
+          <div id="bayActions">
+            <button id="use" hidden></button>
+            <button id="table" hidden></button>
+            <button id="drink" hidden>喝一口　F</button>
+          </div>
           <div class="directions">
             <div aria-label="自动带路" role="group">
               <button data-stop="entry">入口</button>
@@ -62,6 +88,8 @@
               <button data-stop="office">我的办公室</button>
               <button data-stop="meeting">会议室</button>
               <button data-stop="terrace">露台</button>
+              <button data-stop="beach">沙滩</button>
+              <button id="example" hidden>模拟通知</button>
             </div>
             <small
               >点目的地自动带路 · WASD 移动 · 空格跳跃 ·
@@ -82,6 +110,7 @@
           ><select id="members"></select>
         </div>
         <div class="row" id="trial">
+          <button id="myLook">我的漫游形象</button>
           <button id="add">＋ 试增成员</button
           ><button id="clear" hidden>移除模拟成员</button>
         </div>
@@ -101,6 +130,43 @@
         </form>
       </aside>
     </main>
+    <dialog id="mix" aria-labelledby="mixTitle">
+      <form method="dialog">
+        <button id="closeMix">关闭 ×</button>
+        <h2 id="mixTitle">海湾声音</h2>
+        <fieldset id="radio"></fieldset>
+        <fieldset>
+          <legend>动作与消息</legend>
+          <label
+            ><input id="effects" type="checkbox" />动作音效<input
+              aria-label="动作音量"
+              id="fxVolume"
+              type="range"
+              value="55"
+          /></label>
+          <div>
+            <select id="audition" aria-label="动作试听">
+              <option value="sip">喝咖啡</option>
+              <option value="cup">杯子轻碰</option>
+              <option value="fabric">躺下</option>
+              <option value="swim">划水 · 预听</option>
+              <option value="reel">钓鱼收线 · 预听</option>
+            </select>
+            <button type="button" id="tryFx">试听动作</button>
+          </div>
+          <label
+            ><input id="chimes" type="checkbox" />提示音<input
+              aria-label="提示音量"
+              id="ringVolume"
+              type="range"
+              value="35"
+          /></label>
+        </fieldset>
+        <small id="soundStatus" role="status"
+          >提示音与消息同步，播放时音乐会短暂降低。设置仅在本页生效。</small
+        >
+      </form>
+    </dialog>
     <script src="/villa.js" type="module"></script>
   </body>
 </html>

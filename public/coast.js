@@ -1,3 +1,4 @@
+import { beachscape } from "./beach.js";
 import { resident, conference } from "./villa-life.js";
 import { floorPlan, seatPosition, villaCapacity } from "./walk.js";
 import { interiors, workIslands } from "./interior.js";
@@ -46,6 +47,27 @@ function palm(parent, x, z, k) {
 export function coast(scene) {
   scene.background = new T.Color(0x9fe3ff);
   scene.fog = new T.Fog(0xd5f7ff, 20, 74);
+  const sky = new T.SphereGeometry(105, 32, 32);
+  const skyColors = [];
+  for (let i = 0; i < sky.attributes.position.count; i++) {
+    const tint = new T.Color(0xfff3d7).lerp(
+      new T.Color(0x6acbff),
+      T.MathUtils.smoothstep(sky.attributes.position.getY(i), -6, 37),
+    );
+    skyColors.push(tint.r, tint.g, tint.b);
+  }
+  sky.setAttribute("color", new T.Float32BufferAttribute(skyColors, 3));
+  scene.add(
+    new T.Mesh(
+      sky,
+      new T.MeshBasicMaterial({
+        vertexColors: true,
+        fog: false,
+        side: T.BackSide,
+        depthWrite: false,
+      }),
+    ),
+  );
   scene.add(new T.HemisphereLight(0xfdf7ef, 0xfbd4b3, 1.57));
   const sun = new T.DirectionalLight(0xfff0d2, 1.83);
   sun.position.set(-13, 23, 8);
@@ -55,10 +77,10 @@ export function coast(scene) {
   sun.shadow.normalBias = 0.012;
   sun.shadow.bias = -0.00022;
   Object.assign(sun.shadow.camera, {
-    left: -21,
-    right: 21,
-    top: 18,
-    bottom: -18,
+    left: -32,
+    right: 29,
+    top: 27,
+    bottom: -22,
     near: 0.5,
     far: 60,
   });
@@ -75,7 +97,7 @@ export function coast(scene) {
     const z = pos.getZ(i);
     const c = new T.Color(0x72dfca).lerp(
       new T.Color(0x087ca9),
-      T.MathUtils.smoothstep(-z, 9, 25),
+      T.MathUtils.smoothstep(-z, 23, 43),
     );
     tints.push(c.r, c.g, c.b);
   }
@@ -90,7 +112,7 @@ export function coast(scene) {
     boats = [];
   for (let i = 0; i < 255; i++) {
     const x = Math.sin(i * 127.1) * 24,
-      z = -13 - ((i * 3.81) % 20);
+      z = -26.5 - ((i * 3.81) % 17);
     oval(
       ripples,
       i % 3 === 0 ? 0xaffaf6 : 0x69d9df,
@@ -115,7 +137,7 @@ export function coast(scene) {
   for (const [x, z] of [
     [-10.9, -32],
     [9.9, -33],
-    [1.92, -15.94],
+    [1.92, -37.94],
   ]) {
     const boat = group(scene, x, -0.52, z);
     boats.push(boat);
@@ -178,6 +200,7 @@ export function coast(scene) {
       0.417,
     );
   const house = group(scene, 0, 0, 0);
+  const waves = beachscape(house, land, palm);
   pavilion(house);
   const lounge = group(house, -5.04, 0, 2.25);
   // Sofa and coffee counter
@@ -258,6 +281,7 @@ export function coast(scene) {
   }
   furnish(6);
   function update(t, position, walkers) {
+    waves(t);
     rooms.update(t, position, walkers);
     ripples.position.x = Math.sin(t * 0.43) * 0.31;
     boats.forEach((boat, i) => {
