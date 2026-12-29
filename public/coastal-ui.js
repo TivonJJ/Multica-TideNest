@@ -122,7 +122,7 @@ export function settings(villa) {
       <option value="vrm">成人比例 · 二次元</option>
     </select></label>
     <p id="characterStatus" role="status"></p>
-    <p>二次元模式使用七套造型，按成员固定分配。适用于别墅全景和面对面对话，漫游及原形象编辑仍用 Q 版。</p>
+    <p>八位角色各有 Q 版和二次元造型，按成员固定在本机。漫游和通知使用 Q 版，保留已保存的自定义装扮。</p>
     <a href="/cast.html?view=team">去试衣间看合影 ↗</a>
   </fieldset>`;
   content.append(sky, characters, audio, radio);

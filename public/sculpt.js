@@ -128,7 +128,7 @@ export function strand(parent, color, points, radius, taper = true) {
 
 export function sculptHair(head, hair, cut) {
   const lock = (r, ...points) => strand(head, hair, points, r);
-  const bob = cut === "bob",
+  const bob = cut === "bob" || cut === "long",
     twins = cut === "twins";
   tailor(head, hair, [
     [-0.19, 0.01, 0.01, 0.21],
@@ -182,6 +182,20 @@ export function sculptHair(head, hair, cut) {
         [s * 0.35, -0.224, -0.186],
         [s * 0.287, -0.244, -0.186],
       );
+      if (cut === "long") {
+        for (let k = 0; k < 6; k++) {
+          const z = 0.074 * k;
+          lock(
+            0.098,
+            [s * 0.19, 0.386, 0.014],
+            [s * 0.32, 0.248, z],
+            [s * 0.358, -0.045, z + 0.025],
+            [s * (0.35 - 0.012 * k), -0.362, z + 0.093],
+            [s * (0.388 - 0.024 * k), -0.614 + 0.037 * (k % 3), z + 0.147],
+          );
+        }
+        continue;
+      }
       for (let k = 0; k < 5; k++) {
         const z = -0.091 + 0.087 * k;
         lock(

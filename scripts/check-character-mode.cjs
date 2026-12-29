@@ -60,6 +60,7 @@ const path = require("node:path");
             });
             return entries;
           });
+          window.identities=()=>actors.map(v=>[v.agent.id,v.agent.characterId,v.style,characterProfile(v.agent).name,characterProfile(v.agent).gender,characterProfile(v.agent).voiceKey]);
           window.foxes=()=>actors.filter(v=>v.cast?.model==='雪');
           window.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);`,
       });
@@ -67,10 +68,17 @@ const path = require("node:path");
     await p.goto(url);
     await p.waitForSelector("#names button:visible");
     assert.equal(models.length, 0);
+    const q = await p.evaluate(() => window.identities());
+    assert.equal(new Set(q.map((v) => v[1])).size, 8);
+    assert.equal(q.filter((v) => v[4] === "male").length, 2);
+    assert.ok(q.every((v) => v[0] === v[5]));
     await mode("vrm");
     await shot("switch-office");
     const styles = await p.evaluate(() => window.memberStyles());
-    assert.equal(new Set(styles.slice(0, 7).map((v) => v[1])).size, 7);
+    assert.deepEqual(
+      styles,
+      q.map((v) => [v[0], v[3]]),
+    );
     assert.ok(styles.every((v) => v[1]));
     // Jin and Yuki share a file, as do Aki and Mei.
     assert.deepEqual(
@@ -104,7 +112,13 @@ const path = require("node:path");
         const foxes = window.foxes();
         const tails = foxes.map((v) => v.body.getObjectByName("SnowTail"));
         const skirts = foxes.flatMap((v) =>
-          ["SnowSilk", "SnowVeil", "SnowTrain"].map((name) => ({
+          [
+            "SnowSilk",
+            "SnowVeil",
+            "SnowTrain",
+            "SnowSleeveLeft",
+            "SnowSleeveRight",
+          ].map((name) => ({
             weights: v.body.getObjectByName(name).morphTargetInfluences,
             up: v.motion.stand,
           })),
@@ -142,7 +156,10 @@ const path = require("node:path");
     await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.waitForSelector("#names button:visible");
     assert.deepEqual(await p.evaluate(() => window.memberStyles()), many);
+    const beforeSwitch = await p.evaluate(() => window.identities());
+    assert.deepEqual(beforeSwitch.slice(0, q.length), q);
     await mode("q");
+    assert.deepEqual(await p.evaluate(() => window.identities()), beforeSwitch);
     assert.ok(
       (await p.evaluate(() => window.memberStyles())).every((v) => !v[1]),
     );

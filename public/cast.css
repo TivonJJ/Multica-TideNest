@@ -391,3 +391,16 @@ body[data-cast="jin"] {
     min-width: 34px;
   }
 }
+[data-id="heng"] i {
+  background: #ae7846;
+}
+body[data-cast="heng"] {
+  --accent: #785131;
+  --mist: #d2e5dc;
+}
+@media (max-width: 420px) {
+  #cast button {
+    padding-inline: 4px;
+    min-width: 32px;
+  }
+}

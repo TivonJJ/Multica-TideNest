@@ -3,9 +3,9 @@ import { fabric } from "./cast-fabric.js";
 // Linear colours. The fine yarn, doubled cuff and skin undertone are shaded
 // in one opaque pass so they can be seen through the separate chiffon mesh.
 const styles = {
-  knit: { top: ".615", yarn: ".924,.932,.99", warmth: ".2", gloss: ".19" },
+  ink: { top: ".615", yarn: ".019,.017,.029", warmth: ".023", gloss: ".038" },
   lace: { top: ".654", yarn: ".97,.92,.901", warmth: ".33", gloss: ".23" },
-  matte: { top: ".723", yarn: ".022,.02,.038", warmth: ".012", gloss: ".033" },
+  pearl: { top: ".723", yarn: ".918,.925,.99", warmth: ".245", gloss: ".16" },
   satin: { top: ".863", yarn: ".011,.008,.019", warmth: ".068", gloss: ".077" },
 };
 

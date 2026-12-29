@@ -1,3 +1,5 @@
+import { styleHeng } from "./cast-heng.js";
+import { characters } from "./characters.js";
 import { tailoredSkirt } from "./cast-skirt.js";
 import { hairMotion } from "./cast-hair.js";
 import { autumn } from "./cast-autumn.js";
@@ -15,7 +17,7 @@ export const models = {
   rui: {
     reach: 1.175,
     seat: 0.568,
-    name: "澜",
+    name: characters.rui.name,
     role: "产品负责人",
     outfit: "墨羽 · 白衬衫与黑百褶裙",
     scale: 1.018,
@@ -29,7 +31,7 @@ export const models = {
   mei: {
     reach: 1.114,
     seat: 0.594,
-    name: "莓",
+    name: characters.mei.name,
     role: "视觉设计师",
     outfit: "蔷薇 · 花边洋裙",
     scale: 0.935,
@@ -44,7 +46,7 @@ export const models = {
     reach: 0.952,
     seat: 0.586,
     tall: true,
-    name: "岚",
+    name: characters.lan.name,
     role: "主理人",
     outfit: "深海 · 休闲卫衣",
     scale: 1.023,
@@ -56,7 +58,7 @@ export const models = {
     ],
   },
   cha: {
-    name: "茶",
+    name: characters.cha.name,
     role: "内容策划",
     outfit: "青柠 · 刺绣围裙",
     scale: 1.105,
@@ -70,9 +72,9 @@ export const models = {
     ],
   },
   yuki: {
-    name: "雪",
+    name: characters.yuki.name,
     role: "体验设计师",
-    outfit: "月汐 · 白狐轻纱裙",
+    outfit: "月汐 · 珍珠白垂纱裙",
     scale: 1,
     turn: -0.055,
     reach: 1.19,
@@ -84,7 +86,7 @@ export const models = {
     ],
   },
   aki: {
-    name: "秋",
+    name: characters.aki.name,
     role: "数据分析师",
     outfit: "铃兰 · 蝶结长裙",
     source: "mei",
@@ -100,7 +102,7 @@ export const models = {
     ],
   },
   jin: {
-    name: "瑾",
+    name: characters.jin.name,
     role: "创意总监",
     outfit: "夜墨 · 西装与包臀短裙",
     source: "yuki",
@@ -113,6 +115,22 @@ export const models = {
       "来，坐我这边。刚好有两份方案，想听听你的直觉。",
       "我把主视觉留白多了一点。等夕阳落下来，海面就会替我们上色。",
       "那就定这版。今晚别加班了，陪我去海边散散步吧。",
+    ],
+  },
+  heng: {
+    name: characters.heng.name,
+    role: "系统架构师",
+    outfit: "云帆 · 拼色航海夹克",
+    source: "lan",
+    scale: 1.036,
+    turn: 0.17,
+    reach: 0.952,
+    seat: 0.586,
+    tall: true,
+    replies: [
+      "刚从露台回来。要一起看看今天的进展吗？",
+      "我把依赖关系画好了。要先看卡住的地方，还是先聊下一步？",
+      "谢谢，我把刚才想到的办法也补进去。",
     ],
   },
 };
@@ -152,6 +170,7 @@ export async function loadCast(id) {
       } else tint(0x854d5e);
     }
   });
+  if (id === "heng") styleHeng(vrm);
   if (id === "rui") academyAccessories(vrm);
   if (id === "mei") pairRibbons(vrm);
   if (id === "aki") autumn(vrm);

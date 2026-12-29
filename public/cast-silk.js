@@ -53,12 +53,12 @@ function panel(anchor, name, start, end, first, last, frontPanel = false) {
       );
       const ripple = (0.005 * loose + 0.014 * t) * pleat;
       const w =
-        0.076 +
-        0.07 * hips +
+        0.087 +
+        0.059 * hips +
         0.019 * loose +
         ripple +
         (frontPanel ? 0.006 : 0.076) * t;
-      const d = 0.068 + 0.051 * hips + 0.012 * loose + ripple + 0.035 * t;
+      const d = 0.084 + 0.035 * hips + 0.012 * loose + ripple + 0.035 * t;
       const x = w * s + 0.007 * t * t * Math.sin(4 * a + 3 * t);
       const z =
         -0.039 + 0.037 * hips - d * c + (frontPanel ? 0.062 : 0.106) * t * t;
@@ -101,14 +101,14 @@ function panel(anchor, name, start, end, first, last, frontPanel = false) {
 
       // Vertex alpha keeps the gauze translucent without a texture atlas.
       const gathers =
-        0.05 *
-        Math.cos(22 * waist + 3 * Math.cos(a * 2)) *
+        0.084 *
+        Math.cos(29 * waist + 4 * Math.cos(a * 2)) *
         Math.sin(Math.PI * waist);
       const shade =
-        0.89 -
+        0.87 -
         0.073 * (1 - c) +
         0.078 * loose * pleat -
-        0.084 * Math.cos(3 * a + waist) +
+        0.048 * Math.cos(3 * a + waist) +
         gathers;
       const edge = sheer && (j === start || j === end || i === rows);
       const alpha = frontPanel ? 0.995 - 0.22 * t : 0.97 - 0.55 * Math.sqrt(t);
@@ -160,5 +160,77 @@ export function silkSkirt(anchor) {
       weights[3] = (1 - sit) * Math.sin(time * 1.83 - 0.3);
       weights[4] = (1 - sit) * Math.sin(time * 2.56 + 0.25);
     }
+  };
+}
+
+// An open sheet behind the cuff, in the bind coordinates of each arm.
+// Shorten the fall at a desk so it stays behind the hands and keyboard.
+export function sleeveVeil(anchor, side) {
+  const points = [],
+    colors = [],
+    faces = [],
+    gather = [],
+    wind = [];
+  const rows = 27,
+    cols = 20;
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows;
+    for (let j = 0; j <= cols; j++) {
+      const u = j / cols;
+      const length = t * (0.746 + 0.124 * Math.sin(u * Math.PI) + 0.084 * u);
+      const wave = Math.cos(5 * Math.PI * u + t * 2.3);
+      const spread = 0.039 + 0.088 * t;
+      const x = side * (0.307 + length);
+      const y =
+        1.289 -
+        0.295 * length +
+        spread * (u - 0.5) +
+        0.011 * wave * t +
+        0.042 * Math.sin(t * 3.14);
+      const z =
+        0.037 +
+        0.102 * length +
+        0.032 * t * wave +
+        0.018 * Math.sin(Math.PI * u);
+      points.push(x, y, z);
+      gather.push(-side * 0.61 * length, 0.196 * length, 0.056 * length);
+      wind.push(side * 0.016 * t * t, 0.023 * t * t, 0.052 * t * t);
+      const value = 0.867 + 0.124 * wave;
+      if (!j || j === cols || i === rows) colors.push(0.98, 0.859, 0.695, 0.85);
+      else
+        colors.push(
+          value * 0.87,
+          value * 0.94,
+          value * 1.07,
+          0.82 - 0.54 * t + 0.07 * wave,
+        );
+      const k = i * (cols + 1) + j;
+      if (i && j)
+        faces.push(k - cols - 2, k - 1, k, k, k - cols - 1, k - cols - 2);
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+  geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
+  geometry.setIndex(faces);
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = [gather, wind].map(
+    (values) => new T.Float32BufferAttribute(values, 3),
+  );
+  const veil = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+  );
+  veil.name = side > 0 ? "SnowSleeveRight" : "SnowSleeveLeft";
+  anchor.add(veil);
+  return (sit, t) => {
+    veil.morphTargetInfluences[0] = sit;
+    veil.morphTargetInfluences[1] =
+      (1 - sit) * Math.sin(t * 1.79 + side * 0.59);
   };
 }

@@ -141,15 +141,10 @@ function view(next) {
 // Load the other rigs only for a group portrait. Keep the selected
 // actor mounted across cuts and release every unused rig on exit.
 const actors = new Map();
-const lineup = {
-  rui: 1.56,
-  cha: 1.04,
-  lan: 0.52,
-  jin: 0,
-  mei: -0.52,
-  aki: -1.04,
-  yuki: -1.56,
-};
+const order = ["rui", "cha", "lan", "jin", "mei", "heng", "aki", "yuki"];
+const lineup = Object.fromEntries(
+  order.map((name, i) => [name, ((order.length - 1) / 2 - i) * 0.52]),
+);
 const marks = Object.values(lineup).map((x) => {
   const mark = shadow.clone();
   mark.position.x = x;
@@ -235,7 +230,7 @@ function draw(dt) {
   camera.fov = desk ? 36 : 26;
   if (team) {
     c.set(0, 0.89, 0);
-    camera.position.set(0, 1.18, -Math.max(4.55, 9.15 / camera.aspect));
+    camera.position.set(0, 1.18, -Math.max(4.55, 10.58 / camera.aspect));
   } else if (full) {
     const h = model.spec.tall ? 1.84 : 1.69;
     c.set(0, h * 0.5, 0);

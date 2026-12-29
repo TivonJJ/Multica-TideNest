@@ -142,14 +142,14 @@ export function academyAccessories(vrm) {
 export function academy(mat) {
   const name = mat.name;
   if (name.includes("Tops")) fabric(mat, shirt);
-  if (name.includes("Body_00_SKIN")) hosiery(mat, "knit");
+  if (name.includes("Body_00_SKIN")) hosiery(mat, "ink");
   if (name.includes("Shoes"))
     fabric(
       mat,
       `
     col=vec3(.012,.011,.017)*(.75+col.r)+.19*pow(max(0.,dot(normal,normalize(vec3(.22,.72,.46)))),18.);
     float strap=abs(fit.z+.028);
-    if(fit.y>.046 && fit.z<.01 && fit.z>-.079 && strap>.009)col=vec3(.948,.95,.998)*(.67+.26*abs(normal.y));
+    if(fit.y>.046 && fit.z<.01 && fit.z>-.079 && strap>.009)col=vec3(.04,.032,.042)*(.67+.26*abs(normal.y));
     if(strap<.009 && abs(fit.x)>.077 && abs(fit.y-.06)<.006)col=vec3(.82,.72,.55);
   `,
     );

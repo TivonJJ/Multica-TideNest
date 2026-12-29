@@ -1,5 +1,5 @@
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { silkSkirt } from "./cast-silk.js";
+import { silkSkirt, sleeveVeil } from "./cast-silk.js";
 import * as T from "three";
 import { fabric, mount } from "./cast-fabric.js";
 import { hosiery } from "./cast-hosiery.js";
@@ -90,50 +90,40 @@ function fur(points, radius) {
   );
 }
 
-// The edge of the upper lapel continues diagonally over the underlap.
+// Pearl satin with a curved neckline and narrow, raised piping. The
+// sleeves and collar sit on separate islands of the source garment.
 const robe = `
-  float x=fit.x, a=abs(x), h=fit.y;
-  vec3 silk=vec3(.926,.955,1.);
-  vec3 jade=vec3(.145,.34,.434);
-  vec3 gilt=vec3(1.,.677,.256);
-  float facing=abs(dot(normal, normalize(vViewPosition)));
-  float light=.755+.2*facing+.08*normal.y;
-  light+=.043*cos(74.*x+13.*h)*smoothstep(.16,.28,a);
-  if(a>.159){
-    float bell=smoothstep(.31,.578,a);
-    silk=mix(silk,vec3(.72,.872,.956),bell*bell);
-    float rim=.552-a;
-    if(rim<.03)silk=jade;
-    if(abs(rim-.031)<.003 || abs(rim-.007)<.002)silk=gilt;
-    float leaf=.5+.5*cos(14.*atan(h-1.289,fit.z));
-    if(abs(rim-.058-.019*leaf)<.004)silk=vec3(.99,.92,.74);
-    if(abs(rim-.086)<.006*pow(leaf,5.))silk=gilt;
-    if(abs(a-.267)<.012)silk=jade;
-    if(abs(abs(a-.267)-.011)<.002)silk=gilt;
+  float a=abs(fit.x), h=fit.y;
+  float facing=clamp(abs(dot(normal,viewDir)),0.,1.);
+  float light=.66+.26*facing+.08*normal.y;
+  vec3 silk=mix(vec3(.63,.734,.916),vec3(.946,.965,1.),facing);
+  vec3 thread=vec3(.98,.777,.487);
+  vec3 border=vec3(.443,.54,.71);
+  if(a>.155){
+    float edge=.258-.44*(h-1.29);
+    if(a<edge)discard;
+    float trim=min(a-edge,.427-a);
+    float fold=.5+.5*cos(173.*a+15.*h+31.*fit.z);
+    silk=mix(silk,vec3(.988,.775,.733),.29*(1.-smoothstep(.29,.38,a)));
+    silk*=.9+.14*fold;
+    if(trim<.017)silk=vec3(.985,.969,.97);
+    if(abs(trim-.012)<.0015 || trim<.0025)silk=thread;
   }else{
-    float lapel=h-1.235+x*1.79;
-    if(fit.z<-.008){
-      if(x>0. && lapel>0.)lapel=h-1.235-x*1.79;
-      if(lapel>0.)silk=vec3(.84,.922,.96);
-      if(lapel>.022 && lapel<.029)silk=gilt;
-      if(lapel>.037 && lapel<.057)silk=vec3(.73,.867,.954);
-      if(abs(lapel+.027)<.027)silk=jade;
-      if(abs(lapel+.027)<.014)silk=vec3(.548,.779,.876);
-      if(abs(lapel)<.004 || abs(lapel+.054)<.004)silk=gilt;
-      vec2 thread=vec2(lapel+.027,mod(h,.044)-.022);
-      if(abs(thread.x)+.75*abs(thread.y)<.008)silk=vec3(1.,.919,.67);
-    }
-    if(h-.52*a>1.312){
-      silk=vec3(.936,.958,1.);
-      if(h-.04*a>1.355)silk=jade;
-      if(abs(h-1.356)<.0018 || abs(h-1.365)<.0015)silk=gilt;
-    }
-    float belt=h-.11*a;
-    if(belt<1.143)silk=jade;
-    if(abs(belt-1.141)<.003 || abs(belt-1.102)<.003)silk=gilt;
-    if(abs(belt-1.121)<.009)silk=vec3(.542,.78,.85);
+    float neck=1.262+.016*sin(min(a*28.,3.14))-.032*smoothstep(.069,.12,a);
+    float trim=neck-h;
+    if(trim<0.)discard;
+    float waist=1.16-.03*smoothstep(.0,.096,a);
+    float seam=abs(h-waist);
+
+    silk*=.93+.066*cos(83.*a-8.*h);
+    silk=mix(vec3(.804,.862,.968)/light,silk,smoothstep(1.109,1.145,h));
+    silk+=.095*exp(-490.*abs(trim-.008));
+    if(trim<.006||seam<.006)silk=border;
+    if(trim<.003||seam<.0025)silk=thread;
+    if(trim>.011 && trim<.017) silk=vec3(.99,.982,.951);
+    if(abs(trim-.014)<.001 && cos(a*530.)>.28)silk=thread;
   }
-  col=silk*light;
+  col=silk*light+vec3(.095)*pow(facing,11.);
 `;
 
 // Vertex islands in the pinned HairSample_Female base. Keep the fitted
@@ -144,24 +134,15 @@ function tailor(o, name) {
   if (name.includes("Body_00_SKIN")) {
     for (const i of new Set(g.index.array)) {
       const y = p.getY(i);
-      if (y > 1.29 && y < 1.369 && Math.abs(p.getX(i)) < 0.104) {
+      const x = Math.abs(p.getX(i));
+      if (x > 0.231 && x < 0.469 && y > 1.2) {
         const tuck =
-          T.MathUtils.smoothstep(y, 1.29, 1.33) *
-          (1 - T.MathUtils.smoothstep(y, 1.342, 1.369));
-        p.setXYZ(
-          i,
-          p.getX(i) * (1 - 0.21 * tuck),
-          y - 0.011 * tuck,
-          p.getZ(i) * (1 - 0.19 * tuck),
-        );
-      }
-      if (
-        y > 1.18 &&
-        Math.abs(p.getX(i)) > 0.187 &&
-        Math.abs(p.getX(i)) < 0.53
-      ) {
-        p.setY(i, 1.289 + (y - 1.289) * 0.64);
-        p.setZ(i, p.getZ(i) * 0.65);
+          1 -
+          0.36 *
+            T.MathUtils.smoothstep(x, 0.231, 0.296) *
+            (1 - T.MathUtils.smoothstep(x, 0.398, 0.458));
+        p.setY(i, 1.289 + (y - 1.289) * tuck);
+        p.setZ(i, p.getZ(i) * tuck);
       }
       if (y < 0.7 || y > 1.129) continue;
       const tuck = 1 - 0.38 * T.MathUtils.smoothstep(y, 0.737, 0.811);
@@ -179,29 +160,17 @@ function tailor(o, name) {
       y = p.getY(i),
       z = p.getZ(i),
       a = Math.abs(x);
-    if (y > 1.319 && a < 0.074) {
-      // Lower the stock high collar and make its top edge level.
-      const widen = 1 + 0.16 * T.MathUtils.smoothstep(y, 1.319, 1.36);
-      p.setXYZ(
-        i,
-        x * widen,
-        Math.min(1.367, y + 0.005),
-        0.01 + (z - 0.01) * widen,
-      );
-    }
-    if (a > 0.18 && i < 6308) {
-      const bell = T.MathUtils.smoothstep(a, 0.345, 0.59);
-      const k = T.MathUtils.smoothstep(a, 0.18, 0.32);
+    if (a > 0.17) {
+      const t = T.MathUtils.smoothstep(a, 0.18, 0.593);
       const dy = y - 1.289;
-      const scale =
-        1 -
-        k +
-        (k * (0.045 + 0.06 * bell)) / Math.max(0.025, Math.hypot(dy, z));
+      const r =
+        (0.042 + 0.006 * Math.sin(t * 3.14)) /
+        Math.max(0.021, Math.hypot(dy, z));
       p.setXYZ(
         i,
-        x * (1 - 0.055 * k),
-        1.289 + dy * scale - 0.029 * bell,
-        z * scale,
+        Math.sign(x) * (0.17 + (a - 0.17) * 0.62),
+        1.289 + dy * r,
+        z * r,
       );
     }
   }
@@ -209,9 +178,9 @@ function tailor(o, name) {
 // Bake each ornament into one mesh. The smaller hairpin is worn slightly
 // higher and only the large blossom carries chains of pearls.
 function jewels(vrm) {
-  const gold = 0xffc562,
+  const gold = 0xe6bb79,
     white = 0xfff9ea,
-    jade = 0x21929e;
+    jade = 0x89acdc;
   const pieces = [];
   function bead(x, y, z, w, h, d, color, angle = 0) {
     const g = new T.SphereGeometry(1, 10, 8);
@@ -233,7 +202,7 @@ function jewels(vrm) {
         0.335 * r,
         0.55 * r,
         0.21 * r,
-        pink ? 0xff95ac : white,
+        pink ? 0xefd6ef : white,
         a,
       );
       bead(
@@ -256,7 +225,7 @@ function jewels(vrm) {
         vertexColors: true,
         roughness: 0.35,
         metalness: 0.08,
-        emissive: 0x37251c,
+        emissive: 0x706771,
       }),
     );
     pieces.length = 0;
@@ -300,35 +269,87 @@ function jewels(vrm) {
     pivot.add(pearls);
   }
   hair.add(assemble());
-  const brooch = mount(vrm, "upperChest", new T.Group());
+  const pendant = mount(vrm, "upperChest", new T.Group());
+  // Flared collar with a scalloped pearl edge.
+  for (let j = 0; j < 42; j++) {
+    const a = (j * Math.PI) / 21;
+    const x = Math.sin(a),
+      z = -Math.cos(a);
+    bead(0.037 * x, 1.36, 0.01 + 0.037 * z, 0.004, 0.005, 0.004, white);
+    bead(0.037 * x, 1.367, 0.01 + 0.037 * z, 0.003, 0.0016, 0.003, gold);
+    bead(
+      0.04 * x,
+      1.353 - 0.003 * Math.cos(a * 14),
+      0.01 + 0.039 * z,
+      0.003,
+      0.004,
+      0.003,
+      white,
+    );
+  }
+  flower(0, 1.353, -0.034, 0.011, false);
+  bead(0, 1.337, -0.043, 0.003, 0.008, 0.003, gold);
+  bead(0, 1.324, -0.055, 0.004, 0.006, 0.004, jade);
+  pendant.add(assemble());
+  const clasp = mount(vrm, "chest", new T.Group());
   for (const s of [-1, 1]) {
-    for (let j = 0; j < 8; j++) {
-      const t = j / 7;
+    for (let j = 0; j < 3; j++) {
+      const a = 0.36 + j * 0.39;
+      const x = 0.023 * s * Math.sin(a),
+        y = 1.159 + 0.034 * Math.cos(a);
+      bead(x, y, -0.144, 0.005, 0.021, 0.004, gold, -s * a);
+      bead(x, y, -0.147, 0.0035, 0.018, 0.003, white, -s * a);
+    }
+    for (let j = 1; j <= 6; j++) {
+      const t = j / 6;
       bead(
-        s * (0.045 - 0.043 * t),
-        1.33 - 0.046 * t,
-        -0.054 - 0.036 * t,
-        0.0024,
-        0.0026,
-        0.0024,
+        s * 0.072 * t,
+        1.16 - 0.028 * t,
+        -0.141 + 0.035 * t * t,
+        0.0025,
+        0.0025,
+        0.0025,
         gold,
       );
     }
   }
-  flower(0, 1.284, -0.095, 0.012, true);
-  bead(0, 1.265, -0.108, 0.005, 0.011, 0.005, jade);
-  brooch.add(assemble());
-  const belt = mount(vrm, "spine", new T.Group());
-  for (const s of [-1, 1]) {
-    bead(s * 0.024, 1.122, -0.132, 0.009, 0.027, 0.006, gold, -s * 1.13);
-    bead(s * 0.024, 1.122, -0.135, 0.006, 0.023, 0.006, white, -s * 1.13);
-    bead(s * 0.014, 1.078, -0.149, 0.002, 0.036, 0.002, gold, s * 0.19);
-    bead(s * 0.02, 1.039, -0.15, 0.006, 0.011, 0.006, jade);
+  for (let j = 0; j < 7; j++)
+    bead(
+      0,
+      1.19 + 0.008 * j,
+      -0.146 + 0.0003 * j,
+      0.002,
+      0.002,
+      0.002,
+      j % 2 ? gold : white,
+    );
+  bead(0, 1.242, -0.14, 0.005, 0.009, 0.004, gold);
+  flower(0, 1.16, -0.15, 0.015, false);
+  bead(0, 1.139, -0.148, 0.006, 0.011, 0.005, jade);
+  clasp.add(assemble());
+  const waist = mount(vrm, "spine", new T.Group());
+  for (let j = 0; j < 8; j++) {
+    bead(
+      0,
+      1.122 - j * 0.009,
+      -0.132,
+      0.002,
+      0.002,
+      0.002,
+      j % 2 ? gold : white,
+    );
   }
-  bead(0, 1.119, -0.135, 0.023, 0.023, 0.008, gold);
-  bead(0, 1.119, -0.14, 0.018, 0.018, 0.008, jade);
-  flower(0, 1.12, -0.15, 0.012, false);
-  belt.add(assemble());
+  bead(0, 1.049, -0.136, 0.005, 0.01, 0.004, gold);
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 3; j++) {
+      const a = s * (0.64 + j * 0.53);
+      const x = s * (0.088 - 0.015 * Math.sin(a * s));
+      const y = 1.033 + 0.019 * Math.cos(a);
+      bead(x, y, -0.107, 0.005, 0.023, 0.004, gold, a);
+      bead(x, y, -0.109, 0.003, 0.019, 0.003, white, a);
+    }
+  }
+  waist.add(assemble());
 }
 
 export function snow(vrm) {
@@ -373,21 +394,27 @@ export function snow(vrm) {
     if (m.name.includes("_HAIR_02"))
       fabric(m, "col=mix(vec3(.74,.29,.41),vec3(1.,.77,.74),col.r);");
     if (m.name.includes("Tops")) fabric(m, robe);
-    if (m.name.includes("Body_00_SKIN")) hosiery(m, "matte");
+    if (m.name.includes("Body_00_SKIN")) hosiery(m, "pearl");
     if (m.name.includes("Shoes"))
       fabric(
         m,
         `float heel=fit.y-.09*fit.z;
     float edge=fit.y+.65*abs(abs(fit.x)-.055);
     vec3 shoe=vec3(.923,.976,1.);
-    if(heel<.033||edge>.142)shoe=vec3(.118,.276,.341);
-    if(abs(edge-.142)<.004||abs(heel-.033)<.003||fit.y>.164)shoe=vec3(.97,.62,.18);
+    if(heel<.033||edge>.142)shoe=vec3(.548,.607,.817);
+    if(abs(edge-.142)<.004||abs(heel-.033)<.003||fit.y>.164)shoe=vec3(.92,.743,.505);
     col=shoe*(.69+.33*abs(normal.z));`,
       );
   }
   jewels(vrm);
   const anchor = mount(vrm, "hips", new T.Group());
   const drape = silkSkirt(anchor);
+  const veils = [-1, 1].map((side) =>
+    sleeveVeil(
+      mount(vrm, side < 0 ? "leftUpperArm" : "rightUpperArm", new T.Group()),
+      side,
+    ),
+  );
   const tail = new T.Bone();
   tail.name = "SnowTail";
   tail.position.set(0, 0.987, 0.078);
@@ -407,6 +434,7 @@ export function snow(vrm) {
   );
   return (t, sit, mode, step) => {
     drape(sit, step, t);
+    for (const veil of veils) veil(sit, t);
     // Keep the tip within the group portrait and below the dialogue crop.
     const turn = mode === "team" ? 0.68 : 0.02;
     const lower = mode === "talk" ? 0.3 * (1 - sit) : 0;

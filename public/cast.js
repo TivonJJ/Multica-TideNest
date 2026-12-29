@@ -1,3 +1,4 @@
+import { characters, characterProfile, hash } from "./characters.js";
 // Version 1. Keep palette order stable so established members keep their looks.
 export const founders = [
   [
@@ -76,6 +77,10 @@ const portraitFaces = [
   ["peach", "crescent"],
 ];
 export const labels = {
+  long: "长直发",
+  clip: "蝴蝶发夹",
+  headband: "白色发带",
+  fox: "狐耳花簪",
   peach: "团子脸",
   heart: "心形脸",
   oval: "鹅蛋脸",
@@ -101,13 +106,7 @@ export const labels = {
   headset: "耳麦",
   studs: "耳钉",
 };
-function hash(text) {
-  let n = 2166136261;
-  for (const c of text) n = Math.imul(n ^ c.codePointAt(0), 16777619);
-  n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
-  n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
-  return (n ^ (n >>> 16)) >>> 0;
-}
+
 export function appearance({ id, portrait }) {
   const seed = hash(id);
   if (Number.isInteger(portrait) && founders[portrait]) {
@@ -171,11 +170,19 @@ export const choices = {
   ...Object.fromEntries(
     slots.map((slot, i) => [
       slot,
-      [...new Set([...wardrobe[slot], ...founders.map((p) => p[i + 1])])],
+      [
+        ...new Set([
+          ...wardrobe[slot],
+          ...founders.map((p) => p[i + 1]),
+          ...Object.values(characters).map((c) => c.style[slot]),
+        ]),
+      ],
     ]),
   ),
 };
 export function compatible(cut, item) {
+  if (item === "fox") return cut === "twins";
+  if (item === "clip" || item === "headband") return cut === "long";
   if (["bun", "twins"].includes(cut))
     return !["beret", "phones", "headset", "straw"].includes(item);
   return item !== "bows";
@@ -210,6 +217,8 @@ export function defaultStyle(agent) {
       accent: 0xff9531,
       accessory: "straw",
     };
+  const profile = characterProfile(agent);
+  if (profile) return { ...profile.style };
   const { seed, ...style } = appearance(agent);
   return style;
 }

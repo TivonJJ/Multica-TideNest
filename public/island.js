@@ -139,7 +139,26 @@ export function figure(p, id, style, portrait = false) {
   const loose = jacket || hoodie,
     hem = loose ? 0.247 : 0.205;
   const swim = outfit === "swim";
-  const skirt = bib && accessory === "beret";
+  const fittedSkirt =
+    (shirt && accessory === "clip") || (suit && cut === "bun");
+  const skirt =
+    fittedSkirt ||
+    (bib && ["beret", "fox", "bows", "headband"].includes(accessory));
+  const legColor = fittedSkirt
+    ? 0x302a39
+    : skirt
+      ? accessory === "fox" || accessory === "headband"
+        ? 0xf5eeed
+        : tone
+      : pants;
+  if (fittedSkirt) {
+    tailor(spine, pants, [
+      [-0.206, 0.297, 0.219, 0, 0.048],
+      [-0.186, 0.302, 0.22, 0, 0.048],
+      [0.012, 0.236, 0.198],
+      [0.043, 0.226, 0.198],
+    ]);
+  }
   const warm = 0xf6c381;
   const coat = tailor(spine, cloth, [
     [loose ? -0.057 : -0.014, 0.001],
@@ -306,6 +325,69 @@ export function figure(p, id, style, portrait = false) {
   if (accessory === "straw") hatHair(locks, hair, cut);
   else sculptHair(locks, hair, cut);
   if (cut === "bun") oval(head, hair, 0, 0.492, 0.143, 0.438, 0.367, 0.4);
+  if (accessory === "headband") {
+    const bow = mesh(head, band, accent, 0, 0.106, -0.089, 0.852, 0.79, 2.3);
+    bow.rotation.x = -0.29;
+  }
+  if (accessory === "clip" || accessory === "headband") {
+    const pin = group(head, -0.327, 0.28, -0.313);
+    pin.rotation.z = 0.32;
+    for (const side of [-1, 1]) {
+      oval(pin, accent, side * 0.059, 0, 0, 0.13, 0.12, 0.065).rotation.z =
+        side * 0.46;
+      oval(
+        pin,
+        accent,
+        side * 0.033,
+        -0.06,
+        0.005,
+        0.04,
+        0.122,
+        0.032,
+      ).rotation.z = side * 0.35;
+    }
+    oval(pin, warm, 0, 0, -0.034, 0.045, 0.045, 0.04);
+  }
+  if (accessory === "fox") {
+    for (const side of [-1, 1]) {
+      const ear = group(head, side * 0.258, 0.318, 0.035);
+      ear.rotation.z = -side * 0.37;
+      tailor(ear, hair, [
+        [0, 0.148, 0.125],
+        [0.12, 0.122, 0.088],
+        [0.21, 0.072, 0.05],
+        [0.31, 0.008, 0.008],
+      ]);
+      oval(ear, accent, 0, 0.129, -0.069, 0.114, 0.23, 0.045);
+      const flower = group(head, side * 0.396, 0.23, -0.151);
+      for (let j = 0; j < 5; j++) {
+        const a = j * Math.PI * 0.4;
+        oval(
+          flower,
+          accent,
+          0.046 * Math.sin(a),
+          0.046 * Math.cos(a),
+          0,
+          0.074,
+          0.074,
+          0.063,
+        );
+      }
+      oval(flower, warm, 0, 0, -0.024, 0.055, 0.055, 0.051);
+    }
+    strand(
+      spine,
+      hair,
+      [
+        [0, 0.036, 0.124],
+        [0.248, 0.052, 0.406],
+        [0.461, 0.173, 0.505],
+        [0.453, 0.362, 0.443],
+        [0.384, 0.491, 0.432],
+      ],
+      0.155,
+    );
+  }
   if (accessory === "beret") {
     const hat = group(head, 0, 0.403, 0.008);
     hat.rotation.z = -0.237;
@@ -417,9 +499,9 @@ export function figure(p, id, style, portrait = false) {
             [0.013, width * 0.998, width * 1.167, 0, 0.015, 0.81],
             [0.071, 0.001],
           ];
-      tailor(hip, skirt ? tone : pants, lower);
+      tailor(hip, legColor, lower);
     } else
-      tailor(hip, skirt ? tone : pants, [
+      tailor(hip, legColor, [
         [-0.42, 0.001],
         [-0.381, width * 0.86, width * 0.97],
         [-0.334, width * 0.97, width * 1.04, 0, 0.04],
@@ -440,7 +522,7 @@ export function figure(p, id, style, portrait = false) {
     if (swim) {
       oval(knee, tone, 0, -0.163, 0, 0.184, 0.48, 0.186);
     } else if (!portrait)
-      tailor(knee, skirt ? tone : pants, [
+      tailor(knee, legColor, [
         [-0.291, 0.01],
         [-0.276, cuff * 0.914, cuff * 0.94],
         [-0.233, cuff, cuff, 0, 0.018],
@@ -459,7 +541,17 @@ export function figure(p, id, style, portrait = false) {
         [-0.23, cuff + 0.01, cuff + 0.014],
         [-0.221, cuff * 0.94, cuff * 0.94],
       ]);
-    if (!swim) oval(knee, ivory, 0, -0.309, 0, 0.162, 0.265, 0.179);
+    if (!swim)
+      oval(
+        knee,
+        fittedSkirt ? legColor : ivory,
+        0,
+        -0.309,
+        0,
+        0.162,
+        0.265,
+        0.179,
+      );
     const ankle = group(knee, 0, -0.36, 0);
     if (swim) {
       oval(ankle, tone, 0, 0.008, -0.049, 0.186, 0.141, 0.292);

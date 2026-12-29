@@ -2,37 +2,10 @@ import { hairMotion } from "./cast-hair.js";
 // Only loaded for the alternative character style. Each member keeps their
 // own skeleton, while the geometry, shader programs and texture maps are shared.
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { appearance } from "./cast.js";
 import { models, loadCast } from "./cast-rig.js";
 
 const names = Object.keys(models);
 const neutral = { x: 0, y: 0 };
-// Start at the member's preferred slot, then spread new assignments across
-// the least used slots. Retain them when the view, seat or workload changes.
-const assigned = new Map();
-function distribute(roster) {
-  const counts = names.map(() => 0);
-  for (const a of roster) if (assigned.has(a.id)) counts[assigned.get(a.id)]++;
-  for (const a of roster) {
-    if (assigned.has(a.id)) continue;
-    // Keep existing members’ first six assignments when adding Jin.
-    const originalCount = names.indexOf("jin");
-    let i = appearance(a).seed % originalCount;
-    const preferred = i;
-    const min = Math.min(...counts);
-    // Preserve the original collision order before using a new slot.
-    while (counts[i] > min) {
-      i = (i + 1) % originalCount;
-      if (i === preferred) {
-        i = counts.indexOf(min, originalCount);
-        break;
-      }
-    }
-    assigned.set(a.id, i);
-    counts[i]++;
-  }
-}
-
 function attach(v, template) {
   const root = clone(template.root);
   const bones = [],
@@ -94,20 +67,19 @@ function attach(v, template) {
 
 export async function createCast() {
   const results = await Promise.allSettled(names.map(loadCast));
-  const templates = results.map((r) => r.value);
+  const templates = new Map(results.map((r, i) => [names[i], r.value]));
   const members = new Set();
   function dispose() {
     for (const v of members) v.cast.dispose();
     members.clear();
-    for (const template of templates) template?.dispose();
+    for (const template of templates.values()) template?.dispose();
   }
   const failed = results.find((r) => r.status === "rejected");
   if (failed) {
     dispose();
     throw failed.reason;
   }
-  function sync(actors, roster) {
-    distribute(roster);
+  function sync(actors) {
     for (const v of members)
       if (!actors.includes(v)) {
         v.cast.dispose();
@@ -115,10 +87,7 @@ export async function createCast() {
       }
     for (const v of actors)
       if (!members.has(v)) {
-        attach(
-          v,
-          templates[assigned.get(v.agent.id) ?? v.seed % templates.length],
-        );
+        attach(v, templates.get(v.agent.characterId));
         members.add(v);
       }
   }

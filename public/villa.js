@@ -1,3 +1,4 @@
+import { characterRegistry, characterProfile } from "./characters.js";
 import { teamRooms, teamSpace } from "./team-space.js";
 import { icon, settings } from "./coastal-ui.js";
 import { ground } from "./bay.js";
@@ -30,6 +31,8 @@ import {
   choices,
   compatible,
 } from "./cast.js";
+
+const bindCharacters = characterRegistry();
 
 const $ = (id) => document.getElementById(id);
 const host = $("viewport");
@@ -403,10 +406,7 @@ function refreshCast() {
     return;
   }
   if (alternative) {
-    alternative.sync(
-      closeUp.remote ? [...actors, closeUp.remote] : actors,
-      roster(),
-    );
+    alternative.sync(closeUp.remote ? [...actors, closeUp.remote] : actors);
     changed("vrm", "已启用二次元造型");
     return;
   }
@@ -813,9 +813,11 @@ function controls() {
   for (const b of $("presets").children) b.disabled = busy;
   $("save").disabled = busy || !dirty;
   $("reset").disabled = busy;
+  const profile = characterProfile(active);
   $("message").textContent = active.trial
     ? "模拟成员 · 仅本页有效"
-    : (dirty ? "待保存 · " : "") +
+    : (profile ? profile.name + " · " : "") +
+      (dirty ? "待保存 · " : "") +
       (active.localWardrobe ? "保存在本机沙盒" : "保存在此浏览器");
 }
 function edit(revert = false) {
@@ -883,6 +885,7 @@ $("add").onclick = () => {
     localWardrobe: true,
   };
   examples.push(a);
+  bindCharacters(roster());
   select(a);
 };
 $("clear").onclick = () => {
@@ -977,6 +980,7 @@ events.onmessage = (e) => {
       (a, b) =>
         (a.portrait ?? 6) - (b.portrait ?? 6) || a.id.localeCompare(b.id),
     );
+  bindCharacters(roster());
   scope = data.sandbox ? "atm-sandbox" : data.demo ? "演示" : "当前工作区";
   stale = data.stale;
   connected = true;

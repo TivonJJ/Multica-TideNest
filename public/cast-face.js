@@ -32,9 +32,9 @@ const faces = {
     eye: 1479,
     lip: 1421,
     chin: 1389,
-    cheek: 0.032,
-    tilt: 1.5,
-    opening: 1.04,
+    cheek: 0.131,
+    tilt: 4.4,
+    opening: 0.83,
     smile: 1.2,
     width: 1.03,
     blush: 0.15,
@@ -54,15 +54,16 @@ const faces = {
     rouge: 0.38,
     iris: ["24333b", "35877a", "f0d987"],
   },
+  // Original Yuki contours, on the landmarks of Rui’s own mesh.
   rui: {
     eye: 1476,
     lip: 1416,
     chin: 1383,
-    cheek: 0.071,
-    tilt: 0.78,
-    opening: 0.95,
-    smile: 2.25,
-    width: 1.04,
+    cheek: 0.032,
+    tilt: 1.5,
+    opening: 1.04,
+    smile: 1.2,
+    width: 1.03,
     blush: 0.159,
     rouge: 0.355,
     iris: ["292036", "9d5541", "ffd77d"],
@@ -79,6 +80,19 @@ const faces = {
     blush: 0.105,
     rouge: 0.34,
     iris: ["24203c", "38708d", "76f9e4"],
+  },
+  heng: {
+    eye: 1601,
+    lip: 1536,
+    chin: 1496,
+    cheek: 0.082,
+    tilt: 2.64,
+    opening: 0.89,
+    smile: 1.32,
+    width: 1.09,
+    blush: 0.064,
+    rouge: 0.14,
+    iris: ["152b32", "327674", "b1eec7"],
   },
   lan: {
     eye: 1601,
@@ -113,14 +127,14 @@ function sculpt(x, y, z, p) {
     eye * ((p.opening - 1) * (y - p.eye) + (p.tilt * (a - 37)) / 24) +
     mouth * (1 + p.smile * Math.min(a / 16, 1) ** 2) +
     chin * (2.55 * bell(x / 16) - 1.2 * bell((a - 21) / 17));
-  if (p === faces.rui) {
-    // Round the transition from the lower cheek into the chin without
-    // displacing the corner of the smile.
-    const curve = bell((y - p.chin - 15) / 19) * front;
+  if (p === faces.yuki) {
+    // Taper towards the chin without drawing the corners of the mouth in.
+    const jaw = Math.min(1, Math.max(0, (p.eye - 12 - y) / 78)) * front;
+    const taper = bell((y - p.chin - 14) / 22) * Math.min(1, a / 34) * front;
     return [
-      (x + dx + 0.047 * x * curve) * 0.001,
-      (y + dy - 1.8 * curve * bell(x / 36)) * 0.001,
-      (z + 4.5 * nose - curve) * 0.001,
+      (x + dx - 4.3 * Math.sign(x) * taper) * 0.001,
+      (y + dy - 6.2 * jaw - 3.6 * chin * bell(x / 18)) * 0.001,
+      (z + 4.5 * nose - 2.8 * jaw) * 0.001,
     ];
   }
   if (p === faces.jin) {

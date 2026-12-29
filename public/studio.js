@@ -1,3 +1,4 @@
+import { characterRegistry } from "./characters.js";
 import { nameDisplay } from "./name-display.js";
 import { currentStyle } from "./cast.js";
 import {
@@ -19,6 +20,8 @@ import {
   animate,
   lightStatus,
 } from "./island.js";
+
+const bindCharacters = characterRegistry();
 const V = T.Vector3;
 export function createOffice(host, { onSelect }) {
   const scene = new T.Scene(),
@@ -260,6 +263,14 @@ export function createOffice(host, { onSelect }) {
   new ResizeObserver(resize).observe(host);
   function update(data, events = []) {
     dirty = true;
+    bindCharacters(
+      data.agents
+        .slice()
+        .sort(
+          (a, b) =>
+            (a.portrait ?? 6) - (b.portrait ?? 6) || a.id.localeCompare(b.id),
+        ),
+    );
     const all = data.agents.filter(
       (a) =>
         grouping?.mode !== "um" ||
