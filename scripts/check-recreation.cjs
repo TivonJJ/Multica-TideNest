@@ -59,6 +59,7 @@ const path = require("node:path");
     await p.goto(url + "/villa.html");
     await p.waitForSelector("#viewport[data-view=one]");
     await p.keyboard.press("i");
+    await p.keyboard.press("Tab");
     const shot = async (name) => {
       await p.waitForTimeout(420);
       if (process.env.SHOTS)

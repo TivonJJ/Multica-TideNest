@@ -36,6 +36,7 @@ export function briefings({
   pause,
   redraw,
   locate,
+  portrait,
   ping,
   available,
 }) {
@@ -197,8 +198,12 @@ export function briefings({
       fresh[0];
     toastKey = messageKey(item);
     toast.hidden = false;
-    toast.textContent =
-      kinds[item.status] + " · " + item.name + "　" + item.title;
+    const heading = document.createElement("strong"),
+      detail = document.createElement("span");
+    heading.textContent = kinds[item.status] + " · " + item.name;
+    detail.textContent = item.title;
+    toast.replaceChildren(heading, detail);
+    portrait(toast, item);
     toast.onclick = () => {
       const current = messages
         .list("unread")

@@ -109,6 +109,9 @@
             <button id="resume"></button>
             <button id="stay">退出漫游</button>
           </section>
+          <small id="lockTip" hidden role="status"
+            >Esc 释放鼠标　L 切换　I 退出漫游</small
+          >
           <div id="reticle" aria-hidden="true"></div>
 
           <div id="chat" role="group" aria-label="动作轮盘" hidden>
@@ -182,7 +185,7 @@
               >WASD 移动 · Shift 跑 · 空格跳<br />长按 E 轮盘 · F 使用 · R
               收放<br />
               <span id="lookHint" role="status"
-                >拖动环视或单击锁定鼠标</span
+                >L 切换鼠标 · Esc 释放鼠标</span
               ></small
             >
           </div>
@@ -249,16 +252,30 @@
     <dialog class="sheet" id="invite" aria-label="召集会议">
       <form method="dialog"><button class="shut">关闭 ×</button></form>
       <h2>海景会议室</h2>
-      <input
+      <label for="agenda">会议议题</label>
+      <textarea
         id="agenda"
-        placeholder="这次想和大家讨论什么？"
-        maxlength="88"
-        aria-label="议题"
-      />
-      <p id="guestCount"></p>
-      <div id="guests"></div>
+        rows="3"
+        maxlength="240"
+        autofocus
+        placeholder="这次想和大家讨论什么？&#10;可分行填写背景、问题和预期结果。"
+      ></textarea>
+      <details id="guestPicker">
+        <summary>
+          <strong>参会成员</strong><span id="guestCount" role="status"></span>
+        </summary>
+        <input
+          id="guestSearch"
+          type="search"
+          aria-label="搜索当前分组成员"
+          placeholder="搜索当前分组成员"
+        />
+        <div id="guests"></div>
+        <small id="guestEmpty" hidden>没有匹配的成员</small>
+      </details>
+      <div id="guestChips" aria-label="已选成员"></div>
       <button class="primary" id="begin">召集到会议桌</button>
-      <small>本地排练，暂时借用六个席位。会后恢复原有会议安排。</small>
+      <small>本地排练 · 最多 6 人，会后恢复原有安排。</small>
       <pre id="lastMinutes" hidden></pre>
     </dialog>
     <dialog id="roundtable" aria-label="海景会议">

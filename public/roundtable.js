@@ -48,6 +48,18 @@ export function roundtable({
         session?.agents.includes(v.agent.id) && v.agent.state !== "offline",
     );
   const current = () => guests().find((v) => v.agent.id === speaker);
+  const picker = $("guestPicker"),
+    search = $("guestSearch");
+  search.oninput = () => {
+    const term = search.value.trim().toLowerCase();
+    for (const row of $("guests").children)
+      row.hidden = !row.textContent.toLowerCase().includes(term);
+    $("guestEmpty").hidden = !!$("guests").querySelector("label:not([hidden])");
+    $("guests").scrollTop = 0;
+  };
+  picker.ontoggle = () => {
+    if (picker.open) search.focus({ preventScroll: true });
+  };
   function launch() {
     prepare();
     const entries = actors().filter(
@@ -65,6 +77,9 @@ export function roundtable({
         return l;
       }),
     );
+    picker.open = false;
+    search.value = "";
+    search.oninput();
     $("lastMinutes").hidden = !archive;
     $("lastMinutes").textContent = archive;
     validate();
@@ -74,6 +89,23 @@ export function roundtable({
     Array.from($("guests").querySelectorAll(":checked"), (el) => el.value);
   function validate() {
     const ids = checked();
+    const chips = [];
+    for (const input of $("guests").querySelectorAll("input")) {
+      input.disabled = !input.checked && ids.length >= 6;
+      if (!input.checked) continue;
+      const name = input.parentElement.textContent;
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.setAttribute("aria-label", "移除 " + name);
+      chip.textContent = name + " ×";
+      chip.onclick = () => {
+        input.checked = false;
+        validate();
+        picker.querySelector("summary").focus();
+      };
+      chips.push(chip);
+    }
+    $("guestChips").replaceChildren(...chips);
     $("begin").disabled =
       !available() ||
       !topic.value.trim() ||
@@ -86,7 +118,7 @@ export function roundtable({
           ),
       );
     $("guestCount").textContent = available()
-      ? "当前分组 · 已选 " + ids.length + " / 6"
+      ? (ids.length === 6 ? "已满 " : "已选 ") + ids.length + " / 6"
       : "快照不可用";
   }
   function record(text) {

@@ -83,6 +83,7 @@ const path = require("node:path");
     await p.keyboard.press("Escape");
     await p.selectOption("#members", { index: 19 });
     await p.click("#walk");
+    await p.keyboard.press("Tab");
     await p.click("#route");
     await p.click("#visit");
     await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });

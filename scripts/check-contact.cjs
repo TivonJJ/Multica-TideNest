@@ -296,6 +296,7 @@ window.fixture = {
     assert.ok(!(await p.isVisible("#talk")));
     await p.mouse.dblclick(260, 610);
     await p.click("#walk");
+    await p.keyboard.press("Tab");
     await p.click("#walkNames");
     await p.waitForSelector("#names", { state: "hidden" });
     await p.click("#leave");

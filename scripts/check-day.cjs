@@ -110,6 +110,7 @@ const path = require("node:path");
     await p.keyboard.press("Escape");
     await shot("night");
     await p.click("#walk");
+    await p.keyboard.press("Tab");
     const go = async (stop) => {
       await p.click("#route");
       await p.click('[data-stop="' + stop + '"]');
@@ -123,7 +124,7 @@ const path = require("node:path");
       () => document.querySelector("#location").textContent === "潮汐湾沙滩",
     );
     await shot("moon");
-    await p.waitForSelector("#bayNotice");
+    await p.waitForSelector("#bayNotice .noticeFace[data-mood=worried]");
     if (process.env.ANIMATE)
       await p.waitForSelector("#arrived:visible", { timeout: 36000 });
     await shot("report");
@@ -160,10 +161,20 @@ const path = require("node:path");
     await p.selectOption("#weather", "clear");
     await p.keyboard.press("Escape");
     await p.click("#gather");
-    await p.fill("#agenda", "潮汐湾开放日 · 验收与分工");
-    for (let i = 3; i < 7; i++) await p.locator("#guests input").nth(i).check();
-    assert.ok(await p.isDisabled("#begin"));
-    await p.locator("#guests input").last().uncheck();
+    await p.fill("#agenda", "潮汐湾开放日\n验收与分工");
+    assert.ok(await p.isHidden("#guestSearch"));
+    assert.equal(await p.locator("#guestChips button").count(), 3);
+    await shot("invite");
+    await p.click("#guestPicker summary");
+    await p.fill("#guestSearch", "小夏");
+    assert.equal(await p.locator("#guests label:visible").count(), 1);
+    await p.fill("#guestSearch", "");
+    assert.ok(await p.isHidden("#guestEmpty"));
+    for (let i = 3; i < 6; i++) await p.locator("#guests input").nth(i).check();
+    assert.ok(await p.locator("#guests input").nth(6).isDisabled());
+    assert.ok(await p.isEnabled("#begin"));
+    await shot("guests");
+    await p.click("#guestPicker summary");
     await p.click("#begin");
     await p.waitForSelector("#conferenceStatus:text('已入座 6/6')", {
       timeout: 50000,

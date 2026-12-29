@@ -35,6 +35,19 @@ const path = require("node:path");
     await wait("house");
     await p.click("#walk");
     await wait("walk");
+    const pointer = (locked) =>
+      p.waitForFunction(
+        (value) => !!document.pointerLockElement === value,
+        locked,
+      );
+    await pointer(true);
+    await p.keyboard.press("Escape");
+    await pointer(false);
+    await wait("walk");
+    await p.keyboard.press("l");
+    await pointer(true);
+    await p.keyboard.press("l");
+    await pointer(false);
     const shot = async (name) => {
       if (process.env.SHOTS)
         await p.screenshot({
@@ -95,6 +108,7 @@ const path = require("node:path");
     await wait("face");
     await p.keyboard.press("i");
     await wait("walk");
+    await p.keyboard.press("Tab");
     await p.mouse.move(350, 260);
     await p.mouse.down();
     await p.mouse.move(445, 275, { steps: 4 });
@@ -140,6 +154,9 @@ const path = require("node:path");
       await p.keyboard.up("e");
       assert.ok(await p.evaluate(() => !!document.pointerLockElement));
       await p.evaluate(() => document.exitPointerLock());
+      await pointer(false);
+      await wait("walk");
+      await p.click("#leave");
       console.log("指针锁定及释放检查通过");
     } else {
       console.log("当前环境未锁定指针，验证拖动环视");

@@ -54,6 +54,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.equal(await p.inputValue("#recipient"), other);
     await p.click("#talkClose");
     await p.click("#walk");
+    await p.keyboard.press("Tab");
     await p.waitForSelector("#viewport.walking");
     assert.ok(await p.isHidden("#villaTools"));
     await p.click("#leave");

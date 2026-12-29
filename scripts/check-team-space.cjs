@@ -102,6 +102,7 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.equal(await p.inputValue("#draftMessage"), "保留之前的草稿");
     await p.click("#talkClose");
     await p.keyboard.press("i");
+    await p.keyboard.press("Tab");
     await p.waitForSelector("#viewport.walking");
     for (const [stop, id] of [
       ["whiteboard", "whiteboard"],

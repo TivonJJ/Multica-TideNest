@@ -41,7 +41,7 @@ export function bayMonitor() {
 }
 
 const $ = (id) => document.getElementById(id);
-export function bayNotices(scene, camera, actors, audio, onDemo) {
+export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
   const read = bayMonitor(),
     card = $("bayNotice"),
     panel = $("inspection");
@@ -79,6 +79,7 @@ export function bayNotices(scene, camera, actors, audio, onDemo) {
       item.name +
       " · " +
       (item.done ? "任务完成" : names[item.kind]);
+    portrait(card, item);
     audio.notify(item.kind);
   }
   function simulate() {
