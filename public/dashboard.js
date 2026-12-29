@@ -2,6 +2,7 @@ import { alerts } from "./alerts.js";
 const notifyEvents = alerts();
 import { dashboard, success, failure } from "./metrics.js";
 const $ = (id) => document.getElementById(id);
+$("villa").onclick = () => { location.href = "/villa.html"; };
 const esc = (x) =>
   String(x ?? "").replace(
     /[&<>"']/g,
@@ -230,6 +231,7 @@ function detail(r) {
   d.innerHTML = `<button id="close">关闭 ×</button>${badge(r)}<h2>${esc(title(r))}</h2><p>负责人　${esc(name(r))}</p><p>${esc(r.now ?? "")}</p>
  ${r.nextRunAt ? "下次触发 " + date(r.nextRunAt) : ""}
  <button id="locate" ${person(r) ? "" : "disabled"}>${person(r) ? "在办公室定位" : "未关联成员，无法定位"}</button>
+ ${person(r) ? '<button id="customize">设置形象</button>' : ""}
  <h3>最近事件</h3>${events.map(([t, s]) => `<p>${date(t)}　${s}</p>`).join("") || "暂无时间记录"}
  <h3>关联执行</h3>${related.map((x) => `<p>${badge(x)}　${date(when(x))}<br><small>${esc(x.id)}</small></p>`).join("") || "暂无记录"}<h3>交付链接</h3>未关联`;
   if (!d.open) {
@@ -237,6 +239,9 @@ function detail(r) {
     $("close").focus({ preventScroll: true });
   }
   $("close").onclick = closeDetail;
+  if ($("customize")) $("customize").onclick = () => {
+    location.href = "/villa.html#" + encodeURIComponent(r.agentId);
+  };
   $("locate").onclick = () => {
     if (tab() === "3d") {
       office?.focus(r.agentId);

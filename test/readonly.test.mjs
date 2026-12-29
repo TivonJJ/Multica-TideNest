@@ -15,6 +15,7 @@ import {
   records,
   redact,
 } from "../readonly.mjs";
+import { defaultStyle } from "../public/cast.js";
 import { hashPassword } from "../actions.mjs";
 
 test("沙盒只接受唯一、完整的名称或 slug 和安全标识", () => {
@@ -138,7 +139,8 @@ test(
       { mode: 0o700 },
     );
     const password = "fixture-" + Date.now();
-    const child = spawn(process.execPath, ["server.mjs"], {
+    const child = spawn(process.execPath, [join(process.cwd(), "server.mjs")], {
+      cwd: dir,
       env: {
         HOME: dir,
         PATH: process.env.PATH,
@@ -149,6 +151,7 @@ test(
         MULTICA_PROFILE: "fixture",
         MULTICA_WORKSPACE_ID: "test",
         ATM_SANDBOX: "1",
+        ATM_VILLA_PRESETS: "1",
         SESSION_SECRET: password,
         ADMIN_PASSWORD_HASH: hashPassword(password),
         ACK_FILE: join(dir, "acks"),
@@ -185,6 +188,23 @@ test(
     assert.equal(first.recent.length, 1);
     assert.equal(first.agents[0].work.length, 1);
     assert.equal(first.agents[0].work[0].startedAt, null);
+    const style = defaultStyle({ id: "a", portrait: 1 });
+    const save = (auth, origin, look) =>
+      fetch(base + "local-portrait", {
+        method: "PUT",
+        headers: { ...auth, origin, "content-type": "application/json" },
+        body: JSON.stringify({ id: "a", style: look }),
+      });
+    const origin = new URL(base).origin;
+    assert.equal((await save({}, origin, style)).status, 401);
+    assert.equal(
+      (await save(headers, "https://example.org", style)).status,
+      403,
+    );
+    assert.equal((await save(headers, origin, style)).status, 204);
+    const saved = await poll((x) => x.agents[0].style);
+    assert.deepEqual(saved.agents[0].style, style);
+    assert.equal((await save(headers, origin, null)).status, 204);
     const stream = await fetch(base + "events", { headers });
     const input = stream.body.getReader();
     let text = "";

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>形象工作室 · ATM</title>
+    <link rel="icon" href="/brand/logo.svg" />
+    <link rel="stylesheet" href="/villa.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/three/build/three.module.js",
+          "three/addons/": "/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <a href="/#v=3d">← 办公室</a><strong>ATM　/　形象工作室</strong
+      ><span id="connection" role="status">连接中…</span>
+    </header>
+    <main>
+      <section id="viewport">
+        <nav aria-label="视角">
+          <button data-view="one" aria-pressed="true">单人</button
+          ><button data-view="team">团队合影</button
+          ><button data-view="house">别墅预览</button>
+        </nav>
+        <div class="caption">
+          <strong id="title"></strong
+          ><small id="tip">按住拖动旋转 · 双击复位</small>
+        </div>
+      </section>
+      <aside>
+        <div class="row">
+          <label for="members">成员</label
+          ><select id="members"></select>
+        </div>
+        <div class="row" id="trial">
+          <button id="add">＋ 试增成员</button
+          ><button id="clear" hidden>移除模拟成员</button>
+        </div>
+        <form id="editor" hidden>
+          <fieldset>
+            <legend>套用造型</legend>
+            <div id="presets"></div>
+          </fieldset>
+          <div id="options"></div>
+          <footer>
+            <small id="message" role="status"></small>
+            <div class="row">
+              <button type="button" id="reset">恢复默认</button
+              ><button type="submit" id="save">保存形象</button>
+            </div>
+          </footer>
+        </form>
+      </aside>
+    </main>
+    <script src="/villa.js" type="module"></script>
+  </body>
+</html>
