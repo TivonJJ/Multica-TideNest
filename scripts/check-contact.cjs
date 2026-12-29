@@ -1,0 +1,222 @@
+// Exercise the live composer with a synthetic server only. Never send a message.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const path = require("node:path");
+(async () => {
+  const browser = await chromium.launch({
+    headless: process.env.HEADED !== "1",
+    args: ["--mute-audio"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 1366, height: 820 },
+      reducedMotion: "reduce",
+    });
+    const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
+    assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
+    p.setDefaultTimeout(10500);
+    const errors = [],
+      sent = [];
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    await p.addInitScript(() => {
+      window.EventSource = class {
+        constructor() {
+          window.feed = this;
+        }
+      };
+      window.sounds = [];
+      HTMLMediaElement.prototype.play = async function () {
+        window.sounds.push(this.src.split("/").pop());
+      };
+    });
+    await p.route("**/api/sandbox-chat", async (r) => {
+      const body = r.request().postDataJSON();
+      if (body.op === "send") sent.push(body);
+      await r.fulfill({
+        json:
+          body.op === "issue"
+            ? { description: "海报需要确认交付规格，等待负责人决定。" }
+            : body.op === "history"
+              ? {
+                  active: !!sent.length,
+                  messages: sent.length
+                    ? [{ role: "assistant", content: "模拟回复 · 收到" }]
+                    : [],
+                }
+              : { sent: true },
+      });
+    });
+    // Use real meshes with deterministic locations in the DEMO page only.
+    await p.route("**/villa.js", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body:
+          (await response.text()) +
+          `
+window.fixture = {
+  animal(kind){
+    for(const name of ["cat","dog","lizard"])scene.getObjectByName(name).visible=false;
+    const root=scene.getObjectByName(kind);
+    root.visible=true;
+    root.scale.setScalar(1);
+    root.position.set(0,0,5);
+    root.updateMatrixWorld(true);
+    const p=root.children[0].getWorldPosition(new T.Vector3()).project(camera);
+    const box=canvas.getBoundingClientRect();
+    return [box.left+(1+p.x)*box.width/2,box.top+(1-p.y)*box.height/2];
+  },
+  async sofa(){
+    const {breaks}=await import("./villa-life.js");
+    const v=actors[3],seat=breaks[1];
+    Object.assign(v.motion,{...seat,at:seat,goal:seat,stand:0});
+    animate(v,1,0);
+    camera.position.set(-9.24,1.58,6.62);
+    camera.lookAt(-12,1,4.89);
+    renderer.setAnimationLoop(null);
+    renderer.shadowMap.needsUpdate=true;
+    renderView(scene);
+  }
+};`,
+      });
+    });
+    await p.goto(url + "/villa.html");
+    await p.waitForFunction(() => window.feed?.onmessage);
+    const agents = ["乔", "澄", "林", "夏", "宁", "周", "悠", "安"].map(
+      (name, i) => ({
+        name,
+        id: "test-" + i,
+        portrait: i % 6,
+        state: i === 3 ? "blocked" : "idle",
+        blocked:
+          i === 3
+            ? [{ id: "issue3", identifier: "ATM-3", title: "确认宣传海报尺寸" }]
+            : [],
+        work: [],
+      }),
+    );
+    const feed = (chatEnabled) =>
+      p.evaluate(
+        (data) => window.feed.onmessage({ data: JSON.stringify(data) }),
+        { agents, chatEnabled, demo: !chatEnabled, sandbox: chatEnabled },
+      );
+    const shot = async (name) => {
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, "contact-" + name + ".png"),
+        });
+    };
+    await feed(false);
+    await p.click("[data-view=house]");
+    await p.waitForSelector("#names button.blocked");
+    await shot("office");
+    const badge = p.locator("#names button.blocked"),
+      box = await badge.boundingBox();
+    await badge.click();
+    await p.click("#askWhy");
+    assert.ok(await p.isDisabled("#sendMessage"));
+    assert.match(await p.inputValue("#draftMessage"), /阻塞/);
+    await shot("preview");
+    await p.click("#talkClose");
+    await p.uncheck("#showNames");
+    await p.waitForSelector("#names", { state: "hidden" });
+    await p.mouse.click(box.x + box.width / 2, box.y + box.height + 18);
+    await p.waitForSelector("#talk[open]");
+    assert.equal(await p.inputValue("#recipient"), "test-3");
+    await p.click("#talkClose");
+    await p.check("#showNames");
+    await feed(true);
+    await badge.click();
+    await p.waitForSelector('#issueInfo:text("交付规格")');
+    await p.click("#askWhy");
+    assert.equal(sent.length, 0);
+    await p.click("#sendMessage");
+    await p.waitForSelector('#transcript .assistant:has-text("模拟回复")');
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].agentId, "test-3");
+    assert.equal(sent[0].issueId, "issue3");
+    await p.selectOption("#recipient", "test-0");
+    await p.waitForSelector("#issueInfo", { state: "hidden" });
+    assert.equal(await p.inputValue("#draftMessage"), "");
+    await p.click("#talkClose");
+    const drag = async (button, y, dx) => {
+      await p.mouse.move(260, y);
+      await p.mouse.down({ button });
+      await p.mouse.move(260 + dx, y, { steps: 7 });
+      await p.mouse.up({ button });
+      await p.waitForTimeout(550);
+    };
+    await drag("left", 610, 360);
+    const positions = () =>
+      p
+        .locator("#names button")
+        .evaluateAll((rows) => rows.map((b) => b.getBoundingClientRect().x));
+    const a = await positions();
+    await drag("left", 610, 240);
+    const b = await positions();
+    assert.ok(
+      a.some((x, i) => Math.abs(x - b[i]) > 25),
+      JSON.stringify([a, b]),
+    );
+    await drag("right", 610, 64);
+    const c = await positions();
+    assert.ok(
+      c.some((x, i) => Math.abs(x - b[i]) > 25),
+      JSON.stringify([b, c]),
+    );
+    assert.ok(!(await p.isVisible("#talk")));
+    await p.mouse.dblclick(260, 610);
+    await p.click("#walk");
+    await p.click("#walkNames");
+    await p.waitForSelector("#names", { state: "hidden" });
+    await p.click("#leave");
+    await p.reload();
+    await p.waitForFunction(() => window.feed?.onmessage);
+    await feed(false);
+    assert.equal(await p.isChecked("#showNames"), false);
+    await p.click("[data-view=house]");
+    await p.waitForFunction(
+      () => document.querySelector("#viewport").dataset.count === "8",
+    );
+    await p.evaluate(
+      () =>
+        new Promise((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => r())),
+        ),
+    );
+    for (const [kind, cry] of Object.entries({
+      cat: "喵",
+      dog: "汪",
+      lizard: "咔嗒",
+    })) {
+      const [x, y] = await p.evaluate((k) => window.fixture.animal(k), kind);
+      await p.mouse.click(x, y);
+      assert.ok((await p.innerText("#chirp")).includes(cry));
+      if (kind === "cat") {
+        assert.deepEqual(await p.evaluate(() => window.sounds), []);
+        await p.click("#studioMix");
+        await p.check("#effects");
+        await p.click("#closeMix");
+      } else
+        assert.equal(
+          await p.evaluate(() => window.sounds.at(-1)),
+          kind + ".mp3",
+        );
+    }
+    await p.waitForSelector("#chirp", { state: "hidden" });
+    await p.evaluate(() => window.fixture.sofa());
+    await shot("sofa");
+    assert.deepEqual(errors, []);
+    console.log(
+      "姓名、点选人物、只读草稿、模拟对话、全周旋转、平移及姓名偏好通过",
+    );
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

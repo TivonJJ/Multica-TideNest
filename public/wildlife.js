@@ -14,6 +14,7 @@ function animal(parent, kind) {
   const p = group(parent, 0, 0, 0),
     body = group(p, 0, lizard ? 0.098 : 0.284, 0);
   p.name = kind;
+  p.userData.animal = kind;
   p.visible = false;
   const size = lizard ? 0.79 : cat ? 0.89 : 1.06;
   const h = lizard ? 0.14 : 0.34;

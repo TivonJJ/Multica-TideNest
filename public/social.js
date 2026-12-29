@@ -164,6 +164,7 @@ export function socialControls({
   getActors,
   visitorStyle,
   onGrab,
+  onTalk,
   enabled,
   reduce,
 }) {
@@ -237,6 +238,11 @@ export function socialControls({
       const kind = button.dataset.gesture,
         v = target();
       if (v && v.agent.id === openId && (kind !== "shake" || canShake(v))) {
+        if (kind === "talk") {
+          close();
+          onTalk(v.agent.id);
+          return;
+        }
         if (kind === "carry") {
           close();
           onGrab(v);

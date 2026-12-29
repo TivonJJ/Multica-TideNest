@@ -32,6 +32,8 @@
         </nav>
         <button id="expand" type="button" aria-pressed="false">放大</button>
         <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
+        <div id="names"></div>
+        <output id="chirp" hidden></output>
         <div class="tour">
           <div class="compass">
             <strong id="location" role="status">别墅入口</strong>
@@ -41,6 +43,9 @@
             <button id="openWheel">轮盘 <kbd>E</kbd></button>
           </div>
           <div class="walkTools">
+            <button id="walkNames" type="button" title="显示或隐藏头顶姓名">
+              姓名
+            </button>
             <button id="perspective" type="button" aria-pressed="false">
               第三人称 <kbd>V</kbd>
             </button>
@@ -64,6 +69,7 @@
 
           <div id="chat" role="group" aria-label="动作轮盘" hidden>
             <svg viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+            <button data-gesture="talk">对话</button>
             <button data-gesture="wave">挥手</button>
             <button data-gesture="shake">握手</button>
             <button data-gesture="cheer">鼓励</button>
@@ -141,6 +147,12 @@
           <label for="members">成员</label
           ><select id="members"></select>
         </div>
+        <div class="row" id="contactTools">
+          <button id="contact">与所选成员对话</button>
+          <label
+            ><input id="showNames" type="checkbox" checked />显示姓名</label
+          >
+        </div>
         <div class="row" id="layout">
           <label for="capacity">每组工位</label>
           <select id="capacity">
@@ -171,6 +183,31 @@
         </form>
       </aside>
     </main>
+    <dialog id="talk" aria-labelledby="talkTitle">
+      <button id="talkClose" aria-label="关闭对话">×</button>
+      <h2 id="talkTitle">成员对话</h2>
+      <small id="talkMode"></small>
+      <label>发送给<select id="recipient"></select></label>
+      <label>关联阻塞<select id="blockers"></select></label>
+      <div id="issueInfo" hidden></div>
+      <div id="transcript" role="log" aria-label="本次会话"></div>
+      <div class="prompts">
+        <button id="askWhy">询问阻塞原因</button
+        ><button id="decide">填写决策</button>
+      </div>
+      <textarea
+        id="draftMessage"
+        aria-label="消息"
+        maxlength="2000"
+        rows="3"
+        placeholder="输入给这位成员的消息…"
+      ></textarea>
+      <small id="talkStatus" role="status"></small>
+      <div class="talkActions">
+        <label><input id="freshChat" type="checkbox" />新建会话</label>
+        <button id="sendMessage" disabled>发送到 Multica</button>
+      </div>
+    </dialog>
     <dialog id="mix" aria-labelledby="mixTitle">
       <form method="dialog">
         <button id="closeMix">关闭 ×</button>
@@ -194,6 +231,10 @@
           /></label>
           <div>
             <select id="audition" aria-label="动作试听">
+              <option value="cat">猫咪</option>
+              <option value="dog">小狗</option>
+              <option value="lizard">蜥蜴</option>
+              <option value="gull">海鸥</option>
               <option value="sip">喝咖啡</option>
               <option value="cup">杯子轻碰</option>
               <option value="fabric">躺下</option>

@@ -239,6 +239,7 @@ function matchModels(parent) {
     cloth: 0xe67e5c,
     pants: 0x354875,
   });
+  rival.body.userData.animal = "coach";
   rival.agent = { work: [], blocked: [] };
   rival.motion = { stand: 1, yaw: Math.PI, stride: 0, x: 0, z: -2.56 };
   const strike = (body, time) => {

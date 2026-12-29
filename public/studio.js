@@ -1,3 +1,4 @@
+import { nameDisplay } from "./name-display.js";
 import { currentStyle } from "./cast.js";
 import {
   studioLayout,
@@ -87,6 +88,10 @@ export function createOffice(host, { onSelect }) {
     ray = new T.Raycaster(),
     pointer = new T.Vector2();
   let dirty = true;
+  const namesButton = document.createElement("button");
+  namesButton.textContent = "姓名";
+  bar.append(namesButton);
+  const namesOn = nameDisplay(namesButton, () => (dirty = true));
   controls.addEventListener("change", () => (dirty = true));
   let lastAnchor;
   let floor,
@@ -461,12 +466,9 @@ export function createOffice(host, { onSelect }) {
         v.agent.state !== "offline" &&
         (v.root.visible || v.motion.phase !== "desk");
       const show =
-        v.root.visible &&
-        (mode === 2
-          ? v.seat.island === index
-          : mode === 1 && (id === selected || v.agent.blocked.length));
+        v.body.visible || (v.root.visible && v.agent.state === "offline");
       v.label.hidden = true;
-      if (!show || occupied.length >= 6) continue;
+      if (!namesOn() || !show) continue;
       const pos = new V(
         v.motion.x,
         27.96 + v.motion.stand * 0.29,

@@ -6,6 +6,7 @@ import { bayNotices } from "./bay-notices.js";
 import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
+  pick,
   plan,
   canvas,
   host,
@@ -279,7 +280,7 @@ export function walkControls({
   );
   $("greet").onclick = () => wheel(false);
   window.addEventListener("keydown", (e) => {
-    if ($("mix").open) return;
+    if ($("mix").open || $("talk").open) return;
     if (notices.open) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -441,7 +442,7 @@ export function walkControls({
       return;
     }
     if (locked()) {
-      clickScene();
+      if (visit.sports.activity || !pick(e)) clickScene();
       return;
     }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
@@ -465,14 +466,19 @@ export function walkControls({
     if (!player || drag?.id !== e.pointerId || drag.moved || social.menu)
       return;
     try {
-      if (clickScene() || e.pointerType !== "mouse") return;
+      if (
+        (!visit.sports.activity && pick(e)) ||
+        clickScene() ||
+        e.pointerType !== "mouse"
+      )
+        return;
       await canvas.requestPointerLock?.();
     } catch {
       dragHint();
     }
   });
   function update(ms) {
-    if (!player) return;
+    if (!player || $("talk").open) return;
     if (notices.open) {
       changed = false;
       notices.frame();
@@ -581,6 +587,14 @@ export function walkControls({
     }
   }
   return {
+    forTalk() {
+      cancelPress();
+      if (!player) return;
+      routes(false);
+      release();
+      social.reset();
+    },
+    effect: audio.effect,
     grab(v) {
       if (
         !player ||
@@ -610,6 +624,7 @@ export function walkControls({
     get canGreet() {
       return (
         player &&
+        !$("talk").open &&
         !third &&
         !goal &&
         !notices.open &&

@@ -184,3 +184,55 @@ test("空闲轮换到咖啡吧、沙发和露台，工作中不离席", () => {
   for (const phase of ["coffee", "sofa", "sea"])
     assert.ok(seen.has(phase), phase);
 });
+
+test("等待决策可以去沙发，坐在垫上、膝盖在前沿外，恢复工作时离座", () => {
+  const { actors, run } = simulation(2);
+  for (const { agent } of actors)
+    Object.assign(agent, {
+      state: "blocked",
+      work: [],
+      blocked: [{ id: "decision" }],
+    });
+  const { motion, agent } = actors[0];
+  run(28);
+  assert.equal(motion.at, breaks[1]);
+  assert.equal(actors[1].motion.at, actors[1].motion.desk);
+  assert.equal(agent.state, "blocked");
+  const person = seated(new T.Group(), agent, 0);
+  Object.assign(person, { motion, agent });
+  animate(person, 0, 0);
+  const seat = villa.house
+    .getObjectsByProperty("name", "sofa-seat")
+    .map((c) => new T.Box3().setFromObject(c))
+    .find((b) => b.min.z < motion.z && b.max.z > motion.z);
+  assert.ok(Math.abs(seat.max.y - 0.45) < 0.001);
+  for (const { knee, hip } of person.limbs) {
+    const joint = hip.getWorldPosition(new T.Vector3());
+    assert.ok(joint.x < seat.max.x && joint.x > seat.min.x);
+    assert.ok(joint.y > seat.max.y && joint.y - seat.max.y < 0.13);
+    assert.ok(knee.getWorldPosition(new T.Vector3()).x > seat.max.x + 0.08);
+  }
+  agent.work = [{ queued: true }];
+  run(0.1);
+  assert.equal(motion.goal, motion.desk);
+});
+
+test("点选命中最近的可见角色，隐藏的动物或父级不能抢点击", async () => {
+  const { pickObject } = await import("../public/picking.js");
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(40, 1, 0.1, 100);
+  const cat = new T.Group(),
+    agent = new T.Group();
+  scene.add(cat, agent);
+  for (const obj of [cat, agent])
+    obj.add(new T.Mesh(new T.SphereGeometry(0.3), new T.MeshBasicMaterial()));
+  cat.position.z = -2;
+  agent.position.z = -4;
+  scene.updateMatrixWorld();
+  const target = () => pickObject(camera, { x: 0, y: 0 }, [agent, cat]);
+  assert.equal(target(), cat);
+  cat.visible = false;
+  assert.equal(target(), agent);
+  scene.visible = false;
+  assert.equal(target(), null);
+});

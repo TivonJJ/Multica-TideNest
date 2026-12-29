@@ -226,20 +226,31 @@ export function coast(scene) {
   const house = group(scene, 0, 0, 0);
   const water = resort(house, land);
   const creatures = wildlife(land);
+  creatures(0);
   const waves = beachscape(house, land, palm);
   pavilion(house);
   const lounge = group(house, -5.04, 0, 2.25);
   // Sofa and coffee counter
   soft(lounge, 0xe9ce99, -6.15, 0.01, 1.45, 4.83, 0.018, 4.12);
-  soft(lounge, green, -7.61, 0.41, 1.43, 1.57, 0.68, 3.8);
-  soft(lounge, green, -8.24, 0.89, 1.43, 0.36, 1.13, 3.81);
+  // Match the seated rig's contact plane. Keep the shins clear of the base.
+  soft(lounge, green, -7.68, 0.18, 1.43, 1.39, 0.27, 3.8);
+  soft(lounge, green, -8.24, 0.67, 1.43, 0.36, 1.08, 3.81);
   for (let i = -1; i <= 1; i++) {
-    soft(lounge, 0xffe8be, -7.51, 0.75, 1.43 + i * 1.21, 1.22, 0.26, 1.17);
+    soft(
+      lounge,
+      0xffe8be,
+      -7.51,
+      0.37,
+      1.43 + i * 1.21,
+      1.22,
+      0.16,
+      1.17,
+    ).name = "sofa-seat";
     soft(
       lounge,
       i ? gold : green,
       -7.82,
-      1.139,
+      0.786,
       1.43 + i * 1.21,
       0.42,
       0.68,
@@ -247,7 +258,7 @@ export function coast(scene) {
     ).rotation.z = 0.25;
   }
   for (const z of [-0.46, 3.35])
-    soft(lounge, green, -7.6, 0.68, z, 1.49, 0.76, 0.29);
+    soft(lounge, green, -7.6, 0.47, z, 1.49, 0.62, 0.29);
   cylinder(lounge, oak, -5.42, 0.34, 1.4, 0.72, 0.67);
   cylinder(lounge, cream, -5.42, 0.69, 1.4, 1.66, 0.09);
   cylinder(lounge, cream, -5.48, 0.84, 1.4, 0.23, 0.25);
@@ -308,7 +319,7 @@ export function coast(scene) {
   furnish(6);
   function update(t, position, walkers) {
     waves(t);
-    creatures(t);
+    creatures(t || 6);
     water(t);
     rooms.update(t, position, walkers);
     ripples.position.x = Math.sin(t * 0.43) * 0.31;

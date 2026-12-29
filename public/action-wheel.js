@@ -1,5 +1,6 @@
 // Each glyph is drawn in a 24-unit square. Sector zero points up.
 const icons = {
+  talk: "M3 4h18v13h-9l-6 4v-4H3ZM7 9h10M7 13h6",
   wave: "M5 13 3 9q0-3 2-1l4 4-3-8q1-2 3-1l3 7-1-8q2-1 3 1l1 7 1-6q2-1 3 1l-1 8 3-3q3-1 1 3l-4 7q-7 6-13-7",
   shake:
     "M2 8l5-3 6 1 4-1 5 4-2 7-3 1-3 3-4-1-6-4z M13 6l-5 5q1 3 5 0l6 5 M13 15l3 3",
@@ -154,7 +155,7 @@ export function actionWheel(panel, cancel) {
       else if (code === "Enter" || code === "Space") {
         if (index >= 0) buttons[index].click();
         else cancel();
-      } else if (/^Digit[1-8]$/.test(code))
+      } else if (/^Digit[1-9]$/.test(code))
         buttons[Number(code.at(-1)) - 1]?.click();
       else return false;
       return true;
