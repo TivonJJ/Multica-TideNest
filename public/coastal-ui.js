@@ -1,0 +1,159 @@
+const $ = (id) => document.getElementById(id);
+const paths = {
+  route:
+    '<circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-2.8 6.2-6.2 2.8 2.8-6.2z"/>',
+  wheel:
+    '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6m0 6v6m-8.5-13 6 3m5 2 6 3m0-8-6 3m-5 2-6 3"/>',
+  camera:
+    '<path d="m7 7 2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/>',
+  exit: '<path d="M11 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6m-1-8h11m-4-4 4 4-4 4"/>',
+  alert: '<path d="M10 4q2-3 4 0l8 14q1 3-2 3H4q-3 0-2-3zM12 9v5m0 3v.2"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  calendar:
+    '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v5m8-5v5M3 11h18"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>',
+  pause: '<circle cx="12" cy="12" r="9"/><path d="M9 9v6m6-6v6"/>',
+  gear: '<path d="m9 4 .7-2h4.6l.7 2 2.2 1.3 2.1-.4 2.3 4-1.5 1.6v3l1.5 1.6-2.3 4-2.1-.4L15 20l-.7 2H9.7L9 20l-2.2-1.3-2.1.4-2.3-4 1.5-1.6v-3L2.4 8.9l2.3-4 2.1.4Z"/><circle cx="12" cy="12" r="3.4"/>',
+  walk: '<circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-2 4 4 3 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2"/>',
+  expand: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+  shrink: '<path d="M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6"/>',
+  members:
+    '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1H2Zm14-15a3.5 3.5 0 0 1 0 6.5m2 3a5 5 0 0 1 4 5.5h-2"/>',
+  meeting:
+    '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M12 17v4m-4 0h8M7 12l3-3 3 2 4-4"/>',
+  bell: '<path d="M4 17c-1-1 2-3 2-6V9a6 6 0 1 1 12 0v2c0 3 3 5 2 6H4ZM10 20a2.3 2.3 0 0 0 4 0M12 3V2"/>',
+  radio:
+    '<rect x="2.5" y="7" width="19" height="14" rx="3"/><path d="m5 7 13-5m-3 11h3m-3 3h2"/><circle cx="8.6" cy="14" r="3.1"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  sound: '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
+  close: '<path d="m6 6 12 12M6 18 18 6"/>',
+};
+export function glyph(key) {
+  return (
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+    paths[key] +
+    "</svg>"
+  );
+}
+export function icon(id, key, label) {
+  const b = $(id);
+  b.classList.add("gameIcon");
+  b.innerHTML = glyph(key);
+  b.setAttribute("aria-label", label);
+  b.dataset.tip = label;
+}
+const weatherFields = `<fieldset class="climateOptions">
+<legend>别墅环境</legend>
+<div class="skySwatch"><i></i><strong id="skyLabel">白天 · 晴朗</strong></div>
+<label>时间<select id="dayTime">
+<option value="day">白天</option><option value="dawn">清晨</option><option value="dusk">日落</option><option value="night">夜晚</option><option value="auto">跟随本机时间</option>
+</select></label><label>天气<select id="weather"><option value="clear">晴朗</option><option value="rain">小雨</option><option value="storm">雷雨</option></select></label>
+</fieldset>`;
+
+// Share only non-sensitive settings. A stored preference never starts playback.
+function preferences() {
+  const fields = {
+    dayTime: "time",
+    weather: "weather",
+    musicVolume: "music",
+    station: "station",
+    seaVolume: "waves",
+    fxVolume: "fx",
+    ringVolume: "ring",
+    volume: "ring",
+    zone: "zone",
+  };
+  for (const [id, name] of Object.entries(fields)) {
+    const el = $(id);
+    if (!el) continue;
+    const key = "atm.coast." + name;
+    function apply(value) {
+      if (value == null || el.value === value) return;
+      if (
+        el.options
+          ? !Array.from(el.options).some((o) => o.value === value)
+          : !/^([0-9]{1,2}|100)$/.test(value)
+      )
+        return;
+      el.value = value;
+      el.dispatchEvent(new Event(el.options ? "change" : "input"));
+    }
+    try {
+      apply(localStorage.getItem(key));
+    } catch {}
+    el.addEventListener(el.options ? "change" : "input", () => {
+      try {
+        localStorage.setItem(key, el.value);
+      } catch {}
+    });
+    window.addEventListener("storage", (e) => {
+      if (e.key === key) apply(e.newValue);
+    });
+  }
+}
+
+export function settings(villa) {
+  const dialog = $(villa ? "mix" : "sounds"),
+    form = dialog.querySelector("form");
+  const button = villa ? "settingsButton" : "audio-settings";
+  const close = form.querySelector("button");
+  if (!close.id) close.id = "closeSettings";
+  icon(close.id, "close", "关闭设置");
+  icon(button, "gear", "系统设置");
+  const title = form.querySelector("h2");
+  title.textContent = "系统设置";
+  const tabs = document.createElement("div");
+  tabs.className = "settingTabs";
+  const sky = document.createElement("section");
+  sky.innerHTML = weatherFields;
+  if (villa) sky.append($("rainSound").closest("label"));
+  const radio = $("radio"),
+    audio = document.createElement("section");
+  audio.className = "audioControls";
+  for (const child of [...form.children])
+    if (![title, close, radio].includes(child)) audio.append(child);
+  form.append(tabs, sky, audio, radio);
+  const panels = { sky, audio, radio };
+  const labels = { sky: "天气", audio: "声音", radio: "电台" };
+  const symbols = { sky: "sun", audio: "sound", radio: "radio" };
+  function choose(id) {
+    for (const [name, el] of Object.entries(panels)) el.hidden = name !== id;
+    for (const tab of tabs.children)
+      tab.setAttribute("aria-pressed", String(tab.dataset.section === id));
+    dialog.dataset.section = id;
+    dialog.scrollTop = 0;
+  }
+  for (const [key, label] of Object.entries(labels)) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.dataset.section = key;
+    tab.innerHTML = glyph(symbols[key]) + label;
+    tab.onclick = () => choose(key);
+    tabs.append(tab);
+  }
+  const note = document.createElement("small");
+  note.className = "settingNote";
+  note.textContent = "时间、天气、频道和音量保存在本机。声音需手动开启。";
+  form.append(note);
+  const open = (id) => {
+    choose(id);
+    if (!dialog.open) dialog.showModal();
+  };
+  $(button).onclick = () => open(villa ? "sky" : "audio");
+  if (villa) {
+    for (const id of ["walkSky", "sceneSettings", "walkSettings"])
+      $(id).onclick = () => open("sky");
+    $("studioMix").onclick = () => open("radio");
+    $("soundButton").onclick = () => open("radio");
+  } else {
+    const update = () =>
+      ($("skyLabel").textContent =
+        $("dayTime").selectedOptions[0].text +
+        " · " +
+        $("weather").selectedOptions[0].text);
+    for (const key of ["dayTime", "weather"])
+      $(key).addEventListener("change", update);
+  }
+  choose("sky");
+  return preferences;
+}

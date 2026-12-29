@@ -1,0 +1,531 @@
+/* Shared shell, scene tools and sound cabinet. */
+.coastalHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  height: 60px;
+  flex-wrap: nowrap;
+  padding: 0 24px;
+  background: #fffef8;
+  color: #143f3c;
+  border-bottom: 1px solid #dfebe2;
+  font:
+    14px/1.4 system-ui,
+    "PingFang SC",
+    sans-serif;
+}
+.coastalHeader .homeLinks,
+.coastalHeader .homeLinks strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.coastalHeader .homeLinks strong {
+  font-size: 18px;
+  color: #163e39;
+  letter-spacing: 1px;
+  margin-right: 16px;
+  gap: 9px;
+}
+.coastalHeader .homeLinks svg {
+  width: 30px;
+}
+.coastalHeader .homeLinks :is(a, button) {
+  transition: none;
+  color: #335955;
+  cursor: pointer;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 22px;
+  text-decoration: none;
+}
+.coastalHeader .homeLinks :is(a, button):hover {
+  background: #edf4ec;
+}
+.coastalHeader .homeLinks :is([aria-current="page"], [aria-pressed="true"]) {
+  background: #def1e7;
+  color: #086358;
+  box-shadow: inset 0 1px 3px #11543f16;
+}
+.coastalHeader #connection {
+  font-size: 12px;
+  color: #58746e;
+  white-space: nowrap;
+}
+#connection:before {
+  display: inline-block;
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #3eb093;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.coastalHeader .offline:before {
+  background: #ce6637 !important;
+}
+.gameIcon,
+.coastalHeader button.gameIcon,
+#villaTools .gameIcon,
+.walkTools .gameIcon {
+  --surface: linear-gradient(#fffef4, #faebcf);
+  --edge: #c4935e;
+  --ink: #245854;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  width: 45px;
+  height: 44px;
+  border: 1px solid #fff6d6;
+  background: var(--surface);
+  border-radius: 16px;
+  color: var(--ink);
+  padding: 0;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 1px #ffffff99,
+    inset 0 -3px 3px #a8683720,
+    0 3px 0 var(--edge),
+    0 6px 12px #19383032;
+  transition:
+    transform 0.12s,
+    filter 0.12s;
+}
+.gameIcon svg,
+.settingTabs svg {
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+.coastalHeader button.gameIcon,
+.walkTools button.gameIcon {
+  height: 36px;
+  width: 38px;
+  border-radius: 14px;
+}
+.gameIcon:hover {
+  filter: brightness(1.045);
+  transform: translateY(-2px);
+}
+.gameIcon:active {
+  transform: translateY(2px);
+}
+#audio-settings[data-sound="on"]::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  border: 2px solid #fffdf1;
+  border-radius: 50%;
+  background: #169a79;
+  width: 8px;
+  height: 8px;
+}
+#villaTools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: absolute;
+  top: 20px;
+  right: 19px;
+  z-index: 4;
+  padding: 7px 7px 10px;
+  border-radius: 23px;
+  background: #0f4b4a36;
+  box-shadow: inset 0 1px 1px #fffee052;
+  backdrop-filter: blur(9px);
+}
+#viewport:is(.walking, .inSession, .conversing) #villaTools,
+#viewport:not(.expanded) #sceneSettings,
+html:not(.home) #panelToggle,
+#viewport:not([data-view="house"]) #walk {
+  display: none;
+}
+.tour .walkTools .gameIcon:is([aria-pressed="true"], [aria-expanded="true"]),
+#villaTools #walk,
+#villaTools #expand[aria-pressed="true"],
+#villaTools #studioMix[data-playing="true"] {
+  --surface: linear-gradient(#4fc8aa, #138478);
+  --edge: #0b554f;
+  --ink: white;
+  border-color: #9bffdb;
+}
+#villaTools #briefs.hasNews {
+  background: linear-gradient(#ffd88c, #ff9b56);
+  --edge: #b35327;
+  color: #663216;
+}
+#briefs.hasNews:after {
+  content: attr(data-count);
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  color: white;
+  background: #c24632;
+  padding: 2px 5px;
+  min-width: 17px;
+  font: 700 11px system-ui;
+  border: 2px solid #fff9eb;
+  border-radius: 20px;
+}
+@media (hover: hover) {
+  .walkTools
+    .gameIcon:where(:not(#walkNames)):is(:hover, :focus-visible):before,
+  #villaTools .gameIcon:is(:hover, :focus-visible):before,
+  .coastalHeader .gameIcon:is(:hover, :focus-visible):after {
+    content: attr(data-tip);
+    position: absolute;
+    right: calc(100% + 13px);
+    top: 50%;
+    transform: translateY(-50%);
+    white-space: nowrap;
+    border-radius: 11px;
+    padding: 7px 12px;
+    color: #fffcef;
+    font: 600 13px system-ui;
+    background: #123e3be8;
+    pointer-events: none;
+    z-index: 9;
+  }
+}
+#viewport #teamPing {
+  top: 20px;
+  right: 92px;
+  max-width: min(325px, calc(100% - 105px));
+}
+
+@media (max-width: 760px) {
+  .coastalHeader {
+    height: 48px;
+    gap: 5px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .coastalHeader #connection,
+  .coastalHeader .homeLinks strong {
+    display: none;
+  }
+  .coastalHeader .homeLinks {
+    gap: 0;
+  }
+  .coastalHeader .homeLinks :is(a, button) {
+    padding: 6px 9px;
+  }
+  .coastalHeader button.gameIcon {
+    margin-left: auto;
+    width: 33px;
+    height: 32px;
+    border-radius: 12px;
+  }
+  #villaTools {
+    top: 10px;
+    right: 8px;
+    gap: 10px;
+    border-radius: 18px;
+    padding: 5px 5px 8px;
+  }
+  #villaTools .gameIcon {
+    width: 37px;
+    height: 36px;
+    border-radius: 13px;
+  }
+  .gameIcon svg {
+    width: 19px;
+    height: 19px;
+  }
+  html:not(.home) #viewport:not(.expanded) #villaTools {
+    top: 53px;
+  }
+}
+@media (max-height: 510px) {
+  #villaTools {
+    gap: 7px;
+    padding: 4px 4px 7px;
+    top: 6px;
+    flex-wrap: wrap-reverse;
+    max-height: 96%;
+  }
+  #villaTools .gameIcon {
+    height: 33px;
+    width: 35px;
+    border-radius: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .coastalHeader .homeLinks :is(button, a) {
+    padding-inline: 6px;
+  }
+}
+:is(#mix, #sounds) {
+  width: min(450px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  color: #163f3a;
+  background: linear-gradient(155deg, #fffdf2 40%, #eaf4e9);
+  border: 2px solid #fffef7;
+  box-shadow:
+    0 6px 0 #c5a273,
+    0 17px 60px #08272c61;
+  border-radius: 26px;
+  padding: 22px;
+  scrollbar-width: thin;
+}
+:is(#mix, #sounds)::backdrop {
+  background: #0b393e6b;
+  backdrop-filter: blur(4px);
+}
+:is(#mix, #sounds) [hidden] {
+  display: none;
+}
+:is(#mix, #sounds) h2 {
+  margin: 2px 0 18px;
+  font-size: 21px;
+}
+:is(#mix, #sounds) button {
+  font: 600 13px system-ui;
+  border: 1px solid #fffbdb;
+  border-radius: 14px;
+  padding: 8px 12px;
+  background: linear-gradient(#fffdf5, #fae9c9);
+  color: #27554d;
+  box-shadow:
+    inset 0 2px 0 #ffffffb0,
+    0 3px 0 #c7a36f,
+    0 4px 8px #6c3a1924;
+}
+:is(#mix, #sounds) :is(button[aria-pressed="true"], #listen, #preview) {
+  color: white;
+  background: linear-gradient(#36b59a, #128074);
+  box-shadow:
+    inset 0 1px 0 #aff7e3,
+    0 3px 0 #075a55,
+    0 4px 8px #084d4f23;
+}
+:is(#mix, #sounds) button:hover {
+  filter: brightness(1.05);
+}
+:is(#mix, #sounds) button:active {
+  transform: translateY(2px);
+}
+:is(#mix, #sounds) button.gameIcon {
+  float: right;
+  width: 33px;
+  height: 32px;
+  padding: 0;
+  color: #fff;
+  background: linear-gradient(#ffa677, #ff7342);
+  box-shadow: 0 3px #b64f30;
+}
+.settingTabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.settingTabs button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.settingTabs svg {
+  width: 16px;
+  height: 16px;
+}
+:is(#mix, #sounds) fieldset {
+  margin: 14px 0;
+  padding: 14px 16px;
+  border: 1px solid #d7e5dc;
+  background: #fffef9;
+  border-radius: 18px;
+  min-width: 0;
+  box-shadow: 0 2px 0 #dbdfcf;
+}
+:is(#mix, #sounds) legend {
+  padding: 0 6px;
+  font-size: 13px;
+  color: #247064;
+  font-weight: 700;
+}
+:is(#mix, #sounds) label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-weight: 550;
+  font-size: 14px;
+}
+:is(#mix, #sounds) label:last-child {
+  margin-bottom: 2px;
+}
+:is(#mix, #sounds) select,
+:is(#mix, #sounds) input[type="time"] {
+  background: #f4f5ea;
+  border: 1px solid #e0dfcc;
+  box-shadow: inset 0 2px 3px #81542412;
+  border-radius: 11px;
+  color: #174c45;
+  padding: 9px 12px;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+:is(#mix, #sounds) input[type="range"] {
+  accent-color: #139784;
+  flex: 1;
+  min-width: 60px;
+}
+:is(#mix, #sounds) input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  cursor: pointer;
+  flex: none;
+  width: 35px;
+  height: 21px;
+  margin: 0;
+  border-radius: 14px;
+  background: #839a92;
+  border: 0;
+  box-shadow: inset 0 2px 4px #19322b55;
+}
+:is(#mix, #sounds) input[type="checkbox"]:checked {
+  background: #19aa8c;
+}
+:is(#mix, #sounds) input[type="checkbox"]:before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(#fffef4, #ffe6ad);
+  box-shadow: 0 1px 3px #2131255e;
+}
+:is(#mix, #sounds) input[type="checkbox"]:checked:before {
+  left: 15px;
+}
+:is(#mix, #sounds) small,
+:is(#mix, #sounds) p {
+  font-size: 12px;
+  color: #557369;
+  line-height: 1.6;
+  display: block;
+}
+:is(#mix, #sounds) #event-types label {
+  display: inline-flex;
+  margin: 6px;
+}
+:is(#mix, #sounds) #radio {
+  text-align: center;
+}
+:is(#mix, #sounds) #station {
+  width: 100%;
+  margin: 15px auto;
+}
+:is(#mix, #sounds) #listen {
+  min-width: 130px;
+  border-radius: 24px;
+}
+:is(#mix, #sounds) #radio:before {
+  content: "";
+  display: block;
+  width: 102px;
+  height: 102px;
+  border-radius: 50%;
+  margin: 5px auto 0;
+  background:
+    radial-gradient(circle, #fff8df 0 5%, #ffb563 6% 28%, transparent 29%),
+    repeating-radial-gradient(circle, #ffffff17 0 1px, transparent 2px 4px),
+    conic-gradient(#154744, #477873, #123e3a, #649a8d, #154744);
+  box-shadow:
+    0 6px 0 #133732,
+    0 10px 16px #0e2c3360;
+}
+.skySwatch {
+  position: relative;
+  overflow: hidden;
+  border-radius: 13px;
+  color: #fff;
+  display: flex;
+  align-items: end;
+  padding: 14px;
+  height: 90px;
+  background: linear-gradient(#68d1fb, #ceeeca 67%, #18b9bc 68%, #0a7f8a);
+}
+.skySwatch strong {
+  z-index: 1;
+  text-shadow: 0 1px 4px #093c53;
+}
+.skySwatch i {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ffec9d;
+  top: 14px;
+  right: 34px;
+  box-shadow: 0 0 0 9px #fff7d145;
+}
+.climateOptions:has(option[value="night"]:checked) .skySwatch {
+  background: linear-gradient(#152a54, #645581 67%, #355582 68%, #173959);
+}
+.climateOptions:has(option[value="dusk"]:checked) .skySwatch {
+  background: linear-gradient(#ff8c69, #ffcd8e 67%, #368587 68%, #338294);
+}
+.climateOptions:has(option[value="dawn"]:checked) .skySwatch {
+  background: linear-gradient(#baa8d7, #ffdfbd 67%, #79c3ca 68%, #3592a1);
+}
+.climateOptions:has(#weather option:not([value="clear"]):checked) .skySwatch {
+  filter: saturate(0.5) brightness(0.8);
+}
+@media (max-width: 460px) {
+  :is(#mix, #sounds) {
+    padding: 16px;
+  }
+  :is(#mix, #sounds) .settingTabs button {
+    padding: 8px 3px;
+  }
+}
+
+.walkTools {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+  margin-left: auto;
+  border-radius: 20px;
+  padding: 6px 7px 9px;
+  background: #0f4b4a36;
+  backdrop-filter: blur(9px);
+}
+.walkTools #leave {
+  --surface: linear-gradient(#ffb075, #f3754c);
+  --ink: white;
+  --edge: #a74b24;
+}
+.tour .walkTools button.gameIcon:before {
+  top: calc(100% + 12px);
+  right: 0;
+  transform: none;
+}
+.tour .walkTools button#route:before,
+.tour .walkTools button#openWheel:before {
+  left: 0;
+  right: auto;
+}
+@media (max-width: 490px) {
+  .walkTools {
+    gap: 6px;
+  }
+  .walkTools button.gameIcon {
+    width: min(10.5vw, 37px);
+    height: 34px;
+    border-radius: 12px;
+  }
+}

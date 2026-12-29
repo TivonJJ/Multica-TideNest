@@ -173,8 +173,9 @@ export function walkControls({
   function perspective(next) {
     third = next;
     $("perspective").setAttribute("aria-pressed", String(third));
-    $("perspective").firstChild.nodeValue =
-      (third ? "第一人称" : "第三人称") + " ";
+    $("perspective").dataset.tip = third
+      ? "切换第一人称 · V"
+      : "切换第三人称 · V";
     changed = true;
   }
   $("perspective").onclick = () => perspective(!third);
@@ -267,11 +268,6 @@ export function walkControls({
   };
   $("resume").onclick = resume;
   $("stay").onclick = leave;
-  $("studioMix").onclick = () => $("mix").showModal();
-  $("soundButton").onclick = () => {
-    release();
-    $("mix").showModal();
-  };
   $("mix").onclose = () => {
     if (player) canvas.focus({ preventScroll: true });
     changed = true;
@@ -336,8 +332,10 @@ export function walkControls({
       )
     )
       return;
-    if (e.code === "Digit5" && !e.repeat) {
-      start();
+    if (e.code === "KeyI" && !e.repeat && !e.isComposing) {
+      e.preventDefault();
+      if (player) leave();
+      else start();
       return;
     }
     if (!player && !e.repeat && e.code === "KeyM")
@@ -589,6 +587,8 @@ export function walkControls({
           ? "伞下躺椅"
           : room(p)) + (goal ? "　→　" + goal.textContent : "");
     if ($("location").textContent !== title) $("location").textContent = title;
+    const routeTip = title + " · 带路 G";
+    if ($("route").dataset.tip !== routeTip) $("route").dataset.tip = routeTip;
     for (const b of host.querySelectorAll("[data-stop]")) {
       const pressed = String(b === goal);
       if (b.getAttribute("aria-pressed") !== pressed)

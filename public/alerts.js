@@ -4,8 +4,7 @@ const $ = (id) => document.getElementById(id);
 export function alerts() {
   const station = radio(),
     read = monitor(),
-    muted = new Set(),
-    dialog = $("sounds");
+    muted = new Set();
   let audio,
     enabled = false,
     groupUntil = 0,
@@ -23,7 +22,7 @@ export function alerts() {
   function disable() {
     enabled = false;
     stop();
-    button.textContent = "静音";
+    button.dataset.sound = "off";
     toggle.textContent = "开启提示音";
     toggle.setAttribute("aria-pressed", "false");
   }
@@ -32,7 +31,7 @@ export function alerts() {
       audio ??= new AudioContext();
       await audio.resume();
       enabled = true;
-      button.textContent = "提示音已开";
+      button.dataset.sound = "on";
       toggle.textContent = "关闭提示音";
       toggle.setAttribute("aria-pressed", "true");
       $("audio-message").textContent = "已启用，仅当前聚焦的页面发声。";
@@ -55,7 +54,7 @@ export function alerts() {
     station.duck();
     tone(audio, kind, level, playing);
   }
-  button.onclick = () => dialog.showModal();
+
   toggle.onclick = async () => {
     if (enabled) {
       disable();

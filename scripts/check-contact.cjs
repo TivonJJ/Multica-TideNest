@@ -326,6 +326,7 @@ window.fixture = {
         await p.click("#chirp");
         assert.match(await p.innerText("#chirp"), /♥/);
         await p.click("#studioMix");
+        await p.click('[data-section="audio"]:is(button)');
         await p.check("#effects");
         await p.click("#closeMix");
       } else

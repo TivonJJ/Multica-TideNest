@@ -52,6 +52,7 @@ export function radio() {
     const request = ++version;
     btn.textContent = enabled ? "暂停音乐" : "播放音乐";
     btn.setAttribute("aria-pressed", String(enabled));
+    if ($("studioMix")) $("studioMix").dataset.playing = String(enabled);
     $("radioState").textContent = "";
     if (!enabled || document.hidden || !document.hasFocus())
       return track.pause();

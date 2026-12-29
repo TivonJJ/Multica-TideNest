@@ -12,6 +12,7 @@
     </script>
     <link rel="icon" href="/brand/logo.svg" />
     <link rel="stylesheet" href="/villa.css" />
+    <link rel="stylesheet" href="/coastal.css" />
     <script type="importmap">
       {
         "imports": {
@@ -22,10 +23,8 @@
     </script>
   </head>
   <body>
-    <header>
-      <a class="studioLink" href="/">← 海滨别墅</a>
-      <strong class="studioLink">ATM　/　形象工作室</strong>
-      <div class="homeLinks">
+    <header class="coastalHeader">
+      <div class="homeLinks" role="navigation" aria-label="主导航">
         <strong
           ><svg viewBox="0 0 32 32" aria-hidden="true">
             <circle cx="16" cy="16" r="16" fill="#126e65" />
@@ -39,13 +38,18 @@
             /></svg
           >ATM</strong
         >
+        <a class="studioLink" href="/">3D 首页</a>
         <a href="/dashboard.html#v=work">看板</a>
         <a href="/dashboard.html#v=agenda">日程</a>
         <a id="studioLink" href="/villa.html">形象工作室</a>
       </div>
-      <button id="panelToggle" popovertarget="officePanel">成员与工位</button>
-      <button type="button" id="studioMix" aria-haspopup="dialog">♫ 电台</button
-      ><span id="connection" role="status">连接中…</span>
+      <span id="connection" role="status">连接中…</span>
+      <button
+        type="button"
+        id="settingsButton"
+        aria-haspopup="dialog"
+        aria-label="系统设置"
+      ></button>
     </header>
     <main>
       <section id="viewport">
@@ -55,31 +59,47 @@
           ><button data-view="team">团队合影</button
           ><button data-view="house">海滨别墅</button>
         </nav>
-        <button id="expand" type="button" aria-pressed="false">放大</button>
-        <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
+        <div id="villaTools" role="group" aria-label="场景操作">
+          <button id="sceneSettings" aria-haspopup="dialog"></button>
+          <button id="walk" aria-keyshortcuts="I"></button>
+          <button id="expand" aria-pressed="false"></button>
+          <button id="panelToggle" popovertarget="officePanel"></button>
+          <button id="briefs" aria-haspopup="dialog"></button>
+          <button id="gather" aria-haspopup="dialog"></button>
+          <button
+            id="studioMix"
+            aria-keyshortcuts="M"
+            aria-haspopup="dialog"
+          ></button>
+        </div>
         <p id="loadScene" role="status">正在进入海滨别墅…</p>
         <button id="teamPing" hidden aria-live="polite"></button>
         <div id="names"></div>
         <button id="chirp" hidden></button>
         <div class="tour">
-          <div class="compass">
-            <strong id="location" role="status">别墅入口</strong>
-            <button id="route" aria-expanded="false" aria-controls="directions">
-              带路 <kbd>G</kbd>
-            </button>
-            <button id="openWheel">轮盘 <kbd>E</kbd></button>
-          </div>
-          <div class="walkTools">
-            <button id="walkNames" type="button" title="显示或隐藏头顶姓名">
-              姓名
-            </button>
-            <button id="perspective" type="button" aria-pressed="false">
-              第三人称 <kbd>V</kbd>
-            </button>
-            <button id="soundButton" type="button" aria-haspopup="dialog">
-              ♫ 电台 <kbd>M</kbd>
-            </button>
-            <button id="leave" type="button">退出 <kbd>Esc</kbd></button>
+          <strong id="location" role="status">别墅入口</strong>
+          <div class="walkTools" role="group" aria-label="漫游操作">
+            <button
+              id="route"
+              aria-keyshortcuts="G"
+              aria-expanded="false"
+              aria-controls="directions"
+              aria-describedby="location"
+            ></button>
+            <button id="openWheel" aria-keyshortcuts="E"></button>
+            <button id="walkNames" aria-pressed="true"></button>
+            <button
+              id="perspective"
+              aria-keyshortcuts="V"
+              aria-pressed="false"
+            ></button>
+            <button
+              id="soundButton"
+              aria-keyshortcuts="M"
+              aria-haspopup="dialog"
+            ></button>
+            <button id="walkSettings" aria-haspopup="dialog"></button>
+            <button id="leave" aria-keyshortcuts="I Escape"></button>
           </div>
           <button id="bayNotice" aria-live="polite" hidden>
             <strong id="summary"></strong
@@ -155,7 +175,7 @@
               <button data-stop="volley">排球</button>
               <button data-stop="reef">礁滩</button>
               <button data-stop="fishing">钓鱼</button>
-              <button id="walkSky">时间天气</button
+              <button id="walkSky">系统设置</button
               ><button id="walkGather">召集会议</button
               ><button id="walkBriefs">消息</button>
               <button id="example" hidden>模拟通知</button>
@@ -184,11 +204,6 @@
           <label
             ><input id="showNames" type="checkbox" checked />显示姓名</label
           >
-        </div>
-        <div class="row" id="villaTools">
-          <button id="skyLabel">白天 · 晴朗</button
-          ><button id="gather">海景会议室</button
-          ><button id="briefs">消息</button>
         </div>
         <div class="row" id="layout">
           <label for="capacity">每组工位</label>
@@ -301,30 +316,6 @@
       <small>点消息查看负责人和执行详情。已读只在本页生效。</small>
       <h3>本页已记录的待办</h3>
       <div id="actionLog"></div>
-    </dialog>
-    <dialog id="skyPanel" class="sheet" aria-label="时间与天气">
-      <form method="dialog">
-        <button class="shut">关闭 ×</button>
-        <h2>海湾气象</h2>
-        <label
-          >时间<select id="dayTime">
-            <option value="day">白天</option>
-            <option value="dawn">清晨</option>
-            <option value="dusk">日落</option>
-            <option value="night">夜晚</option>
-            <option value="auto">跟随本机时间</option>
-          </select></label
-        >
-        <label
-          >天气<select id="weather">
-            <option value="clear">晴朗</option>
-            <option value="rain">小雨</option>
-            <option value="storm">雷雨</option>
-          </select></label
-        >
-        <label><input type="checkbox" id="rainSound" />雨声</label>
-        <small>仅在别墅内模拟天气，按 Esc 返回。</small>
-      </form>
     </dialog>
     <dialog id="talk" aria-label="面对面对话">
       <div class="talkBar">
@@ -456,6 +447,7 @@
         <fieldset id="radio"></fieldset>
         <fieldset>
           <legend>环境、动作与消息</legend>
+          <label><input type="checkbox" id="rainSound" />雨声</label>
           <label
             ><input id="ambience" type="checkbox" />海浪与海风<input
               aria-label="海浪与海风音量"
@@ -493,7 +485,7 @@
           /></label>
         </fieldset>
         <small id="soundStatus" role="status"
-          >提示音与消息同步，播放时音乐会短暂降低。设置仅在本页生效。</small
+          >提示音与消息同步，播报时音乐会短暂降低。</small
         >
       </form>
     </dialog>
