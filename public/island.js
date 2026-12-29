@@ -111,6 +111,7 @@ export function buildFloor(parent, { width, depth, islands, rooms = [] }) {
   }
   return root;
 }
+const headHeight = 0.791;
 const rim = new T.TorusGeometry(0.5, 0.037, 8, 40);
 const band = new T.TorusGeometry(0.5, 0.049, 8, 36, Math.PI);
 const round = new T.CylinderGeometry(0.5, 0.5, 1, 40);
@@ -285,8 +286,8 @@ export function figure(p, id, style, portrait = false) {
       for (let i = 0; i < 3; i++)
         oval(spine, warm, 0, 0.105 + i * 0.059, -0.19, 0.023, 0.023, 0.017);
   }
-  const head = group(spine, 0, 0.726, -0.014);
-  head.scale.setScalar(0.948);
+  const head = group(spine, 0, headHeight, -0.014);
+  head.scale.set(0.837, 0.957, 0.908);
   const eyes = sculptFace(head, style);
   sculptHair(head, hair, cut);
   if (cut === "bun") oval(head, hair, 0, 0.492, 0.143, 0.438, 0.367, 0.4);
@@ -304,7 +305,7 @@ export function figure(p, id, style, portrait = false) {
     oval(head, dark, -0.226, -0.112, -0.389, 0.118, 0.068, 0.073);
   }
   if (accessory === "glasses")
-    soft(head, dark, 0, -0.021, -0.393, 0.089, 0.016, 0.017);
+    soft(head, dark, 0, -0.039, -0.393, 0.089, 0.016, 0.017);
   const limbs = [];
   for (const s of [-1, 1]) {
     if (accessory === "bows") {
@@ -318,27 +319,40 @@ export function figure(p, id, style, portrait = false) {
         oval(bow, accent, j * 0.061, 0, 0, 0.136, 0.109, 0.109).rotation.z =
           j * 0.42;
     }
-    oval(head, tone, s * 0.381, -0.022, -0.036, 0.123, 0.16, 0.104);
-    oval(head, 0xe98362, s * 0.39, -0.034, -0.08, 0.063, 0.082, 0.029);
-    if (accessory === "glasses")
+    oval(head, tone, s * 0.372, -0.048, -0.036, 0.123, 0.16, 0.104);
+    oval(head, 0xe98362, s * 0.381, -0.061, -0.08, 0.063, 0.082, 0.029);
+    if (accessory === "glasses") {
+      strand(
+        head,
+        dark,
+        [
+          [s * 0.273, -0.044, -0.373],
+          [s * 0.319, -0.039, -0.284],
+          [s * 0.369, -0.003, -0.139],
+          [s * 0.381, -0.022, -0.024],
+        ],
+        0.007,
+        false,
+      );
       mesh(
         head,
         rim,
         dark,
         s * 0.154,
-        -0.024,
+        -0.043,
         -0.397,
         0.255,
         0.236,
         0.262,
       ).rotation.y = -s * 0.22;
+    }
     if (phones) {
       oval(head, dark, s * 0.418, 0.013, 0, 0.151, 0.296, 0.27);
       oval(head, accent, s * 0.46, 0.013, 0, 0.123, 0.275, 0.245);
       oval(head, ivory, s * 0.519, 0.013, 0, 0.014, 0.106, 0.102);
     }
     if (cut === "bob" && !phones)
-      mesh(head, rim, warm, s * 0.38, -0.126, -0.161, 0.083, 0.109, 0.185);
+      mesh(head, rim, warm, s * 0.374, -0.15, -0.148, 0.083, 0.109, 0.185);
     if (accessory === "studs")
       oval(head, accent, s * 0.399, -0.096, -0.078, 0.063, 0.073, 0.062);
     if (bib || shirt) {
@@ -616,7 +630,7 @@ export function animate(v, t, dt) {
           ? -0.23 * Math.sin((Math.PI * age) / 1.1)
           : -0.13;
   }
-  v.head.position.y = 0.725 + 0.005 * Math.sin(phase * 2);
+  v.head.position.y = headHeight + 0.005 * Math.sin(phase * 2);
   const blink = dt ? Math.min(1, Math.abs((phase % 4.3) - 0.107) / 0.105) : 1;
   for (const eye of v.eyes)
     if (!eye.userData.happy)

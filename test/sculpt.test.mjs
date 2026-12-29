@@ -84,3 +84,31 @@ test("所有脸型搭配三种表情均保留左右眼，月牙笑和减少动�
       assert.equal(v.eyes[0].scale.y, 1);
     }
 });
+
+test("三种面部轮廓纵向略长，颊侧平缓，下颌连续收窄", async () => {
+  const { choices } = await import("../public/cast.js");
+  for (const face of choices.face) {
+    const { head } = figure(new T.Group(), "shape", {
+      ...defaultStyle({ id: "shape" }),
+      face,
+    });
+    const mesh = head.getObjectByName("face");
+    const position = mesh.geometry.attributes.position;
+    const rings = new Map();
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i) * head.scale.y;
+      const x = Math.abs(position.getX(i) * head.scale.x);
+      rings.set(y, Math.max(x, rings.get(y) ?? 0));
+    }
+    const heights = [...rings.keys()].sort((a, b) => a - b);
+    const width = Math.max(...rings.values()) * 2;
+    const ratio = (heights.at(-1) - heights[0]) / width;
+    assert.ok(ratio > 1.1 && ratio < 1.3, face);
+    const cheeks = heights.filter((y) => y >= -0.082 && y <= 0.045);
+    assert.ok(cheeks.every((y) => rings.get(y) > (0.96 * width) / 2));
+    const chin = heights.filter((y) => y < -0.09);
+    assert.ok(
+      chin.every((y, i) => !i || rings.get(y) > rings.get(chin[i - 1])),
+    );
+  }
+});
