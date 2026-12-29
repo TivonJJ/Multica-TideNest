@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="coastal-scroll">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -162,8 +162,8 @@
               <button data-stop="lounge">休息室</button>
               <button data-stop="cafe">咖啡吧</button>
               <button data-stop="office">灵感室</button>
-              <button data-stop="whiteboard">团队白板</button>
-              <button data-stop="ranking">今日执行榜</button>
+              <button data-stop="whiteboard">团队看板</button>
+              <button data-stop="activity">团队动态</button>
               <button data-stop="meeting">会议室</button>
               <button data-stop="terrace">露台</button>
               <button data-stop="beach">沙滩</button>
@@ -292,6 +292,11 @@
         <button id="closeRoom" aria-label="关闭"></button>
       </form>
       <h2 id="roomTitle"></h2>
+      <div id="roomTabs" role="group" aria-label="团队看板" hidden>
+        <button data-room-view="whiteboard">待办概览</button>
+        <button data-room-view="activity">团队动态</button>
+        <button data-room-view="ranking">今日执行榜</button>
+      </div>
       <small id="roomStatus" role="status"></small>
       <div id="roomStats"></div>
       <div id="roomList"></div>

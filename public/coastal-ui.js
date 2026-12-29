@@ -111,7 +111,10 @@ export function settings(villa) {
   audio.className = "audioControls";
   for (const child of [...form.children])
     if (![title, close, radio].includes(child)) audio.append(child);
-  form.append(tabs, sky, audio, radio);
+  const content = document.createElement("div");
+  content.className = "settingContent";
+  content.append(sky, audio, radio);
+  form.append(tabs, content);
   const panels = { sky, audio, radio };
   const labels = { sky: "天气", audio: "声音", radio: "电台" };
   const symbols = { sky: "sun", audio: "sound", radio: "radio" };
@@ -120,7 +123,7 @@ export function settings(villa) {
     for (const tab of tabs.children)
       tab.setAttribute("aria-pressed", String(tab.dataset.section === id));
     dialog.dataset.section = id;
-    dialog.scrollTop = 0;
+    content.scrollTop = 0;
   }
   for (const [key, label] of Object.entries(labels)) {
     const tab = document.createElement("button");
@@ -133,7 +136,7 @@ export function settings(villa) {
   const note = document.createElement("small");
   note.className = "settingNote";
   note.textContent = "时间、天气、频道和音量保存在本机。声音需手动开启。";
-  form.append(note);
+  content.append(note);
   const open = (id) => {
     choose(id);
     if (!dialog.open) dialog.showModal();

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { teamSpace, ideaPrompt } from "../public/team-space.js";
 
-test("入口白板不混用阻塞和待办，排行榜按成员、执行编号及看板时区去重", () => {
+test("入口看板不混用阻塞和待办，排行榜按成员、执行编号及看板时区去重", () => {
   const at = "2026-12-29T17:30:00Z";
   const run = (id, agentId, status = "completed", completedAt = at) => ({
     id,
@@ -67,6 +67,41 @@ test("记录缺失与零条待办分开，未开放的执行历史不参与排�
   assert.deepEqual(m.todos, []);
   assert.equal(m.visible, false);
   assert.equal(m.ratio, "—");
+});
+test("动态按等待时间、已完成任务更新时间排序，同一任务只出现一次", () => {
+  const first = "2026-12-29T10:00:00Z";
+  const last = "2026-12-29T10:30:00Z";
+  const data = {
+    updatedAt: last,
+    agents: [{ id: "a", name: "A" }],
+    issues: [
+      { id: "1", status: "blocked", since: last },
+      { id: "2", status: "blocked", since: first },
+      { id: "3", status: "in_review" },
+      { id: "4", status: "done", updatedAt: first },
+      { id: "5", status: "done", updatedAt: last },
+      { id: "5", status: "done", updatedAt: last },
+    ],
+    recent: [
+      {
+        id: "r",
+        agentId: "a",
+        status: "completed",
+        issueId: "3",
+        completedAt: last,
+      },
+    ],
+  };
+  assert.deepEqual(
+    teamSpace(data).activity.map((g) => g.rows.map((i) => i.id)),
+    [["2", "1"], ["3"], ["5", "4"]],
+  );
+  assert.equal(
+    teamSpace({ ...data, historyAvailable: false }).activity[2].rows,
+    null,
+  );
+  assert.deepEqual(teamSpace({ ...data, issues: [] }).activity[2].rows, []);
+  assert.ok(teamSpace({}).activity.every((g) => g.rows === null));
 });
 test("灵感讨论的三种方式都只拟讨论草稿", () => {
   const prompts = ["clarify", "explore", "challenge"].map((mode) =>

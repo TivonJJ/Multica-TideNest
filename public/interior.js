@@ -240,8 +240,8 @@ function seaside(p) {
 }
 
 // Boards reuse the dashboard snapshot. No extra requests or local storage.
-function screen(p, x, y, z, w, h, action) {
-  box(p, ink, x, y, z, w + 0.12, h + 0.12, 0.12);
+function screen(p, x, y, z, w, h, action, reverse = false) {
+  if (!reverse) box(p, ink, x, y, z, w + 0.12, h + 0.12, 0.12);
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -253,7 +253,8 @@ function screen(p, x, y, z, w, h, action) {
     new T.PlaneGeometry(w, h),
     new T.MeshBasicMaterial({ map }),
   );
-  surface.position.set(x, y, z + 0.09);
+  if (reverse) surface.rotation.y = Math.PI;
+  surface.position.set(x, y, z + (reverse ? -0.09 : 0.09));
   if (action) surface.userData.station = action;
   p.add(surface);
   return (paint) => {
@@ -265,29 +266,27 @@ function screen(p, x, y, z, w, h, action) {
 function runner(p) {
   if (typeof document === "undefined") return;
   const canvas = document.createElement("canvas");
-  canvas.width = 768;
-  canvas.height = 1024;
+  canvas.width = 2048;
+  canvas.height = 416;
   const c = canvas.getContext("2d");
+  const name =
+    document.querySelector(".wordmark")?.textContent.trim() || "TideNest";
+  c.font = "800 342px system-ui";
+  const metrics = c.measureText(name);
+  const offset = (canvas.width - 424 - Math.min(metrics.width, 1580)) / 2;
   c.fillStyle = "#124e4a";
-  c.textAlign = "center";
-  c.font = "800 166px system-ui";
   c.fillText(
-    document.querySelector(".wordmark")?.textContent.trim() || "TideNest",
-    384,
-    810,
-    735,
+    name,
+    offset + 424,
+    208 +
+      (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2,
+    1580,
   );
-  c.globalAlpha = 0.65;
-  for (const x of [82, 461]) c.fillRect(x, 899, 225, 7);
-  c.fillStyle = "#bb6934";
-  c.beginPath();
-  c.arc(384, 902, 22, 0, Math.PI * 2);
-  c.fill();
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   const print = new T.Mesh(
-    new T.PlaneGeometry(1.7, 2.58),
+    new T.PlaneGeometry(7.68, 1.56),
     new T.MeshStandardMaterial({
       map,
       transparent: true,
@@ -296,8 +295,8 @@ function runner(p) {
       polygonOffsetFactor: -1,
     }),
   );
-  print.rotation.x = -Math.PI / 2;
-  print.position.set(0, 0.026, 6.15);
+  print.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+  print.position.set(0, 0.026, 0.5);
   print.receiveShadow = true;
   p.add(print);
   const logo = document.querySelector(".wordmark img");
@@ -305,7 +304,7 @@ function runner(p) {
     if (!logo?.naturalWidth || new URL(logo.src).origin !== location.origin)
       return;
     c.globalAlpha = 0.95;
-    c.drawImage(logo, 128, 36, 512, 512);
+    c.drawImage(logo, offset, 32, 352, 352);
     map.needsUpdate = true;
   }
   if (logo?.complete) stamp();
@@ -313,23 +312,12 @@ function runner(p) {
 }
 
 function displays(house) {
-  const leaders = screen(house, 4.47, 1.68, 6.49, 3.93, 1.93, "ranking");
   const ideas = screen(house, 11.14, 2.47, 0.35, 2.86, 1.57, "ideas");
   const meeting = screen(house, 11.04, 2.142, -7.48, 4.21, 2.16);
   const tv = screen(house, -10.84, 2.04, 0.362, 2.89, 1.67);
-  const board = screen(house, -4.47, 1.68, 6.49, 3.93, 1.93, "whiteboard");
-  const tray = decor(house, -4.47, 0.71, 6.73);
-  for (let i = 0; i < 3; i++)
-    soft(
-      tray,
-      [teal, coral, ink][i],
-      0.7 + i * 0.31,
-      0.02,
-      0,
-      0.25,
-      0.05,
-      0.05,
-    );
+  const entry = [house, -4.47, 1.68, 6.49, 3.93, 1.93];
+  const board = screen(...entry, "whiteboard");
+  const updates = screen(...entry, "activity", true);
   ideas?.((c, h) => {
     c.fillStyle = "#153e47";
     c.fillRect(0, 0, 1024, h);
@@ -384,24 +372,21 @@ function displays(house) {
   tv?.((c, h) => horizon(c, h, "休息一下"));
   let last;
   return (
-    {
-      counts,
-      todos,
-      todosPartial: partial,
-      ranking,
-      wins,
-      losses,
-      ratio,
-      visible,
-      partial: limited,
-    },
+    { counts, todos, todosPartial: partial, activity, partial: limited },
     stale,
     topics = [],
   ) => {
     const lines = todos
       ?.slice(0, 3)
       .map((t) => t.title || t.identifier || "未命名任务");
-    const top = ranking.slice(0, 3);
+    const highlights = activity.map(({ label, rows }) => ({
+      label,
+      count: rows?.length,
+      title:
+        rows?.[0]?.title ||
+        rows?.[0]?.identifier ||
+        (rows ? (rows.length ? "未命名任务" : "暂无") : "未载入"),
+    }));
     const key = JSON.stringify([
       counts,
       stale,
@@ -409,11 +394,7 @@ function displays(house) {
       lines,
       todos?.length,
       partial,
-      top,
-      wins,
-      losses,
-      ratio,
-      visible,
+      highlights,
       limited,
     ]);
     if (last === key) return;
@@ -440,65 +421,45 @@ function displays(house) {
       c.fillStyle = "#80cfbe";
       c.fillRect(53, 384, 150, 9);
     });
-    leaders?.((c, h) => {
-      c.fillStyle = "#fffced";
+    function base(c, h, hint) {
+      c.fillStyle = "#103e48";
       c.fillRect(0, 0, 1024, h);
-      c.fillStyle = "#12685f";
-      c.font = "bold 59px system-ui";
-      c.fillText("今日执行榜", 42, 84);
-      c.fillText("成功率", 708, 84);
-      c.fillStyle = "#cdded2";
-      c.fillRect(632, 46, 4, h - 92);
-      c.fillRect(42, 113, 540, 4);
-      c.fillRect(680, 113, 296, 4);
-      if (!top.length) {
-        c.font = "bold 44px system-ui";
-        c.fillStyle = "#57766f";
-        c.fillText(visible ? "今日暂无执行结果" : "历史未载入", 45, 250);
-      }
-      top.forEach(({ rank, name, wins }, i) => {
-        const y = 186 + i * 100;
-        c.fillStyle = "#154746";
-        c.font = "bold 44px system-ui";
-        let label = Array.from(name).slice(0, 24);
-        while (label.length && c.measureText(label.join("") + "…").width > 355)
-          label.pop();
-        c.fillText(
-          rank + "  " + label.join("") + (label.join("") === name ? "" : "…"),
-          43,
-          y,
-        );
-        c.textAlign = "right";
-        c.fillText(wins, 580, y);
-        c.textAlign = "left";
-        c.fillStyle = "#dee8db";
-        c.fillRect(43, y + 18, 537, 14);
-        c.fillStyle = ["#efab50", "#3cae9e", "#77afcd"][i];
-        c.fillRect(43, y + 18, (537 * wins) / Math.max(1, top[0].wins), 14);
-      });
-      c.fillStyle = "#08796a";
-      c.font = "bold 97px system-ui";
-      c.fillText(ratio, 690, 239, 285);
-      c.font = "bold 47px system-ui";
-      c.fillText("成功  " + (visible ? wins : "—"), 690, 321, 284);
-      c.fillStyle = "#bd5d31";
-      c.fillText("失败  " + (visible ? losses : "—"), 690, 398, 284);
-      c.fillStyle = stale ? "#ad4927" : "#608077";
+      c.fillStyle = stale ? "#ffad82" : "#91c9be";
       c.font = "bold 34px system-ui";
-      c.fillText(
-        stale
-          ? "快照过期 · 等待同步"
-          : limited
-            ? "按成功次数 · 部分记录"
-            : "按成功次数 · 点击查看全部",
-        43,
-        h - 37,
-      );
+      c.fillText(stale ? "快照过期 · 等待同步" : hint, 43, h - 37);
+      c.fillStyle = "#ffcf86";
+    }
+    function ellipsis(c, text, width) {
+      const line = Array.from(text).slice(0, 32);
+      if (line.join("") === text && c.measureText(text).width <= width)
+        return text;
+      while (line.length && c.measureText(line.join("") + "…").width > width)
+        line.pop();
+      return line.join("") + "…";
+    }
+    updates?.((c, h) => {
+      base(c, h, limited ? "部分记录 · 点击查看动态" : "点击查看动态与负责人");
+      c.font = "bold 59px system-ui";
+      c.fillText("团队动态", 42, 84);
+      c.fillStyle = "#80cfbe";
+      c.font = "bold 35px system-ui";
+      c.fillText("T E A M", 836, 78);
+      c.fillStyle = "#397078";
+      c.fillRect(42, 113, 934, 4);
+      highlights.forEach(({ label, count, title }, i) => {
+        const y = 201 + i * 92;
+        c.fillStyle = ["#ffae86", "#ffda8e", "#80dfc0"][i];
+        c.font = "bold 46px system-ui";
+        c.fillText(label, 43, y);
+        c.textAlign = "right";
+        c.fillText(count ?? "—", 290, y, 99);
+        c.textAlign = "left";
+        c.fillStyle = count ? "#f6f7e8" : "#91c9be";
+        c.fillText(ellipsis(c, title, 640), 335, y);
+      });
     });
     board?.((c, h) => {
-      c.fillStyle = "#fffced";
-      c.fillRect(0, 0, 1024, h);
-      c.fillStyle = "#12685f";
+      base(c, h, "点击查看待办、动态与执行榜");
       c.font = "bold 59px system-ui";
       c.fillText(
         "待办  " + (todos ? todos.length + (partial ? "+" : "") : ""),
@@ -506,45 +467,35 @@ function displays(house) {
         84,
       );
       c.fillText("全员概览", 679, 84);
-      c.fillStyle = "#cdded2";
+      c.fillStyle = "#397078";
       c.fillRect(632, 46, 4, h - 92);
       c.fillRect(42, 113, 540, 4);
       c.fillRect(680, 113, 296, 4);
       if (!lines?.length) {
         c.font = "bold 45px system-ui";
-        c.fillStyle = "#57766f";
+        c.fillStyle = "#91c9be";
         c.fillText(todos ? "暂无待办" : "待办未载入", 48, 245);
       }
       lines?.forEach((text, i) => {
         const y = 201 + i * 92;
         c.lineWidth = 6;
-        c.strokeStyle = "#509586";
+        c.strokeStyle = "#80cfbe";
         c.strokeRect(47, y - 35, 34, 34);
         c.font = "bold 47px system-ui";
-        c.fillStyle = "#154746";
-        let line = Array.from(text).slice(0, 32);
-        while (line.length && c.measureText(line.join("") + "…").width > 482)
-          line.pop();
-        c.fillText(line.join("") + (line.join("") === text ? "" : "…"), 104, y);
+        c.fillStyle = "#f6f7e8";
+        c.fillText(ellipsis(c, text, 482), 104, y);
       });
       counts.forEach((n, i) => {
         const y = 203 + i * 94;
-        c.fillStyle = "#385758";
+        c.fillStyle = "#cdece7";
         c.font = "bold 46px system-ui";
         c.fillText(["成员", "执行中", "阻塞"][i], 680, y);
-        c.fillStyle = ["#16414c", "#08796a", "#c8562c"][i];
+        c.fillStyle = ["#f6f7e8", "#80dfc0", "#ffae86"][i];
         c.font = "bold 68px system-ui";
         c.textAlign = "right";
         c.fillText(n, 973, y, 134);
         c.textAlign = "left";
       });
-      c.fillStyle = stale ? "#ad4927" : "#608077";
-      c.font = "bold 34px system-ui";
-      c.fillText(
-        stale ? "快照过期 · 等待同步" : "点击白板查看全部",
-        43,
-        h - 37,
-      );
     });
   };
 }
@@ -557,15 +508,18 @@ export function interiors(p) {
   soft(p, 0xffdfab, 0, 0.013, 0.5, 2.12, 0.019, 14.9);
   for (const s of [-1, 1]) {
     box(p, oak, s * 0.965, 0.024, 0.5, 0.017, 0.004, 13.53);
-    flowers(p, s * 2.02, 6.18, 0.91);
+
     flowers(p, s * 2.51, -6.13, 1.52);
     armchair(p, s * 4.92, -6.47, s * 0.48 + Math.PI, teal);
     disc(p, cream, s * 3.84, 0.31, -6.5, 0.74, 0.64);
   }
   soft(p, oak, -4.47, 0.342, 6.48, 3.98, 0.69, 0.83);
   light(box(p, cream, -4.47, 0.512, 6.898, 3.42, 0.043, 0.015));
-  soft(p, teal, 4.47, 0.342, 6.48, 3.98, 0.69, 0.83);
-  light(box(p, cream, 4.47, 0.512, 6.898, 3.42, 0.043, 0.015));
+  flowers(p, -2.02, 6.18, 0.91);
+  flowers(p, 2.63, 6.21, 1.23);
+  soft(p, teal, 4.59, 0.348, 6.54, 2.74, 0.694, 0.99);
+  for (let j = -1; j <= 1; j++)
+    soft(p, cream, 4.59 + j * 0.87, 0.74, 6.54, 0.854, 0.17, 0.96);
   const flock = decor(p, 0, 0, 0);
   for (let i = 0; i < 6; i++) {
     const bird = group(

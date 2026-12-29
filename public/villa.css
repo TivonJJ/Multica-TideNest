@@ -1126,7 +1126,6 @@ body:has(#talk[open]) {
   overflow-wrap: anywhere;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 #transcript {
   max-height: 31dvh;
@@ -2093,6 +2092,12 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
   box-shadow: 0 0 0 6px #06534966;
 }
 /* A single subdued surface keeps the message list readable over the bright bay. */
+#reports,
+#roomPanel:not([data-room="ideas"]) {
+  --scroll-thumb: #73b4a8;
+  --scroll-hover: #9bdbcb;
+  --scroll-active: #ffce89;
+}
 #reports {
   width: min(548px, 95vw);
   max-width: none;
@@ -2106,8 +2111,6 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
     0 4px 0 #08292c,
     0 22px 64px #031d2366;
   padding: 18px 20px 14px;
-  scrollbar-width: thin;
-  scrollbar-color: #507d78 transparent;
 }
 #reports::backdrop {
   background: #061f26a6;
@@ -2209,8 +2212,6 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
 #reportList {
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: #588581 transparent;
   min-height: 88px;
   max-height: min(56dvh, 425px);
   font-size: 13px;
@@ -2387,35 +2388,64 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
   width: 17px;
   height: 17px;
 }
+#roomPanel:not([data-room="ideas"]) {
+  background: linear-gradient(145deg, #1c5052, #102f36);
+  color: #f6f7e8;
+  border-color: #76a99c;
+}
+#roomTabs:not([hidden]) {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  margin: 16px 0 10px;
+  background: #0b3036;
+  border-radius: 14px;
+}
+#roomTabs button {
+  flex: 1;
+  padding: 9px 0;
+  border-radius: 11px;
+  border: 0;
+  font-size: 13px;
+  background: transparent;
+  box-shadow: none;
+  color: #b9dcd5;
+}
+#roomTabs button[aria-pressed="true"] {
+  background: #84dfc5;
+  color: #113f40;
+}
+#roomPanel:not([data-room="ideas"]) #roomStatus,
+#roomList small {
+  color: #b9dcd5;
+}
 #roomStats:not([hidden]) {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin: 20px 0 12px;
-  color: #52746c;
+  margin: 14px 0 8px;
+  color: #cae5df;
   font-size: 13px;
 }
 #roomStats div {
   border-radius: 14px;
-  background: #d9ece2;
-  padding: 10px 13px;
+  background: #ffffff10;
+  padding: 10px 12px;
 }
 #roomStats strong {
   display: block;
   font-size: 22px;
-  color: #086e64;
+  color: #86e5ca;
 }
-#roomStats div:last-child {
-  background: #f4e3c4;
-}
-#roomStats div:last-child strong {
-  color: #a45c29;
+[data-room="whiteboard"] #roomStats div:last-child strong,
+[data-room="activity"] #roomStats div:first-child strong,
+[data-room="ranking"] #roomStats div:nth-child(2) strong {
+  color: #ffcf86;
 }
 #roomList {
   overflow: auto;
   max-height: 46dvh;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 #roomList :is(button, div) {
   display: block;
@@ -2427,11 +2457,12 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
   border: 0;
   background: transparent;
   box-shadow: none;
-  border-bottom: 1px solid #b9d1c7;
+  color: inherit;
+  border-bottom: 1px solid #ffffff24;
   overflow-wrap: anywhere;
 }
 #roomList button:hover {
-  background: #dcecdf;
+  background: #ffffff12;
 }
 #roomList i {
   position: absolute;

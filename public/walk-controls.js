@@ -183,13 +183,9 @@ export function walkControls({
   function nearby(p) {
     if (visit.sports.activity || carry.active || visit.bed >= 0) return;
     if (room(p) === "灵感室") return ["ideas", "讨论灵感"];
-    for (const [id, label] of [
-      ["whiteboard", "查看白板"],
-      ["ranking", "查看执行榜"],
-    ]) {
-      if (Math.abs(p.x - stops[id].x) < 1.95 && p.z > 6.9 && p.z < 9.19)
-        return [id, label];
-    }
+    if (Math.abs(p.x - stops.whiteboard.x) >= 1.95) return;
+    if (p.z > 6.9 && p.z < 9.19) return ["whiteboard", "查看团队看板"];
+    if (p.z > 3.65 && p.z < 6.07) return ["activity", "查看团队动态"];
   }
   function use(key) {
     if (carry.active && !notices.open) {

@@ -6,6 +6,7 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
 (async () => {
   const browser = await chromium.launch({
     headless: true,
+    ignoreDefaultArgs: ["--hide-scrollbars"],
     channel: "chromium",
     args: ["--mute-audio"],
   });
@@ -36,6 +37,21 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
           path: path.join(process.env.SHOTS, "nest-" + name + ".png"),
         });
     };
+    // Position the existing orbit camera for the two off-axis screenshot checks.
+    await p.route("**/villa.js", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body:
+          (await response.text()) +
+          `
+        window.inspectEntry = (x,y,z,tx,ty,tz) => {
+          camera.position.set(x,y,z);
+          orbit.target.set(tx,ty,tz);
+          orbit.update();
+        };`,
+      });
+    });
     await p.goto(base);
     await p.waitForSelector("#names button");
     assert.equal((await p.innerText(".wordmark")).trim(), "TideNest");
@@ -58,7 +74,11 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.waitForSelector("#talk.drawer[open]");
     assert.equal(await p.inputValue("#recipient"), snap.todos[0].agentId);
     await p.click("#talkClose");
-    await station("ranking", 880, 615);
+    await p.mouse.click(880, 615);
+    assert.ok(!(await p.isVisible("#roomPanel")));
+    await station("whiteboard", 555, 615);
+    await p.click("[data-room-view=ranking]");
+    await shot("ranking");
     assert.ok((await p.locator("#roomList i").count()) > 0);
     await p.click("#closeRoom");
     await station("ideas", 1090, 458);
@@ -85,7 +105,7 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.waitForSelector("#viewport.walking");
     for (const [stop, id] of [
       ["whiteboard", "whiteboard"],
-      ["ranking", "ranking"],
+      ["activity", "activity"],
       ["office", "ideas"],
     ]) {
       await p.click("#route");
@@ -116,8 +136,37 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
       }),
     );
     await shot("tasks-mobile");
+    await p.click("[data-room-view=activity]");
+    await shot("activity-mobile");
+    await p.click("#closeRoom");
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await p.waitForTimeout(500);
+    await p.evaluate(() => window.inspectEntry(1.6, 18, 0.5, 0, 0, 0.5));
+    await p.waitForTimeout(350);
+    await shot("runner");
+    await p.evaluate(() =>
+      window.inspectEntry(-4.47, 3.9, 0.6, -4.47, 1.68, 6.4),
+    );
+    await p.waitForTimeout(350);
+    await shot("back");
+    await station("activity", 720, 480);
+    assert.match(
+      await p.innerText("#roomStats"),
+      /需协助[\s\S]*待评审[\s\S]*已完成/,
+    );
+    assert.equal(await p.locator("#roomList > *").count(), snap.issues.length);
+    await p.locator("#roomList button").first().click();
+    await p.waitForSelector("#talk.drawer[open]");
+    const recipient = await p.inputValue("#recipient");
+    assert.ok(
+      snap.issues.some(
+        (i) => i.status === "blocked" && i.agentId === recipient,
+      ),
+    );
     assert.deepEqual(errors, []);
-    console.log("TideNest、双白板、灵感室、草稿保护、漫游交互和窄屏通过");
+    console.log(
+      "TideNest、双面屏和执行榜、灵感室、草稿保护、漫游交互和窄屏通过",
+    );
   } finally {
     await browser.close();
   }

@@ -1,3 +1,46 @@
+/* Apply to a page or one subtree. Leave high-contrast scrollbars native. */
+@media (forced-colors: none) {
+  .coastal-scroll {
+    --scroll-thumb: #64988d;
+    --scroll-hover: #247769;
+    --scroll-active: #155951;
+  }
+  :where(.coastal-scroll, .coastal-scroll *) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+  @supports selector(::-webkit-scrollbar) {
+    :where(.coastal-scroll, .coastal-scroll *) {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    :where(.coastal-scroll, .coastal-scroll *)::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    :where(.coastal-scroll, .coastal-scroll *)::-webkit-scrollbar-thumb {
+      min-height: 36px;
+      min-width: 36px;
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background: var(--scroll-thumb) padding-box;
+    }
+    :where(.coastal-scroll, .coastal-scroll *)::-webkit-scrollbar-thumb:hover {
+      background-color: var(--scroll-hover);
+    }
+    :where(.coastal-scroll, .coastal-scroll *)::-webkit-scrollbar-thumb:active {
+      background-color: var(--scroll-active);
+    }
+    :where(.coastal-scroll, .coastal-scroll *)::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+  }
+}
+
+html.coastal-scroll:has(dialog:modal) {
+  overflow: hidden;
+}
+
 /* Shared shell, scene tools and sound cabinet. */
 .coastalHeader {
   display: flex;
@@ -271,7 +314,8 @@ html:not(.home) #panelToggle,
 :is(#mix, #sounds) {
   width: min(450px, 94vw);
   max-height: 90dvh;
-  overflow: auto;
+  overflow: hidden;
+  --setting-pad: 22px;
   color: #163f3a;
   background: linear-gradient(155deg, #fffdf2 40%, #eaf4e9);
   border: 2px solid #fffef7;
@@ -279,8 +323,35 @@ html:not(.home) #panelToggle,
     0 6px 0 #c5a273,
     0 17px 60px #08272c61;
   border-radius: 26px;
-  padding: 22px;
-  scrollbar-width: thin;
+  padding: var(--setting-pad);
+}
+:is(#mix, #sounds) form {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(90dvh - 4px - 2 * var(--setting-pad));
+}
+:is(#mix, #sounds) form > :is(h2, button) {
+  grid-area: 1 / 1;
+}
+:is(#mix, #sounds) form > button {
+  justify-self: end;
+  z-index: 1;
+}
+.settingContent {
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-inline: -4px -12px;
+  padding: 3px 12px 5px 4px;
+}
+.settingContent > :not([hidden]):first-child > fieldset:first-child,
+.settingContent > #radio {
+  margin-top: 0;
+}
+@media (max-height: 390px) {
+  :is(#mix, #sounds) {
+    --setting-pad: 12px;
+  }
 }
 :is(#mix, #sounds)::backdrop {
   background: #0b393e6b;
@@ -493,7 +564,7 @@ html:not(.home) #panelToggle,
 }
 @media (max-width: 460px) {
   :is(#mix, #sounds) {
-    padding: 16px;
+    --setting-pad: 16px;
   }
   :is(#mix, #sounds) .settingTabs button {
     padding: 8px 3px;
