@@ -36,7 +36,7 @@ export function createMeetings({ multica, file, onStart = () => {}, onChange = (
   }
 
   /** Atualiza o status das reuniões abertas; fecha as concluídas e as com mais de 2 dias. */
-  async function refresh() {
+  async function refresh({ persist = true } = {}) {
     let dirty = false;
     for (const m of list.filter((x) => OPEN.has(x.status))) {
       try {
@@ -56,7 +56,7 @@ export function createMeetings({ multica, file, onStart = () => {}, onChange = (
       list = list.slice(-50);
       dirty = true;
     }
-    if (dirty) await save();
+    if (dirty && persist) await save();
   }
 
   async function create({ title, prompt, agents }, withTempFile) {

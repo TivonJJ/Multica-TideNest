@@ -1,16 +1,22 @@
 # ATM 重装后从这里继续
 
-**2026-12-28 · 第四阶段提示音与可访问性**　中文只读看板已接入本地演示，使用 `npm ci` 安装锁定的 Three.js，然后运行 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start`。入口为 public/dashboard.js，指标在 public/metrics.js。旧 app.js 仅作参考，不再加载。办公室使用 public/studio.js、island.js、motion.js 和 framing.js。按 1–4 切换[全景](docs/atm/previews/overview.png)、[小组](docs/atm/previews/group.png)、[工位](docs/atm/previews/desk.png)和[跟随](docs/atm/previews/follow.png)。3、4 需先选人。不要接入真实派单。
+**2026-12-28 · 第五阶段只读联调准备**　中文只读看板已接入本地演示，使用 `npm ci` 安装锁定的 Three.js，然后运行 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start`。入口为 public/dashboard.js，指标在 public/metrics.js。旧 app.js 仅作参考，不再加载。办公室使用 public/studio.js、island.js、motion.js 和 framing.js。按 1–4 切换[全景](docs/atm/previews/overview.png)、[小组](docs/atm/previews/group.png)、[工位](docs/atm/previews/desk.png)和[跟随](docs/atm/previews/follow.png)。3、4 需先选人。不要接入真实派单。
 
-- 本轮 `npm test` 通过 37 项，含 28 人模拟快照、并发去重、跨日统计和业务写请求拦截。在演示服务运行时，使用全局 Playwright 和 Chromium 执行 `NODE_PATH="$(npm root -g)" node scripts/check-dashboard.cjs`，验证旧链接、指标过滤、定位与返回、各页签、390px 窄屏、部分记录提示、断线保留及无外部页面请求。
-- 尚未验证真实工作区。真实模式按人读取最近 30 条历史，标注部分记录，历史与产出要求启用登录保护。活动来自快照可见的时间记录，未接入完整事件流和交付链接。演示不加载本地外观、会议和确认记录。
+- 本轮 `npm test` 通过 42 项，含 28 人模拟快照、并发去重、跨日统计和业务写请求拦截。在演示服务运行时，使用全局 Playwright 和 Chromium 执行 `NODE_PATH="$(npm root -g)" node scripts/check-dashboard.cjs`，验证旧链接、指标过滤、定位与返回、各页签、390px 窄屏、部分记录提示、断线保留及无外部页面请求。
+- 尚未验证真实工作区。真实模式每人历史最多 3 页，每页 30 条，执行中明细取最近 15 条，标注部分记录，历史与产出要求启用登录保护。活动来自快照可见的时间记录，未接入完整事件流和交付链接。演示不加载本地外观、会议和确认记录。
 
 - 在同一个演示服务上运行 `NODE_PATH="$(npm root -g)" node scripts/check-studio.cjs`。已通过 28 人、六人逐席、抽屉、切岛、连续按键、拖动中断、减少动态和 Esc 返回检查。可选环境变量 SHOTS 指向已存在的截图目录。CI 需 npm ci 安装 three。
 - 选择 Social Media Curator，按 4，点击“演示返岗”，可观察[会议](docs/atm/previews/meeting.png)到[行走](docs/atm/previews/walking.png)的过渡。中途点“演示入会”可折返，仅改变本页动画。减少动态时直接切换位置。演示只读，不访问真实工作区。
 - 通过 31 人跨楼选择、会议往返、移动跟随和中途折返验证。每层 30 人，按团队和 ID 排序。每层展示最多两个进行中的会议，每桌最多 10 席。会议使用开放桌组，暂无玻璃隔间和发言信号。当前按固定通道预约起步，已测六名演示成员同时往返，尚未覆盖任意人员换座和交叉打断。近景仍按座位隐藏前方邻座，未实现通用遮挡检测。
 - 性能测试用本机 Apple M4 的 Chrome 和 ANGLE Metal，命令为 `NODE_PATH="$(npm root -g)" node scripts/bench-studio.cjs`。1440 × 900、28 人全景，预热 10 秒后记录 60.014 秒，共 3601 帧，中位 59.88 FPS，未降级。测量的是全景帧间隔，未测多设备或持续移动下的帧率。
 - 点顶栏“静音”打开提示音设置，手动开启后可试听。设置仅对本页生效，刷新恢复默认静音。事件、成员和免打扰时段可分别静音。反馈采用本地 Web Audio，不读取旧录音，也不朗读任务内容。public/events.js 统一检测事件，完成提示仅覆盖本页观察到运行中的执行。首屏、重连和过期记录不补播。
-- `NODE_PATH="$(npm root -g)" node scripts/check-alerts.cjs` 以合成快照检查首屏、键盘、双标签页、去重、失败优先和静音等价提示。以静音 Chromium 记录 Web Audio 节点启动，未人工试听。下一步是授权后的真实工作区只读联调。
+- `NODE_PATH="$(npm root -g)" node scripts/check-alerts.cjs` 以合成快照检查首屏、键盘、双标签页、去重、失败优先和静音等价提示。以静音 Chromium 记录 Web Audio 节点启动，未人工试听。
+
+## 第五阶段 · 真实工作区检查仍待授权
+
+- `node scripts/check-workspace.mjs` 默认使用模拟 CLI。只有获得目标工作区只读授权后才可加 `--live`。此时优先使用 MULTICA_BIN，再尝试 macOS Multica.app 内置 CLI 和 PATH。工作区由 MULTICA_WORKSPACE_ID 或 CLI 默认配置决定。脚本不会启动服务器，只输出人员、运行环境、阻塞、评审和日程数量，以及一名成员最近一页执行的字段覆盖率。不要把原始响应写入仓库。
+- 仓库已用本机 Multica 0.18.0 的离线帮助核对分页参数。任务列表按实际返回数量推进 offset，每种状态最多 5 页。历史按 before 游标推进，遇到无游标、重复页或达到上限不承诺完整。服务端仍使用 MULTICA_BIN 或 PATH，未自动切到桌面应用。真实模式不取运行消息，避免将命令、对话和日志传到浏览器。
+- `node --test test/readonly.test.mjs` 使用合成 CLI 进程和临时目录，覆盖参数限制、分页、登录、快照和 SSE 脱敏以及快照过期。只读服务仍有可能显示工作区的名称、标题和标识符。脱敏规则不保证识别所有敏感文本，不要公开暴露服务。
 
 ## 直接交给下一次 Codex 或 Kiro 的话
 
