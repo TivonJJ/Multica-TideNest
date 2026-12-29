@@ -320,7 +320,7 @@ function render(route = false, events = []) {
     agenda = v === "agenda",
     q = params();
   $("scope").textContent =
-    (data.demo ? "演示" : "当前工作区") +
+    (data.demo ? "演示" : data.sandbox ? "atm-sandbox · 实时" : "当前工作区") +
     " · 只读" +
     (data.partial ? " · 部分记录" : "");
   $("board").hidden = scene;
