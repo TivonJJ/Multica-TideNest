@@ -40,6 +40,27 @@ const path = require("node:path");
     };
     await send(6);
     await p.click("button[data-view=house]");
+    await send(20);
+    await p.waitForSelector('#viewport[data-count="8"]');
+    await p.click("#seatGroups button:nth-child(2)");
+    assert.equal(
+      await p.getAttribute("#seatGroups button:nth-child(2)", "aria-pressed"),
+      "true",
+    );
+    await p.click("#seatGroups button:first-child");
+    await p.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    if (process.env.SHOTS)
+      await p.screenshot({ path: path.join(process.env.SHOTS, "villa-8.png") });
+    await p.selectOption("#members", { index: 19 });
+    await p.waitForSelector('#viewport[data-count="4"]');
+    await p.selectOption("#capacity", "12");
+    await p.waitForSelector('#viewport[data-count="8"]');
+    await p.selectOption("#capacity", "20");
     await p.click("#expand");
     for (const n of [6, 12, 20, 7, 1, 20]) {
       await send(n);

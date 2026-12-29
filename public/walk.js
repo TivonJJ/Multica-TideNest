@@ -1,12 +1,12 @@
 import { destinations } from "./recreation.js";
 import { slope, lounges, approach } from "./bay.js";
-// Floor coordinates in metres. The first six retain their original desks.
-// Add a second pair of islands, then extend all four toward the sea and lobby.
+// Fill two widely spaced seats per island, then the middle and ends.
+// Each index stays put as the visible group grows.
 export const villaCapacity = 20;
 export function seatPosition(i) {
-  const bank = i < 12 ? Math.floor(i / 3) : i % 4;
-  const x = (bank % 2 ? 1 : -1) * (bank < 2 ? 2.88 : 6.58);
-  const z = (i < 12 ? (i % 3) - 1 : i < 16 ? -2 : 2) * 1.72;
+  const bank = i < 8 ? Math.floor(i / 2) : i % 4;
+  const x = (bank % 2 ? 1 : -1) * (bank < 2 ? 2.88 : 6.32);
+  const z = (i < 8 ? (i % 2 ? 1 : -1) : i < 12 ? 0 : i < 16 ? -2 : 2) * 1.88;
   return { x, z };
 }
 export const stops = {

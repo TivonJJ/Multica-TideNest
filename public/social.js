@@ -1,4 +1,6 @@
 import { reactFace } from "./face.js";
+import { throwSpace } from "./throw-space.js";
+import { duelPanel } from "./duel.js";
 import { stuntStage, stuntDuration } from "./stunt.js";
 import * as T from "three";
 import { shapes } from "./island.js";
@@ -153,6 +155,7 @@ export function hasLineOfSight(ray, house, actors, origin, v) {
 }
 
 export function socialControls({
+  plan,
   scene,
   house,
   camera,
@@ -170,6 +173,7 @@ export function socialControls({
     hand = handRig(scene);
   const ray = new T.Raycaster();
   let stage;
+  const arena = duelPanel($("duel"), reset);
   let current,
     openId,
     action,
@@ -194,6 +198,8 @@ export function socialControls({
   function reset() {
     if (openId) close();
     if (current) reactFace(current.head);
+    arena.close();
+    stage?.clear();
     canvas.classList.remove("stunt");
     action = null;
     current = null;
@@ -217,7 +223,7 @@ export function socialControls({
       current.agent.name + " · " + labels[current.motion.phase];
     const shake = !holding && canShake(current);
     for (const button of chat.querySelectorAll(
-      '[data-gesture="slap"],[data-gesture="slam"],[data-gesture="carry"]',
+      '[data-gesture="slap"],[data-gesture="slam"],[data-gesture="duel"],[data-gesture="carry"]',
     ))
       button.disabled = holding;
     chat.querySelector('[data-gesture="shake"]').disabled = !shake;
@@ -240,13 +246,35 @@ export function socialControls({
           onGrab(v);
           return;
         }
-        if (kind === "slam") {
+        if (kind === "slam" || kind === "duel") {
+          const place = v.motion.at;
+          const spot = kind === "slam" ? throwSpace(plan, place) : null;
+          if (kind === "slam" && !spot) {
+            $("gestureHint").textContent = "附近空间不足，可以试试擂台 PK";
+            return;
+          }
           stage ??= stuntStage();
-          stage.start(visitorStyle(), v.style);
+          stage.start(
+            visitorStyle(),
+            v.style,
+            spot
+              ? {
+                  world: scene,
+                  house,
+                  source: v,
+                  spot,
+                  place,
+                  visitor: camera.position.clone(),
+                }
+              : null,
+          );
+          if (kind === "duel") arena.open(v.agent.name, reduce.matches);
         }
-        action = { kind, id: openId, age: 0 };
-        reply.textContent = v.agent.name + "　" + responses[kind];
-        reply.hidden = false;
+        action = { kind, id: openId, age: 0, source: v };
+        if (kind !== "duel") {
+          reply.textContent = v.agent.name + "　" + responses[kind];
+          reply.hidden = false;
+        }
       }
       close();
     };
@@ -261,16 +289,30 @@ export function socialControls({
       action.age += dt;
       if (
         action.id !== id ||
-        action.age > (action.kind === "slam" ? stuntDuration : 2.15) ||
+        action.source !== current ||
+        (action.kind !== "duel" &&
+          action.age > (action.kind === "slam" ? stuntDuration : 2.15)) ||
         (action.kind === "shake" && !canShake(current))
       ) {
+        arena.close();
+        stage?.clear();
         action = null;
         reply.hidden = true;
       }
     }
-    canvas.classList.toggle("stunt", action?.kind === "slam");
-    if (action?.kind === "slam")
-      stage.frame(reduce.matches ? 2.48 : action.age, camera.aspect);
+    const performing = action?.kind === "slam" || action?.kind === "duel";
+    canvas.classList.toggle("stunt", performing);
+    if (action?.kind === "duel")
+      stage.duelFrame(arena.update(dt), camera.aspect, reduce.matches);
+    if (action?.kind === "slam") {
+      const t = reduce.matches ? 3.09 : action.age;
+      stage.frame(t, camera.aspect);
+      const message =
+        current.agent.name +
+        "　" +
+        (t < 1.3 ? "诶？等一下！" : t < 2.7 ? "哇啊——！" : responses.slam);
+      if (reply.textContent !== message) reply.textContent = message;
+    }
     hint.hidden = !current || !!openId || !!action;
     if (!hint.hidden) {
       const label =
@@ -285,9 +327,7 @@ export function socialControls({
           v,
           camera,
           hand,
-          reaction && reaction.kind !== "slam" && !reduce.matches
-            ? reaction
-            : null,
+          reaction && !performing && !reduce.matches ? reaction : null,
           reduce.matches ? 1 : dt,
           v === current,
         );
@@ -301,8 +341,9 @@ export function socialControls({
     reset,
     open,
     close,
+    duelKey: arena.key,
     get stage() {
-      return action?.kind === "slam" ? stage : null;
+      return action?.kind === "slam" || action?.kind === "duel" ? stage : null;
     },
     get online() {
       return enabled();

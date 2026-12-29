@@ -64,7 +64,7 @@ test("自动带路完整绕行，WASD 可中断，斜向速度不叠加", () => 
 });
 test("跳跃不允许连跳、穿桌或掉出露台，俯仰有界", () => {
   const v = visitor(plan);
-  Object.assign(v.position, { x: 0.99, z: 0 });
+  Object.assign(v.position, { x: 0.99, z: seatPosition(2).z });
   v.jump();
   let peak = 0;
   for (let i = 0; i < 30; i++) {

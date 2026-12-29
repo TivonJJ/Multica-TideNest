@@ -237,6 +237,8 @@ export function walkControls({
       carry.active?.flight ||
       (carry.active && e.key === "Escape")
     ) {
+      if (social.stage && !e.repeat && social.duelKey(e.code))
+        e.preventDefault();
       if (e.key === "Escape" || e.code === "KeyR") {
         e.preventDefault();
         if (carry.active) putDown();
@@ -476,6 +478,9 @@ export function walkControls({
       carry.grab(v);
       player.position.pitch = -0.11;
       perspective(true);
+    },
+    get visitorRoot() {
+      return body.root;
     },
     get carriedId() {
       return notices.open ? null : carry.active?.id;
