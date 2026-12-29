@@ -106,7 +106,6 @@ export function settings(villa) {
   tabs.className = "settingTabs";
   const sky = document.createElement("section");
   sky.innerHTML = weatherFields;
-  if (villa) sky.append($("rainSound").closest("label"));
   const radio = $("radio"),
     audio = document.createElement("section");
   audio.className = "audioControls";

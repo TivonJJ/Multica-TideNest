@@ -53,7 +53,7 @@ export function allowed(args) {
     return (
       rest.length === 8 &&
       statusFlag === "--status" &&
-      ["blocked", "in_review", "done"].includes(status) &&
+      ["blocked", "in_review", "done", "todo"].includes(status) &&
       limitFlag === "--limit" &&
       limit === "100" &&
       offsetFlag === "--offset" &&

@@ -29,9 +29,6 @@
   margin-right: 16px;
   gap: 9px;
 }
-.coastalHeader .homeLinks svg {
-  width: 30px;
-}
 .coastalHeader .homeLinks :is(a, button) {
   transition: none;
   color: #335955;
@@ -207,9 +204,18 @@ html:not(.home) #panelToggle,
     padding: 0 10px;
     font-size: 12px;
   }
-  .coastalHeader #connection,
-  .coastalHeader .homeLinks strong {
+  .coastalHeader #connection {
     display: none;
+  }
+  .coastalHeader .homeLinks strong {
+    font-size: 0;
+    letter-spacing: 0;
+    gap: 0;
+    margin-right: 5px;
+  }
+  .wordmark img {
+    width: 28px;
+    height: 28px;
   }
   .coastalHeader .homeLinks {
     gap: 0;

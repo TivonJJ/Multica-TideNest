@@ -1,0 +1,127 @@
+// Loopback demo only. All clicks use the same camera and scene as the player.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
+(async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: "chromium",
+    args: ["--mute-audio"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
+    });
+    const snap = await (await p.request.get(base + "/api/office")).json();
+    assert.ok(
+      snap.demo && snap.todos?.length,
+      "Use the updated local DEMO service",
+    );
+    const errors = [];
+    p.setDefaultTimeout(20000);
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    p.on("request", (r) => {
+      if (r.method() !== "GET" || !r.url().startsWith(base + "/"))
+        errors.push(r.method());
+    });
+    const shot = async (name) => {
+      await p.mouse.move(4, 4);
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, "nest-" + name + ".png"),
+        });
+    };
+    await p.goto(base);
+    await p.waitForSelector("#names button");
+    assert.equal((await p.innerText(".wordmark")).trim(), "TideNest");
+    assert.ok(
+      await p.evaluate(
+        () => document.querySelector(".wordmark img").naturalWidth > 0,
+      ),
+    );
+    await shot("home");
+    async function station(id, x, y) {
+      await p.mouse.click(x, y);
+      await p.waitForSelector('#roomPanel[open][data-room="' + id + '"]', {
+        timeout: 5000,
+      });
+      await shot(id);
+    }
+    await station("whiteboard", 555, 615);
+    assert.equal(await p.locator("#roomList> *").count(), snap.todos.length);
+    await p.locator("#roomList button").first().click();
+    await p.waitForSelector("#talk.drawer[open]");
+    assert.equal(await p.inputValue("#recipient"), snap.todos[0].agentId);
+    await p.click("#talkClose");
+    await station("ranking", 880, 615);
+    assert.ok((await p.locator("#roomList i").count()) > 0);
+    await p.click("#closeRoom");
+    await station("ideas", 1090, 458);
+    await p.selectOption(
+      "#ideaMember",
+      snap.agents.find((a) => a.blocked.length).id,
+    );
+    await p.selectOption("#ideaMode", "explore");
+    await p.fill("#ideaText", "给第一次来访的小队设计一场欢迎仪式");
+    await shot("discuss");
+    await p.click("#discuss");
+    await p.waitForSelector("#talk.drawer[open]");
+    assert.match(await p.inputValue("#draftMessage"), /三种不同的方案/);
+    assert.equal(await p.inputValue("#blockers"), "");
+    assert.ok(await p.isChecked("#freshChat"));
+    assert.ok(await p.isDisabled("#sendMessage"));
+    await p.fill("#draftMessage", "保留之前的草稿");
+    await p.click("#talkClose");
+    await station("ideas", 1090, 458);
+    await p.click("#discuss");
+    assert.equal(await p.inputValue("#draftMessage"), "保留之前的草稿");
+    await p.click("#talkClose");
+    await p.keyboard.press("i");
+    await p.waitForSelector("#viewport.walking");
+    for (const [stop, id] of [
+      ["whiteboard", "whiteboard"],
+      ["ranking", "ranking"],
+      ["office", "ideas"],
+    ]) {
+      await p.click("#route");
+      await p.click('[data-stop="' + stop + '"]');
+      await p.waitForSelector('[data-stop="' + stop + '"][aria-pressed=true]', {
+        state: "attached",
+      });
+      await p.waitForSelector(
+        '[data-stop="' + stop + '"][aria-pressed=false]',
+        { state: "attached", timeout: 45000 },
+      );
+      await shot("near-" + stop);
+      await p.keyboard.press("e");
+      await p.waitForSelector('#roomPanel[open][data-room="' + id + '"]');
+      await p.click("#closeRoom");
+      console.log(stop, "OK");
+    }
+    await p.click("#leave");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.waitForTimeout(350);
+    await shot("mobile");
+    await p.mouse.click(133, 497);
+    await p.waitForSelector('#roomPanel[open][data-room="whiteboard"]');
+    assert.ok(
+      await p.evaluate(() => {
+        const d = document.getElementById("roomPanel");
+        return d.scrollWidth <= d.clientWidth;
+      }),
+    );
+    await shot("tasks-mobile");
+    assert.deepEqual(errors, []);
+    console.log("TideNest、双白板、灵感室、草稿保护、漫游交互和窄屏通过");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

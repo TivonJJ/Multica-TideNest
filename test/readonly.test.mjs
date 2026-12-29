@@ -131,7 +131,7 @@ test(
  const responses={
  "agent list":{agents:[agent]},"runtime list":{runtimes:[{id:"rt",status:"online",name:"机房"}]},
  "squad list":[],"autopilot list":{autopilots:[]},
- "issue list":{issues:args.includes("blocked")?[{id:"b",title:"token=SYNTHETIC_VALUE",assignee_type:"agent",assignee_id:"a"}]:[],has_more:false},
+ "issue list":{issues:args.includes("todo")?[{id:"t",identifier:"T-1",title:"token=SYNTHETIC_VALUE",description:"SYNTHETIC_VALUE",assignee_type:"agent",assignee_id:"a"}]:args.includes("blocked")?[{id:"b",title:"token=SYNTHETIC_VALUE",assignee_type:"agent",assignee_id:"a"}]:[],has_more:false},
  "agent tasks":{tasks:[{id:"run",status:"running",attribution:{initiator:{name:"SYNTHETIC_VALUE"}}},{id:"old",status:"done",completed_at:"2026-12-28T12:00Z",result:"SYNTHETIC_VALUE"}],has_more:false}
  };
  console.log(JSON.stringify(responses[key]));
@@ -185,6 +185,13 @@ test(
     };
     const first = await poll((x) => x.agents);
     assert.equal(first.sandbox, true);
+    assert.equal(first.todos.length, 1);
+    assert.equal(first.todos[0].identifier, "T-1");
+    assert.equal(first.todos[0].agentId, "a");
+    assert.doesNotMatch(
+      JSON.stringify(first.todos),
+      /SYNTHETIC_VALUE|description/,
+    );
     assert.equal(first.recent.length, 1);
     assert.equal(first.agents[0].work.length, 1);
     assert.equal(first.agents[0].work[0].startedAt, null);

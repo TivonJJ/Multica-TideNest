@@ -15,6 +15,8 @@ export const stops = {
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
   cafe: { x: -10.81, z: -3.78, yaw: 0, pitch: -0.11 },
   meeting: { x: 11.05, z: -1.08, yaw: 0, pitch: -0.065 },
+  ranking: { x: 4.47, z: 9.06, yaw: 0, pitch: 0.04 },
+  whiteboard: { x: -4.47, z: 9.06, yaw: 0, pitch: 0.04 },
   office: { x: 10.98, z: 6.37, yaw: 0, pitch: -0.06 },
   beach: approach(lounges[0]),
   terrace: { x: 0, z: -9.45, yaw: 0, pitch: -0.14 },
@@ -25,11 +27,13 @@ export const doors = [
 ];
 export function room({ x, z }) {
   if (x < -15.7) return "西岸礁滩";
+  if (z > 8.5 && z < 9.19 && Math.abs(Math.abs(x) - 4.47) < 1.95)
+    return "别墅入口";
   if (z > 8.5) return x < -6 && z > 11 ? "露天淋浴" : "入户泳池";
   if (z <= slope.end) return "潮汐湾沙滩";
   if (z < slope.top) return "海滨步道";
   if (z < -8.35) return "海景露台";
-  if (x > 8) return z < 0 ? "会议室" : "我的办公室";
+  if (x > 8) return z < 0 ? "会议室" : "灵感室";
   if (x < -8) return z < 0 ? "咖啡吧" : "休息室";
   return z > 5.3 ? "别墅入口" : "办公区";
 }

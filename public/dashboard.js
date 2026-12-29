@@ -6,6 +6,7 @@ import { home } from "./entry.js";
 const bindPreferences = settings(false);
 const notifyEvents = alerts();
 bindPreferences();
+const brandName = document.querySelector(".wordmark").textContent.trim();
 const $ = (id) => document.getElementById(id);
 $("home").onclick = () => {
   location.href = home;
@@ -434,7 +435,7 @@ function render(route = false, events = []) {
   $("studio").hidden = !scene;
   $("boardTitle").textContent = agenda ? "团队日程" : "团队看板";
   document.title =
-    (scene ? "办公室预览" : $("boardTitle").textContent) + " · ATM";
+    (scene ? "办公室预览" : $("boardTitle").textContent) + " · " + brandName;
   $("tabs").hidden = agenda;
   document
     .querySelectorAll("[data-tab]")

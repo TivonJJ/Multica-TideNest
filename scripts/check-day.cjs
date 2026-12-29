@@ -139,6 +139,11 @@ const path = require("node:path");
     await p.click("#walkSky");
     await p.selectOption("#dayTime", "dusk");
     await p.selectOption("#weather", "storm");
+    assert.ok(await p.isHidden("#rainSound"));
+    await p.click('button[data-section="audio"]');
+    assert.ok(
+      await p.locator("fieldset:has(#ambience) #rainSound").isVisible(),
+    );
     await p.check("#rainSound");
     await p.keyboard.press("Escape");
     await shot("rain");

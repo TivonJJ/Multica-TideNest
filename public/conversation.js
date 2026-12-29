@@ -417,6 +417,20 @@ export function conversation({
   };
   return {
     sync,
+    brainstorm(id, text) {
+      if (!this.open(id, undefined, undefined, true)) return false;
+      if (draft.value.trim()) {
+        status.textContent = "已保留原草稿。处理后可回灵感室继续。";
+        draft.focus();
+        return true;
+      }
+      issues.value = "";
+      issues.onchange();
+      fresh.checked = true;
+      fresh.onchange();
+      insert(text);
+      return true;
+    },
     inspect(id, ref) {
       if (!this.open(id, undefined, undefined, true)) return false;
       drawer.inspect(ref);

@@ -53,7 +53,11 @@ function brand(body, file) {
   if (!/\.(html|js)$/.test(file)) return body;
   let s = body.toString("utf8");
   if (BRAND_NAME) s = s.replaceAll("Agent Office", BRAND_NAME).replaceAll("AGENT OFFICE", BRAND_NAME.toUpperCase());
-  if (BRAND_LOGO) s = s.replaceAll("/brand/logo.svg", BRAND_LOGO);
+  if (BRAND_NAME && file.endsWith(".html")) {
+    const label = BRAND_NAME.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    s = s.replaceAll("TideNest", () => label);
+  }
+  if (BRAND_LOGO) s = s.replaceAll("/brand/logo.svg", BRAND_LOGO).replaceAll("/brand/tidenest.svg", BRAND_LOGO);
   return Buffer.from(s, "utf8");
 }
 const LOGIN_PAGE = fileURLToPath(new URL("./login.html", import.meta.url));
@@ -291,7 +295,7 @@ const wardrobe = sandbox && process.env.ATM_VILLA_PRESETS === "1"
 let portraitFor;
 async function buildSnapshot() {
   const includeHistory = DEMO || handleActions.enabled;
-  const [agentsRaw, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw] = await Promise.all([
+  const [agentsRaw, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw, todoRaw] = await Promise.all([
     multica(["agent", "list"]),
     multica(["runtime", "list"]),
     issuePage("blocked"),
@@ -303,6 +307,7 @@ async function buildSnapshot() {
     }),
     // Issues "Em revisão" por agente: quem já entregou e espera revisão.
     issuePage("in_review"), includeHistory ? issuePage("done") : { issues: [], partial: true },
+    includeHistory ? issuePage("todo").catch(() => null) : null,
   ]);
   const agents = records(agentsRaw,"agents");
   const inReview = new Map();
@@ -367,6 +372,8 @@ async function buildSnapshot() {
     sandbox,
     meetings: meetings.active().map(m => ({ ...m, title: redact(m.title), identifier: redact(m.identifier) })),
     partial: !DEMO || [blockedRaw, reviewRaw, doneRaw].some(page => page.partial),
+    todos: todoRaw?.issues.map(({id, identifier, title, agentId})=>({id, identifier, title, agentId})) ?? null,
+    todosPartial: !!todoRaw?.partial,
     issues: [...blockedRaw.issues, ...reviewRaw.issues, ...doneRaw.issues],
     recent,
     historyAvailable: includeHistory,

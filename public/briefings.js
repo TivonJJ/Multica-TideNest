@@ -1,3 +1,4 @@
+import { glyph } from "./coastal-ui.js";
 import { inbox, kinds, messageKey } from "./inbox.js";
 import { bayMonitor } from "./bay-notices.js";
 import { faceAngle } from "./villa-life.js";
@@ -41,6 +42,8 @@ export function briefings({
   const $ = (id) => document.getElementById(id);
   const panel = $("reports"),
     read = bayMonitor();
+  $("closeReports").innerHTML = glyph("close");
+  $("markAll").insertAdjacentHTML("afterbegin", glyph("check"));
   const messages = inbox(),
     toast = $("teamPing");
   let filter = "all",
@@ -102,9 +105,8 @@ export function briefings({
       toast.hidden = true;
     if (!panel.open) return;
     $("markAll").disabled = !count;
-    $("inboxStatus").textContent = available()
-      ? "本页未读 " + count + " · 仅显示当前快照中的记录"
-      : "连接中断或快照过期，暂停定位";
+    $("inboxStatus").textContent = count ? count + " 未读" : "";
+    $("reportOffline").hidden = available();
     const rows = messages.list(filter);
     if (["all", "unread", "blocked"].includes(filter)) rows.unshift(...demo);
     const signature = JSON.stringify([
@@ -130,21 +132,38 @@ export function briefings({
       b.classList.toggle("unread", item.demo || messages.isNew(item));
       badge.textContent = kinds[item.status];
       title.textContent = item.title;
+      const time = document.createElement("time");
       const date = Date.parse(item.at);
-      meta.textContent = [
-        item.name,
-        item.identifier,
-        Number.isFinite(date) &&
-          new Date(date).toLocaleString("zh-CN", {
-            month: "2-digit",
-            day: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-      ]
+      if (Number.isFinite(date)) {
+        time.dateTime = new Date(date).toISOString();
+        time.textContent = new Date(date).toLocaleString("zh-CN", {
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false,
+        });
+      }
+      meta.textContent = [item.name, item.identifier]
         .filter(Boolean)
         .join(" · ");
-      b.append(badge, title, meta);
+      if (b.classList.contains("unread"))
+        b.setAttribute(
+          "aria-label",
+          [
+            "未读",
+            badge.textContent,
+            title.textContent,
+            meta.textContent,
+            time.textContent,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      b.title = [item.title, meta.textContent, time.textContent]
+        .filter(Boolean)
+        .join(" · ");
+      b.append(badge, title, meta, time);
       b.onclick = () => visit(item);
       list.append(b);
     }
