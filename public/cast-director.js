@@ -219,7 +219,7 @@ function updo(group, palette) {
   }
 }
 
-function hairstyle(vrm) {
+function hairstyle(vrm, face) {
   const head = vrm.humanoid.getRawBoneNode("head"),
     group = new T.Group();
   vrm.scene.updateMatrixWorld(true);
@@ -244,27 +244,34 @@ function hairstyle(vrm) {
     roughness: 0.28,
   });
   glasses(group, metal);
-  function bead(x, y, z, w, h, material) {
+  function bead(parent, y, w, h, material) {
     const sphere = new T.Mesh(new T.SphereGeometry(1, 16, 12), material);
-    sphere.position.set(x, y, z);
+    sphere.position.y = y;
     sphere.scale.set(w, h, w);
-    group.add(sphere);
+    parent.add(sphere);
   }
   const pearl = new T.MeshStandardMaterial({
     color: 0xffedcf,
     roughness: 0.18,
   });
   for (const s of [-1, 1]) {
-    bead(s * 0.102, 1.447, -0.036, 0.005, 0.005, metal);
-    bead(s * 0.102, 1.433, -0.036, 0.0016, 0.013, metal);
-    bead(s * 0.102, 1.417, -0.036, 0.005, 0.008, pearl);
+    // The two outer lobe vertices in HairSample_Female are weighted to
+    // the head. Read them after sculpting, in the same bind space as the hair.
+    const stud = new T.Group();
+    stud.position.fromBufferAttribute(face, s < 0 ? 1824 : 1875);
+    stud.position.x += s * 0.001;
+    stud.position.z -= 0.001;
+    group.add(stud);
+    bead(stud, 0, 0.0042, 0.0042, metal);
+    bead(stud, -0.012, 0.0011, 0.011, metal);
+    bead(stud, -0.026, 0.0046, 0.0076, pearl);
     lock(
       group,
       palette[1],
       [
         [s * 0.071, 1.591, -0.034],
         [s * 0.092, 1.532, -0.052],
-        [s * 0.084, 1.449, -0.063],
+        [s * 0.091, 1.449, -0.063],
         [s * 0.103, 1.383, -0.049],
         [s * 0.091, 1.317, -0.081],
       ],
@@ -274,6 +281,7 @@ function hairstyle(vrm) {
   }
 }
 export function director(vrm) {
+  let face;
   const seen = new Set();
   vrm.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
@@ -282,6 +290,7 @@ export function director(vrm) {
     if (seen.has(geo)) return;
     seen.add(geo);
     const pos = geo.attributes.position;
+    if (m.name.includes("Face_00_SKIN")) face = pos;
     if (m.name.includes("_HAIR_02")) o.visible = false;
     if (m.name.includes("_HAIR_01")) {
       // Omit the accessory and tie sections of this pinned source mesh.
@@ -302,6 +311,12 @@ export function director(vrm) {
             pos.getZ(i) + 0.015 * t,
           );
         else pos.setX(i, x + 0.012 * (1 - t));
+      }
+      // Shorten the original temple wisps above the studs. Keep the two
+      // longer face-framing locks separate from the lobes.
+      for (let i = 1387; i < 2945; i++) {
+        const y = pos.getY(i);
+        if (y < 1.51) pos.setY(i, 1.51 + (y - 1.51) * 0.47);
       }
     }
     if (m.name.includes("Body_00_SKIN")) {
@@ -385,5 +400,5 @@ export function director(vrm) {
       m.shadeColorFactor.setRGB(0.63, 0.61, 1.02);
     }
   }
-  hairstyle(vrm);
+  hairstyle(vrm, face);
 }

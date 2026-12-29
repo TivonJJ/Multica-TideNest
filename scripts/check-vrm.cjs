@@ -58,6 +58,15 @@ const path = require("node:path");
           "true",
         );
         await shot(id + "-" + mode);
+        if (id === "jin" && mode === "face") {
+          // Include the ear attachment and temple strands in visual reviews.
+          await p.mouse.move(660, 400);
+          await p.mouse.down();
+          await p.mouse.move(765, 400);
+          await p.mouse.up();
+          await shot("jin-profile");
+          await p.click("#reset");
+        }
       }
       const speaker = await p.textContent("[data-id=" + id + "]");
       assert.ok((await p.textContent("#speaker")).startsWith(speaker));

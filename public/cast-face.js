@@ -5,14 +5,15 @@ const faces = {
     eye: 1479,
     lip: 1421,
     chin: 1389,
-    cheek: 0.062,
-    tilt: 5.8,
-    opening: 0.75,
-    smile: 0.95,
-    smirk: 1.6,
-    width: 1.23,
-    blush: 0.152,
-    rouge: 0.63,
+    cheek: 0.116,
+    jawLength: 8.5,
+    tilt: 5.2,
+    opening: 0.685,
+    smile: 0.25,
+    smirk: 2.1,
+    width: 1.15,
+    blush: 0.105,
+    rouge: 0.56,
     iris: ["36122b", "ae4930", "ffcf56"],
   },
   cha: {
@@ -115,6 +116,25 @@ function sculpt(x, y, z, p) {
       (1 +
         (p.smile + (p.smirk ?? 0) * Math.sign(x)) * Math.min(a / 16, 1) ** 2) +
     chin * (2.55 * bell(x / 16) - 1.2 * bell((a - 21) / 17));
+  if (p === faces.jin) {
+    // Lengthen the lower face gradually, leaving the ear roots in place.
+    const jaw = Math.min(1, Math.max(0, (p.eye - 12 - y) / 76)) * front;
+    const brow = bell((y - p.eye - 36) / 14) * bell((a - 42) / 29) * front;
+    const lift = brow * (-1.2 + (4.8 * (a - 38)) / 24);
+    const taper = bell((y - p.chin - 19) / 19) * Math.min(1, a / 36) * front;
+    const straighten = eye * bell((a - 40) / 15) * (a - 40) * 0.18;
+    return [
+      (x + dx - Math.sign(x) * (1.45 * eye + 3.3 * taper)) * 0.001,
+      (y +
+        dy -
+        p.jawLength * jaw +
+        lift -
+        straighten -
+        1.2 * chin * bell(x / 15)) *
+        0.001,
+      (z + 4.1 * nose - 3.6 * jaw) * 0.001,
+    ];
+  }
   return [(x + dx) * 0.001, (y + dy) * 0.001, (z + 4.8 * nose) * 0.001];
 }
 
@@ -180,6 +200,20 @@ function skin(p) {
  col=mix(col,vec3(1.,.194,.21),${p.blush}*exp(-dot(cheek,cheek)));
  col=mix(col,vec3(.98,.58,.48),.55*exp(-dot(tip,tip)));
  col=mix(col,vec3(.79,.068,.117),${p.rouge}*exp(-dot(lip,lip)));
+ ${
+   p === faces.jin
+     ? `
+ vec2 lipstick=(faceUV-vec2(.0,.759))/vec2(.051,.012);
+ float bow=.155*exp(-pow(abs(lipstick.x-.265)*6.,2.));
+ float contour=length(vec2(lipstick.x, lipstick.y + bow));
+ col=mix(col,vec3(.52,.025,.082),.47*(1.-smoothstep(.48,1.08,contour)));
+ vec2 lidShadow=(faceUV-vec2(.134,.545))/vec2(.1,.023);
+ col=mix(col,vec3(.295,.046,.085),.33*exp(-dot(lidShadow,lidShadow)));
+ float mark=length((uv-vec2(.672,.667))*vec2(.85,1.));
+ col=mix(col,vec3(.082,.022,.041),.9*(1.-smoothstep(.0028,.0044,mark)));
+ `
+     : ""
+ }
  col+=vec3(.12,.072,.055)*exp(-dot(lip-vec2(.15,.75),lip-vec2(.15,.75))*6.);
  `;
 }
