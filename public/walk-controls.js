@@ -1,4 +1,4 @@
-import { visitor, deskVisit, room, stops } from "./walk.js";
+import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
   plan,
@@ -6,6 +6,7 @@ export function walkControls({
   host,
   camera,
   selected,
+  social,
   enter,
   exit,
 }) {
@@ -32,6 +33,7 @@ export function walkControls({
   function leave() {
     if (!player) return;
     pause();
+    social.reset();
     player = null;
     wasLocked = false;
     if (locked()) document.exitPointerLock();
@@ -67,9 +69,7 @@ export function walkControls({
       const agent = selected();
       if (b.dataset.stop === "desk" && !agent) return;
       const target =
-        b.dataset.stop === "desk"
-          ? deskVisit(agent.index)
-          : stops[b.dataset.stop];
+        b.dataset.stop === "desk" ? agent.goal.visit : stops[b.dataset.stop];
       if (player.go(target)) {
         goal = b;
         seat = agent;
@@ -77,7 +77,25 @@ export function walkControls({
       canvas.focus({ preventScroll: true });
     };
   }
+  function interact() {
+    if (!player || !social.open()) return false;
+    pause();
+    if (locked()) {
+      wasLocked = false;
+      document.exitPointerLock();
+      $("lookHint").textContent = "拖动环视或单击锁定鼠标";
+    }
+    return true;
+  }
+  $("greet").onclick = interact;
   window.addEventListener("keydown", (e) => {
+    if (social.menu) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        social.close();
+      }
+      return;
+    }
     if (e.key === "Escape" && player) {
       e.preventDefault();
       leave();
@@ -97,6 +115,10 @@ export function walkControls({
       return;
     }
     if (!player) return;
+    if (e.code === "KeyE" && !e.repeat) {
+      interact();
+      return;
+    }
     if (e.code === "Space" && e.target.closest?.("button")) return;
     if (moves.includes(e.code)) {
       if (!keys.size) last = performance.now();
@@ -109,7 +131,10 @@ export function walkControls({
     e.preventDefault();
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
-  window.addEventListener("blur", pause);
+  window.addEventListener("blur", () => {
+    pause();
+    social.reset();
+  });
   document.addEventListener("visibilitychange", pause);
   document.addEventListener("pointerlockchange", () => {
     if (locked()) {
@@ -127,7 +152,11 @@ export function walkControls({
     }
   });
   canvas.addEventListener("pointerdown", (e) => {
-    if (!player || locked() || e.button !== 0) return;
+    if (!player || social.menu || e.button !== 0) return;
+    if (locked()) {
+      interact();
+      return;
+    }
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -144,14 +173,10 @@ export function walkControls({
   });
   canvas.addEventListener("lostpointercapture", () => (drag = null));
   canvas.addEventListener("pointerup", async (e) => {
-    if (
-      !player ||
-      drag?.id !== e.pointerId ||
-      drag.moved ||
-      e.pointerType !== "mouse"
-    )
+    if (!player || drag?.id !== e.pointerId || drag.moved || social.menu)
       return;
     try {
+      if (interact() || e.pointerType !== "mouse") return;
       await canvas.requestPointerLock?.();
     } catch {
       dragHint();
@@ -169,6 +194,9 @@ export function walkControls({
       (seat?.id !== agent?.id || seat?.index !== agent?.index)
     )
       pause();
+    if (goal === desk && agent && seat?.goal !== agent.goal) {
+      if (!player.go(agent.goal.visit)) pause();
+    }
     seat = agent;
     const dt =
       last === undefined ? 0 : Math.max(0, Math.min(0.2, (ms - last) / 1000));
@@ -200,9 +228,20 @@ export function walkControls({
     get active() {
       return !!player;
     },
+    get guiding() {
+      return !!goal;
+    },
+    get seeking() {
+      return goal === $("visit") ? seat?.id : null;
+    },
     get moving() {
       return (
-        player && (changed || keys.size || player.navigating || player.airborne)
+        player &&
+        (changed ||
+          social.moving ||
+          keys.size ||
+          player.navigating ||
+          player.airborne)
       );
     },
     update,

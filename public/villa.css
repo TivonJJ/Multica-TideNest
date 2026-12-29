@@ -366,3 +366,106 @@ kbd {
     max-width: 86px;
   }
 }
+
+#reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 7px;
+  height: 7px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #16433777,
+    0 1px 4px #163d3b50;
+}
+#chat,
+#greet,
+#reply {
+  position: absolute;
+  left: 50%;
+  bottom: 95px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  text-align: center;
+  padding: 11px 18px;
+  border-radius: 22px;
+  background: #fffdf5f7;
+  box-shadow: 0 4px 20px #163d3b33;
+  overflow-wrap: anywhere;
+}
+#reply {
+  top: 9%;
+  bottom: auto;
+}
+#greet,
+#reply {
+  background: #104f49f2;
+  color: white;
+}
+#chat {
+  pointer-events: auto;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  margin: 8px 0;
+}
+.actions button {
+  background: #d6eee4;
+  color: #115447;
+  border-radius: 20px;
+}
+.actions button:hover:not(:disabled) {
+  color: white;
+  background: #126e65;
+}
+.actions button:disabled {
+  opacity: 0.45;
+}
+#dismiss {
+  background: #f3eee4;
+}
+.tour:has(#chat:not([hidden])) .directions {
+  visibility: hidden;
+}
+.tour:has(#chat:not([hidden])) #chat {
+  bottom: 0;
+}
+@media (max-width: 760px) {
+  #greet {
+    bottom: 145px;
+  }
+  #reply {
+    top: 16%;
+  }
+  .actions button {
+    padding: 7px 10px;
+  }
+}
+.tour:has(#reply:not([hidden])) .directions,
+.tour:has(#reply:not([hidden])) #reticle,
+.tour:has(#chat:not([hidden])) #reticle,
+.tour:has(#greet:not([hidden])) #reticle {
+  visibility: hidden;
+}
+#extra {
+  margin-top: 7px;
+  font-size: 12px;
+}
+#extra summary {
+  color: #60736f;
+  cursor: pointer;
+}
+#extra button {
+  background: #f9e9d7;
+  color: #814725;
+}
+#chat {
+  max-height: 100%;
+  overflow: auto;
+}

@@ -1,0 +1,271 @@
+import { activity } from "./motion.js";
+import { seatPosition } from "./walk.js";
+
+// Every seat has an aisle point outside the furniture's collision box.
+// Only the short transfer from chair to aisle is off the walking graph.
+function place(key, phase, x, z, yaw, dx, dz, standing = false) {
+  const aisle = { x: x + dx, z: z + dz };
+  return {
+    key,
+    phase,
+    x,
+    z,
+    yaw,
+    aisle,
+    standing,
+    visit: {
+      ...aisle,
+      yaw: Math.atan2(dx, dz),
+      pitch: standing ? -0.03 : -0.19,
+    },
+  };
+}
+export function workstationPlace(i) {
+  const { x, z } = seatPosition(i),
+    s = Math.sign(x);
+  return place("desk" + i, "desk", x, z, (s * Math.PI) / 2, 0.83 * s, 0.86);
+}
+export const conference = Array.from({ length: 6 }, (_, i) => {
+  const s = i % 2 ? 1 : -1;
+  return place(
+    "meeting" + i,
+    "meeting",
+    11.04 + 1.22 * (1 - Math.floor(i / 2)),
+    -4.12 + s * 1.34,
+    s === 1 ? 0 : Math.PI,
+    0,
+    1.25 * s,
+  );
+});
+export const breaks = [
+  place("coffee", "coffee", -9.14, -3.84, 0, 0.36, 1.23, true),
+  place("sofa", "sofa", -12.21, 4.9, -Math.PI / 2, 1.08, 0.29),
+  place("sea", "sea", 2.32, -9.13, 0, -0.69, 1.05, true),
+];
+export const labels = {
+  desk: "工位",
+  meeting: "开会",
+  coffee: "喝咖啡",
+  sofa: "休息",
+  sea: "看海",
+  walk: "行走",
+  rise: "起身",
+  sit: "入座",
+};
+const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+export function faceAngle(a, b) {
+  return Math.atan2(a.x - b.x, a.z - b.z);
+}
+export function angleDelta(angle) {
+  return Math.atan2(Math.sin(angle), Math.cos(angle));
+}
+function settle(m, place) {
+  Object.assign(m, {
+    x: place.x,
+    z: place.z,
+    yaw: place.yaw,
+    stand: place.standing ? 1 : 0,
+    phase: place.phase,
+    at: place,
+    goal: place,
+    path: [],
+    delay: 0,
+  });
+}
+export function resident(i) {
+  const m = { desk: workstationPlace(i), stride: 0 };
+  settle(m, m.desk);
+  return m;
+}
+
+function journey(m, to, plan) {
+  const first = m.at?.aisle ?? (plan.free(m) ? { x: m.x, z: m.z } : m.transfer);
+  const path = plan.route(first, to.aisle);
+  if (!path.length) return false;
+  m.goal = to;
+  m.transfer = first;
+  m.path = [first, ...path, to];
+  return true;
+}
+function advance(m, dt) {
+  if (!m.path.length) return;
+  if (m.delay > 0) {
+    m.delay = Math.max(0, m.delay - dt);
+    return;
+  }
+  if (m.at && m.stand < 1) {
+    m.phase = "rise";
+    m.stand = Math.min(1, m.stand + dt / 0.38);
+    return;
+  }
+  m.at = null;
+  const next = m.path[0],
+    d = distance(m, next);
+  if (d < 0.001) {
+    if (m.path.length === 1) {
+      m.yaw = m.goal.yaw;
+      if (!m.goal.standing && m.stand > 0) {
+        m.stand = Math.max(0, m.stand - dt / 0.4);
+        m.phase = "sit";
+        return;
+      }
+      settle(m, m.goal);
+    } else {
+      m.transfer = next;
+      m.path.shift();
+    }
+    return;
+  }
+  m.phase = "walk";
+  m.stand = 1;
+  const step = Math.min(d, dt * 1.68);
+  m.yaw += angleDelta(faceAngle(m, next) - m.yaw) * Math.min(1, dt * 13);
+  m.x += ((next.x - m.x) * step) / d;
+  m.z += ((next.z - m.z) * step) / d;
+  m.stride += step;
+}
+
+// Reserve the shared aisles in 100 ms slots. Already moving agents retain
+// priority. A new departure waits in its seat instead of stacking in the door.
+function schedule(actors) {
+  const busy = [];
+  for (const { motion: m } of actors
+    .filter((v) => v.motion.path.length)
+    .sort((a, b) => Number(!!a.motion.at) - Number(!!b.motion.at))) {
+    const clone = { ...m, path: [...m.path], delay: 0 };
+    const points = [];
+    for (let i = 0; i < 450 && clone.path.length; i++) {
+      advance(clone, 0.1);
+      points.push({ x: clone.x, z: clone.z });
+    }
+    let delay = Math.round(m.delay * 10);
+    if (m.at) {
+      while (
+        delay < 450 &&
+        points.some((p, i) =>
+          busy[i + delay]?.some((q) => distance(p, q) < 0.8),
+        )
+      )
+        delay += 2;
+      m.delay = delay * 0.1;
+    }
+    points.forEach((p, i) => (busy[i + delay] ??= []).push(p));
+  }
+}
+
+export function routines(plan) {
+  let time = 0,
+    nextBreak = 9,
+    cursor = 0,
+    destination = 0;
+  const rest = new Map();
+  function update(
+    actors,
+    meetings,
+    dt,
+    { reduced = false, stale = false, layout = false, focus } = {},
+  ) {
+    time += dt;
+    const present = new Map(actors.map((v) => [v.agent.id, v]));
+    const attending = new Map();
+    for (const meeting of meetings) {
+      if (meeting.status !== "in_progress") continue;
+      for (const id of meeting.agents ?? []) {
+        const person = present.get(id);
+        if (!person || person.agent.state === "offline" || attending.has(id))
+          continue;
+        // Keep the current seat when another guest arrives or leaves.
+        attending.set(id, null);
+      }
+    }
+    const freeSeats = new Set(conference);
+    const guests = [...attending.keys()].slice(0, conference.length);
+    for (const id of guests) {
+      const goal = present.get(id).motion.goal;
+      if (freeSeats.delete(goal)) attending.set(id, goal);
+    }
+    for (const id of guests) {
+      if (attending.get(id)) continue;
+      const spot = freeSeats.values().next().value;
+      freeSeats.delete(spot);
+      attending.set(id, spot);
+    }
+    for (const [id, pause] of rest) {
+      const v = present.get(id);
+      if (
+        !v ||
+        stale ||
+        reduced ||
+        attending.has(id) ||
+        activity(v.agent) !== "idle" ||
+        v.agent.state !== "idle" ||
+        time >= pause.until
+      )
+        rest.delete(id);
+    }
+    if (!reduced && !stale && time >= nextBreak && actors.length) {
+      nextBreak = time + 14;
+      const spot = breaks[destination % breaks.length];
+      for (let i = 0; i < actors.length; i++) {
+        const v = actors[(cursor + i) % actors.length],
+          a = v.agent;
+        if (
+          v.motion.phase !== "desk" ||
+          a.state !== "idle" ||
+          activity(a) !== "idle" ||
+          attending.has(a.id) ||
+          rest.has(a.id) ||
+          a.id === focus ||
+          a.trial
+        )
+          continue;
+        rest.set(a.id, { spot, until: time + 31 });
+        destination++;
+        cursor = (cursor + i + 1) % actors.length;
+        break;
+      }
+    }
+    let changed = false;
+    for (const v of actors) {
+      const m = v.motion,
+        id = v.agent.id;
+      const to = attending.get(id) ?? rest.get(id)?.spot ?? m.desk;
+      if (reduced || layout || v.agent.state === "offline") {
+        settle(m, to);
+      } else if (m.goal.key !== to.key) {
+        m.delay = 0;
+        if (!journey(m, to, plan)) settle(m, to);
+        changed = true;
+      }
+    }
+    if (changed) schedule(actors);
+    for (const v of actors) advance(v.motion, dt);
+  }
+  return { update };
+}
+
+// Aim at a visible upper body. Check both horizontal and vertical angles,
+// then test the actual room geometry (including translucent partitions).
+export function aimedAt(actors, view, visible) {
+  let best = null,
+    score = 0.92;
+  for (const v of actors) {
+    const m = v.motion;
+    if (v.agent.state === "offline" || !m.at || m.goal !== m.at) continue;
+    const dx = m.x - view.x,
+      dz = m.z - view.z,
+      dy = 1.32 + m.stand * 0.24 - view.y;
+    const d = Math.hypot(dx, dy, dz);
+    if (d > 1.8 || d < 0.36) continue;
+    const alignment =
+      (dy * Math.sin(view.pitch) -
+        (dx * Math.sin(view.yaw) + dz * Math.cos(view.yaw)) *
+          Math.cos(view.pitch)) /
+      d;
+    if (alignment > score && visible(v)) {
+      best = v;
+      score = alignment;
+    }
+  }
+  return best;
+}

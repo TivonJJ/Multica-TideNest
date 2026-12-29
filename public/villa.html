@@ -33,6 +33,26 @@
         <div class="tour">
           <strong id="location" role="status">别墅入口</strong>
           <button id="leave" type="button">退出漫游　<kbd>Esc</kbd></button>
+          <div id="reticle" aria-hidden="true"></div>
+          <button id="greet" hidden></button>
+          <div id="chat" role="group" aria-label="面对面互动" hidden>
+            <strong id="partner"></strong>
+            <div class="actions">
+              <button data-gesture="wave">挥手问好</button>
+              <button data-gesture="shake">握手</button>
+              <button data-gesture="cheer">鼓励</button>
+              <button id="dismiss">取消</button>
+            </div>
+            <small id="gestureHint"></small>
+            <details id="extra">
+              <summary>夸张动作 · 仅本地</summary>
+              <div class="actions">
+                <button data-gesture="slap">卡通扇耳光</button>
+                <button data-gesture="scold">符号吐槽 #?!</button>
+              </div>
+            </details>
+          </div>
+          <div id="reply" role="status" hidden></div>
           <div class="directions">
             <div aria-label="自动带路" role="group">
               <button data-stop="entry">入口</button>

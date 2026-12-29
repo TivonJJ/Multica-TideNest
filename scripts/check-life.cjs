@@ -1,0 +1,134 @@
+// Synthetic SSE only. No mutations, real messages, or personal browser profile.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+(async () => {
+  const headed = process.env.HEADED === "1";
+  const browser = await chromium.launch({
+    headless: !headed,
+    args: headed ? [] : ["--enable-unsafe-swiftshader"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 1100, height: 700 },
+      reducedMotion: headed ? "no-preference" : "reduce",
+    });
+    p.setDefaultTimeout(36000);
+    const errors = [],
+      writes = [];
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.error(e.message);
+    });
+    p.on("request", (r) => {
+      if (r.method() !== "GET") writes.push(r.method());
+    });
+    const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
+    assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
+    await p.addInitScript(() => {
+      window.EventSource = class {
+        constructor() {
+          window.feed = this;
+        }
+      };
+    });
+    await p.goto(url + "/villa.html");
+    await p.waitForFunction(() => !!window.feed?.onmessage);
+    const agents = ["乔", "澄", "林", "夏", "宁", "周"].map((name, i) => ({
+      id: "sample-" + i,
+      portrait: i,
+      name,
+      state: "idle",
+      work: [],
+      blocked: [],
+    }));
+    const send = async (meetingIds = [], stale = false) =>
+      p.evaluate(
+        (data) => window.feed.onmessage({ data: JSON.stringify(data) }),
+        {
+          agents,
+          demo: true,
+          stale,
+          meetings: meetingIds.length
+            ? [
+                {
+                  status: "in_progress",
+                  id: "demo",
+                  agents: meetingIds,
+                  title: "下一版海滨办公室",
+                },
+              ]
+            : [],
+        },
+      );
+    const shot = async (name) => {
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, "life-" + name + ".png"),
+        });
+    };
+    await send();
+    await p.selectOption("#members", { index: 2 });
+    await p.click("button[data-view=house]");
+    await p.click("#walk");
+    await p.click("#visit");
+    await p.waitForSelector("#visit[aria-pressed=true]");
+    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector("#greet:visible");
+    assert.match(await p.innerText("#greet"), /林/);
+    await p.keyboard.press("e");
+    await p.waitForSelector("#chat:visible");
+    await shot("menu");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#viewport[data-view=walk]");
+    for (const kind of ["wave", "shake", "cheer", "slap", "scold"]) {
+      await p.click("#greet");
+      if (["slap", "scold"].includes(kind)) await p.click("#extra summary");
+      await p.click('[data-gesture="' + kind + '"]');
+      await p.waitForSelector("#reply:visible");
+      console.log(kind, await p.innerText("#reply"));
+      await p.waitForTimeout(760);
+      await shot(kind);
+      await p.waitForSelector("#reply", { state: "hidden" });
+    }
+    await p.click("#greet");
+    agents[2].state = "offline";
+    await send();
+    await p.waitForSelector("#chat", { state: "hidden" });
+    await p.waitForSelector("#greet", { state: "hidden" });
+    agents[2].state = "idle";
+    await send([agents[2].id, agents[3].id]);
+    await p.waitForTimeout(400);
+    await p.click("#visit");
+    await p.waitForSelector("#visit[aria-pressed=true]");
+    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector('#location:text-is("会议室")');
+    await p.waitForSelector("#greet:visible");
+    assert.match(await p.innerText("#greet"), /林.*开会/);
+    await p.waitForTimeout(600);
+    await shot("meeting");
+    await p.click("#greet");
+    assert.equal(await p.isDisabled('[data-gesture="shake"]'), true);
+    await send([], true);
+    await p.waitForSelector("#chat", { state: "hidden" });
+    await p.waitForSelector("#greet", { state: "hidden" });
+    agents[2].state = "working";
+    agents[2].work = [{ status: "running" }];
+    await send();
+    await p.click("#visit");
+    await p.waitForSelector("#visit[aria-pressed=true]");
+    await p.waitForSelector("#visit[aria-pressed=false]");
+    await p.waitForSelector('#location:text-is("办公区")');
+    await p.waitForSelector("#greet:visible");
+    assert.match(await p.innerText("#greet"), /林.*工位/);
+    await p.click("#leave");
+    assert.deepEqual(writes, []);
+    assert.deepEqual(errors, []);
+    console.log("近距离互动、离线中断、跟随入会及返岗通过");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

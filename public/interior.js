@@ -67,11 +67,13 @@ function partitions(house) {
     light(box(house, cream, x, 3.39, 0.208, 5.86, 0.026, 0.042));
     soft(house, cream, side * 8.02, 1.85, 0, 0.23, 3.7, 0.52);
   }
-  return (position) => {
+  return (position, walkers = []) => {
     for (const { slider, middle } of sliders) {
-      const d = position
+      let d = position
         ? Math.hypot(position.x - 8, position.z - middle)
         : Infinity;
+      for (const m of walkers)
+        d = Math.min(d, Math.hypot(m.x - 8, m.z - middle));
       slider.position.z =
         middle - 2.1 * T.MathUtils.smoothstep(3.55 - d, 0, 1.94);
     }
@@ -405,8 +407,8 @@ export function interiors(p) {
   }
   return {
     report: displays(p),
-    update(t, position) {
-      slide(position);
+    update(t, position, walkers) {
+      slide(position, walkers);
       water.position.x = 0.13 * Math.sin(t);
       flock.position.set(Math.sin(0.16 * t) * 12, 0.43 * Math.sin(t * 0.84), 0);
       flock.children.forEach((bird, i) => {

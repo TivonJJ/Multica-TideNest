@@ -2,15 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { coast } from "../public/coast.js";
-import {
-  room,
-  visitor,
-  deskVisit,
-  doors,
-  stops,
-  seatPosition,
-} from "../public/walk.js";
+import { room, visitor, doors, stops, seatPosition } from "../public/walk.js";
 
+import { workstationPlace } from "../public/villa-life.js";
+const deskVisit = (i) => workstationPlace(i).visit;
 const { plan } = coast(new T.Scene());
 const idle = new Set();
 test("入口、六席、休息室、会议室与露台之间均有可走路线", () => {

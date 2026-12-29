@@ -1,0 +1,186 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as T from "three";
+import { coast, seated } from "../public/coast.js";
+import { animate } from "../public/island.js";
+import {
+  routines,
+  resident,
+  conference,
+  breaks,
+  workstationPlace,
+  aimedAt,
+} from "../public/villa-life.js";
+
+const villa = coast(new T.Scene());
+villa.furnish(20);
+const { plan } = villa;
+const worker = (id) => ({
+  id: "a" + id,
+  state: "working",
+  work: [{ status: "running" }],
+  blocked: [],
+});
+function simulation(n = 20) {
+  const actors = Array.from({ length: n }, (_, i) => ({
+    agent: worker(i),
+    motion: resident(i),
+  }));
+  const life = routines(plan);
+  function run(seconds, ids = [], options = {}) {
+    const meetings = ids.length
+      ? [{ status: "in_progress", agents: ids.map((i) => "a" + i) }]
+      : [];
+    for (let i = 0; i < Math.round(seconds * 30); i++)
+      life.update(actors, meetings, 1 / 30, options);
+  }
+  return { actors, run };
+}
+test("满员 20 席都能走到会议桌六席与三处短休点", () => {
+  for (let i = 0; i < 20; i++) {
+    const { aisle } = workstationPlace(i);
+    for (const { aisle: target } of [...conference, ...breaks]) {
+      const route = plan.route(aisle, target);
+      assert.equal(route.at(-1), target);
+      let p = aisle;
+      for (const q of route) {
+        assert.ok(plan.clear(p, q));
+        p = q;
+      }
+    }
+  }
+});
+test("只移动人物，工位固定，重复会议快照不会重启路线", () => {
+  const group = new T.Group(),
+    agent = worker(2);
+  const v = seated(group, agent, 2);
+  v.agent = agent;
+  const life = routines(plan);
+  const desk = v.root.getWorldPosition(new T.Vector3());
+  const phases = new Set();
+  for (let i = 0; i < 800; i++) {
+    life.update([v], [{ status: "in_progress", agents: [agent.id] }], 1 / 30);
+    phases.add(v.motion.phase);
+    animate(v, i / 30, 1 / 30);
+  }
+  assert.deepEqual([...phases], ["rise", "walk", "sit", "meeting"]);
+  assert.equal(v.motion.at, conference[0]);
+  assert.equal(v.body.position.x, conference[0].x);
+  assert.ok(desk.equals(v.root.getWorldPosition(new T.Vector3())));
+});
+test("会议去重与限座，离线跳过，六人会后返岗", () => {
+  const { run, actors } = simulation();
+  actors[0].agent.state = "offline";
+  run(40, [0, 1, 1, 2, 3, 4, 5, 6, 7]);
+  const seated = actors.filter((v) => v.motion.phase === "meeting");
+  assert.equal(seated.length, 6);
+  assert.equal(new Set(seated.map((v) => v.motion.at)).size, 6);
+  assert.equal(actors[7].motion.phase, "desk");
+  assert.equal(actors[0].motion.phase, "desk");
+  run(40);
+  assert.ok(actors.every((v) => v.motion.at === v.motion.desk));
+});
+test("休息只选空闲成员，工作插入时原地折返，无快照时不发起新休息", () => {
+  const { actors, run } = simulation(5);
+  for (const v of actors) Object.assign(v.agent, { state: "idle", work: [] });
+  actors[0].agent.blocked.push({ id: "issue" });
+  actors[1].agent.work.push({ queued: true });
+  run(11, [], { focus: "a2" });
+  assert.equal(actors[3].motion.goal.phase, "coffee");
+  const m = actors[3].motion;
+  const before = { ...m };
+  actors[3].agent = worker(3);
+  run(1 / 30);
+  assert.equal(m.goal, m.desk);
+  assert.ok(Math.hypot(m.x - before.x, m.z - before.z) < 0.1);
+  run(32, [], { stale: true });
+  assert.ok(actors.every((v) => v.motion.phase === "desk"));
+});
+test("走到一半散会可返岗，减少动态时直接落座和复位", () => {
+  const { actors, run } = simulation();
+  const m = actors[0].motion;
+  run(5, [0]);
+  assert.equal(m.phase, "walk");
+  run(15);
+  assert.equal(m.phase, "desk");
+  run(1 / 30, [0], { reduced: true });
+  assert.equal(m.phase, "meeting");
+  run(1 / 30, [], { reduced: true });
+  assert.equal(m.phase, "desk");
+});
+test("只有视线内、在场且未被遮挡的成员可互动", () => {
+  const { actors, run } = simulation(1);
+  const v = actors[0],
+    view = { ...v.motion.desk.visit, y: 1.55 };
+  assert.equal(
+    aimedAt(actors, view, () => true),
+    v,
+  );
+  assert.equal(
+    aimedAt(actors, view, () => false),
+    null,
+  );
+  assert.equal(
+    aimedAt(actors, { ...view, yaw: view.yaw + Math.PI }, () => true),
+    null,
+  );
+  assert.equal(
+    aimedAt(actors, { ...view, z: 7 }, () => true),
+    null,
+  );
+  run(0.1, [0]);
+  assert.equal(
+    aimedAt(actors, view, () => true),
+    null,
+  );
+  v.agent.state = "offline";
+  run(0.1);
+  assert.equal(
+    aimedAt(actors, view, () => true),
+    null,
+  );
+});
+
+test("会议中有人离开时其他人保留座位，新人补位", () => {
+  const { actors, run } = simulation();
+  run(0.1, [2, 5, 10], { reduced: true });
+  const seats = actors.map((v) => v.motion.at);
+  run(0.1, [10, 3, 5], { reduced: true });
+  assert.equal(actors[5].motion.at, seats[5]);
+  assert.equal(actors[10].motion.at, seats[10]);
+  assert.equal(actors[3].motion.at, seats[2]);
+  assert.equal(actors[2].motion.phase, "desk");
+});
+
+test("真实玻璃挡住互动视线，门滑开后可以对话", async () => {
+  const { hasLineOfSight } = await import("../public/social.js");
+  const { house, update } = villa;
+  const ray = new T.Raycaster();
+  const view = (z) => {
+    const eye = new T.Vector3(7.54, 1.55, z);
+    house.updateMatrixWorld(true);
+    return hasLineOfSight(ray, house, [], eye, {
+      motion: { x: 8.48, z, stand: 1 },
+    });
+  };
+  update(0, null);
+  assert.equal(view(-4), false);
+  assert.equal(view(-1.69), false);
+  update(0, null, [{ x: 8.48, z: -1.69 }]);
+  assert.equal(view(-1.69), true);
+  assert.equal(view(-4), false);
+});
+
+test("空闲轮换到咖啡吧、沙发和露台，工作中不离席", () => {
+  const { actors, run } = simulation(4);
+  for (const v of actors.slice(0, 3))
+    Object.assign(v.agent, { state: "idle", work: [] });
+  const seen = new Set();
+  for (let i = 0; i < 75; i++) {
+    run(1);
+    for (const v of actors) seen.add(v.motion.phase);
+    assert.equal(actors[3].motion.phase, "desk");
+  }
+  for (const phase of ["coffee", "sofa", "sea"])
+    assert.ok(seen.has(phase), phase);
+});
