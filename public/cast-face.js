@@ -6,13 +6,14 @@ const faces = {
     lip: 1421,
     chin: 1389,
     cheek: 0.062,
-    tilt: 3.8,
-    opening: 0.78,
-    smile: 1.8,
+    tilt: 5.8,
+    opening: 0.75,
+    smile: 0.95,
+    smirk: 1.6,
     width: 1.23,
     blush: 0.152,
     rouge: 0.63,
-    iris: ["301329", "833349", "f39366"],
+    iris: ["36122b", "ae4930", "ffcf56"],
   },
   cha: {
     eye: 1244,
@@ -110,7 +111,9 @@ function sculpt(x, y, z, p) {
     Math.sign(x) * (a - 41) * eye * 0.075;
   const dy =
     eye * ((p.opening - 1) * (y - p.eye) + (p.tilt * (a - 37)) / 24) +
-    mouth * (1 + p.smile * Math.min(a / 16, 1) ** 2) +
+    mouth *
+      (1 +
+        (p.smile + (p.smirk ?? 0) * Math.sign(x)) * Math.min(a / 16, 1) ** 2) +
     chin * (2.55 * bell(x / 16) - 1.2 * bell((a - 21) / 17));
   return [(x + dx) * 0.001, (y + dy) * 0.001, (z + 4.8 * nose) * 0.001];
 }

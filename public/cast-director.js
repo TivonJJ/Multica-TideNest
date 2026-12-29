@@ -27,37 +27,57 @@ const tights = `
     col=silk*(.6+.46*clamp(col.r,0.,1.));
   }
 `;
+// Cut the jacket against the rest pose. The lapels meet just above the
+// waist, with a notch at each shoulder and a narrow satin edge.
 const outfit = `
   float y=fit.y, x=abs(fit.x);
   float light=clamp(col.g,.12,1.);
-  vec3 gold=vec3(.95,.56,.19)*(.56+light*.64);
-  if(y<1.087){
-    col=vec3(.027,.019,.038)*(.46+light*.63+abs(normal.x)*.15);
-    if (y>1.05){
-      col*=.43;
-      if(fit.z<-.075&&x<.031&&abs(y-1.067)<.012 && (x>.026||abs(y-1.067)>.008))col=gold;
+  float suitRim=1.-abs(dot(normal,normalize(vViewPosition)));
+  vec3 gold=vec3(.98,.61,.26)*(.58+light*.58);
+  vec3 wool=vec3(.024,.024,.046)*(.36+.74*light+.33*suitRim);
+  vec3 satin=vec3(.064,.064,.102)*(.35+.85*light+.65*suitRim);
+  vec3 silk=vec3(.99,.93,.85)*(.24+.78*light);
+  col=wool;
+  if(y<1.18){
+    float hem=.946+.039*smoothstep(.028,.14,x)+(fit.z<0. ? .042*(1.-smoothstep(.0,.024,x)):0.);
+    if(y<hem) col=mix(wool*.29,wool*.62,smoothstep(0.,.018,hem-y));
+    else if(fit.z<-.055){
+      if (abs(y-1.015-.23*x)<.006 && x>.065 && x<.139) col=satin;
+      if (abs(fit.x+.011)<.0014) col*=.28;
+      if (length(vec2(fit.x-.008,y-1.084))<.0065 || length(vec2(fit.x-.008,y-1.019))<.0065) col=gold;
     }
-    if(y<1.04 && fit.z<-.055){
-      vec2 button=vec2(x-.061,mod(y+.01,.052)-.026);
-      if(y>.896&&length(button)<.005)col=gold;
+  }
+  if(y>1.09 && fit.z<0. && x<.145){
+    float inside=(y-1.09)*.203;
+    float peak=.089-.74*abs(y-1.295);
+    float edge=min((y-1.09)*.50,peak);
+    if(y>1.291 && y<1.305)edge-=.018*(1.-abs(y-1.298)/.007);
+    if(x<edge && edge>inside){
+      col=satin*(.62+.53*smoothstep(inside,edge,x));
+      if(x>edge-.0017)col*=1.7;
+      if(x<inside+.002)col*=.34;
     }
-  }else{
-    col=mix(col,vec3(light,light*.89,light*.74),.83);
-    float collar=1.337+.012*smoothstep(.0,.069,x);
-    if(y>collar)col=vec3(.122,.012,.031)*(.34+light);
-    if(y>collar && y<collar+.002)col=gold;
-    if(fit.z<-.04 && y<1.315){
-      if(x<.001)col*=.87;
-      float stitch=length(vec2(x,mod(y-.017,.049)-.0245));
-      if(stitch<.0045)col=mix(gold,vec3(.98,.88,.72),1.-smoothstep(.002,.0045,stitch));
+    if(x<inside){
+      col=silk;
+      if(x<.0012 && y<1.246)col*=.78;
+      if(length(vec2(x,y-1.193))<.004)col=gold;
+      if(y>1.262&&x>.024+(y-1.262)*.08&&x<.024+(y-1.262)*.47)col=silk*1.18;
     }
-    if(x>.483&&x<.505) col*=.74;
-    if(x>.492&&x<.495) col=gold;
+  }
+  if(y>1.307 && x<.046 && y<1.349 && fit.z<-.008 && x<.044+(y-1.338)*.25) col=silk;
+  if(y>1.246 && y<1.377 && fit.z<.009 && x<min(.036,(y-1.246)*.38)){
+    col=mix(vec3(.94,.60,.48),vec3(.775,.362,.255),smoothstep(1.283,1.352,y));
+    if(abs(y-1.283-1.33*x)<.001)col=gold;
+    if(x+.48*abs(y-1.278)<.004)col=gold;
+  }
+  if(x>.472) {
+    if(x>.515)col=silk;
+    else if(abs(x-.501)<.0014)col=satin;
   }
 `;
 
 // Elliptical sections taper along each lock. Their outer arc catches the
-// key light while the inner locks form a continuous curtain at the back.
+// key light as the two loose strands fall past the jaw.
 function lock(parent, material, points, width, twist = 0) {
   const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
   const vertices = [],
@@ -102,6 +122,103 @@ function lock(parent, material, points, width, twist = 0) {
   geo.computeVertexNormals();
   parent.add(new T.Mesh(geo, material));
 }
+function glasses(group, gold) {
+  const black = new T.MeshStandardMaterial({
+    color: 0x100f18,
+    roughness: 0.24,
+  });
+  function frame(path, radius, material, closed = false) {
+    const curve = new T.CatmullRomCurve3(
+      path.map((p) => new T.Vector3(...p)),
+      closed,
+    );
+    group.add(
+      new T.Mesh(
+        new T.TubeGeometry(curve, closed ? 56 : 16, radius, 8, closed),
+        material,
+      ),
+    );
+  }
+  frame(
+    [
+      [-0.011, 1.481, -0.114],
+      [0, 1.485, -0.115],
+      [0.011, 1.481, -0.114],
+    ],
+    0.0026,
+    black,
+  );
+  for (const s of [-1, 1]) {
+    // High outer corners leave the brows and the animated eyelids clear.
+    const contour = [
+      [0.009, 1.49],
+      [0.018, 1.498],
+      [0.047, 1.502],
+      [0.082, 1.502],
+      [0.081, 1.483],
+      [0.072, 1.462],
+      [0.043, 1.456],
+      [0.021, 1.46],
+      [0.012, 1.472],
+    ];
+    const path = contour.map(([x, y]) => [s * x, y, -0.115 + 1.63 * x * x]);
+    frame(path, 0.0028, black, true);
+    frame(path.slice(0, 4), 0.0037, black);
+    frame(
+      [
+        [s * 0.081, 1.495, -0.104],
+        [s * 0.09, 1.495, -0.086],
+        [s * 0.098, 1.49, -0.034],
+        [s * 0.097, 1.484, 0.005],
+      ],
+      0.00265,
+      black,
+    );
+    frame(
+      [
+        [s * 0.076, 1.499, -0.109],
+        [s * 0.082, 1.499, -0.108],
+      ],
+      0.0013,
+      gold,
+    );
+  }
+}
+
+// A swept knot with overlapping bands of hair wrapped on tilted axes.
+function updo(group, palette) {
+  const center = new T.Vector3(0.012, 1.628, 0.089);
+  const core = new T.Mesh(
+    new T.SphereGeometry(0.062, 32, 24),
+    new T.MeshStandardMaterial({ color: 0x251c32 }),
+  );
+  core.position.copy(center);
+  group.add(core);
+  for (let i = 0; i < 6; i++) {
+    const geo = new T.TorusGeometry(
+      0.048 + 0.002 * Math.sin(i * 5),
+      0.018,
+      18,
+      52,
+    );
+    const mesh = new T.Mesh(geo, palette[i % palette.length]);
+    const colors = [];
+    const a = geo.attributes.position;
+    for (let j = 0; j < a.count; j++) {
+      const v =
+        1 +
+        0.17 * Math.sin(geo.attributes.uv.getY(j) * 25) +
+        0.44 * Math.max(0, Math.sin(geo.attributes.uv.getX(j) * 12 + i)) ** 12;
+      colors.push(v, v, v);
+    }
+    geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    mesh.rotation.set(0.34 + i * 0.39, 0.33 + i * 0.21, i * 0.72);
+    mesh.position.copy(center);
+    mesh.scale.x = 1.03;
+    group.add(mesh);
+  }
+}
+
 function hairstyle(vrm) {
   const head = vrm.humanoid.getRawBoneNode("head"),
     group = new T.Group();
@@ -111,7 +228,7 @@ function hairstyle(vrm) {
   );
   head.add(group);
   head.scale.multiplyScalar(0.935);
-  const palette = [0x361b2b, 0x401e30, 0x301524, 0x462538].map(
+  const palette = [0x241e34, 0x322843, 0x1e192e, 0x393048].map(
     (color) =>
       new T.MeshStandardMaterial({
         color,
@@ -120,32 +237,13 @@ function hairstyle(vrm) {
         side: T.DoubleSide,
       }),
   );
-  for (let i = -6; i <= 6; i++) {
-    const x = i / 6;
-    lock(
-      group,
-      palette[(i + 6) % 4],
-      [
-        [0.041 * x, 1.601, 0.022],
-        [0.082 * x, 1.512, 0.086 - 0.037 * x * x],
-        [0.104 * x, 1.378, 0.119 - 0.049 * x * x],
-        [0.121 * x + 0.012, 1.232, 0.143 - 0.048 * x * x],
-        [0.15 * x - 0.012, 1.114, 0.135 - 0.023 * x * x],
-        [
-          0.16 * x + 0.013,
-          0.992 + 0.105 * x * x + 0.02 * Math.cos(i * 3),
-          0.166,
-        ],
-      ],
-      0.032,
-      x * 1.5,
-    );
-  }
+  updo(group, palette);
   const metal = new T.MeshStandardMaterial({
     color: 0xe5ac54,
     metalness: 0.31,
     roughness: 0.28,
   });
+  glasses(group, metal);
   function bead(x, y, z, w, h, material) {
     const sphere = new T.Mesh(new T.SphereGeometry(1, 16, 12), material);
     sphere.position.set(x, y, z);
@@ -174,28 +272,6 @@ function hairstyle(vrm) {
       1.3 * s,
     );
   }
-  // Sweep a thicker wave over the left shoulder.
-  for (let i = 0; i < 4; i++) {
-    const d = 0.012 * i;
-    lock(
-      group,
-      palette[i],
-      [
-        [0.06, 1.59, 0.022],
-        [0.094 + d * 0.32, 1.49, -0.02 + d * 0.3],
-        [0.08 + d, 1.371, -0.047],
-        [0.1 + d, 1.288, -0.098],
-        [0.084 + d, 1.222, -0.132 + d * 0.14],
-        [
-          0.111 + d + 0.01 * Math.sin(i * 5),
-          1.115 + d * 1.8 + 0.018 * Math.sin(i * 2),
-          -0.139,
-        ],
-      ],
-      0.021,
-      1.3,
-    );
-  }
 }
 export function director(vrm) {
   const seen = new Set();
@@ -222,7 +298,7 @@ export function director(vrm) {
           pos.setXYZ(
             i,
             x - 0.053 * t + 0.015 * (1 - t),
-            y + 0.035 * t,
+            y + 0.042 * t,
             pos.getZ(i) + 0.015 * t,
           );
         else pos.setX(i, x + 0.012 * (1 - t));
@@ -233,16 +309,20 @@ export function director(vrm) {
         const x = pos.getX(i),
           y = pos.getY(i),
           z = pos.getZ(i);
+        if (y > 1.28 && y < 1.36 && Math.abs(x) < 0.095) {
+          const tuck = 0.24 * (1 - T.MathUtils.smoothstep(y, 1.32, 1.344));
+          pos.setXYZ(i, x * (1 - tuck), y - 0.01 * tuck, z * (1 - tuck));
+        }
         if (y < 1.18 || Math.abs(x) < 0.21) continue;
         const tuck =
-          0.36 * (1 - T.MathUtils.smoothstep(Math.abs(x), 0.48, 0.549));
+          0.57 * (1 - T.MathUtils.smoothstep(Math.abs(x), 0.48, 0.549));
         pos.setXYZ(i, x, y + (1.291 - y) * tuck, z * (1 - tuck));
       }
     }
     if (!m.name.includes("Tops")) return;
     // The fitted cut follows the thighs, without the two extra rotations
     // that open out the source model's bell skirt.
-    // The source ribbon is a separate island and would stick out of the belt.
+    // The source ribbon is a separate island and would stick out of the jacket.
     const idx = geo.index.array;
     for (let j = 0; j < idx.length; j += 3)
       if (idx[j] >= 5775 && idx[j] < 5852) idx[j + 1] = idx[j + 2] = idx[j];
@@ -259,30 +339,39 @@ export function director(vrm) {
         z = pos.getZ(i);
       if (y < 1.084) {
         const t = T.MathUtils.clamp((1.084 - y) / 0.416, 0, 1);
-        const skirt = 1 - 0.539 * t ** 0.9;
+        const skirt = 1 - 0.481 * t ** 0.9;
         pos.setXYZ(
           i,
           x * skirt,
-          y - 0.077 * t - z * 0.14 * t,
-          z * (1 - 0.45 * t),
+          y + 0.105 * t - z * 0.14 * t,
+          z * (1 - 0.39 * t),
         );
         if (y < 0.938) {
           const rightWeight = T.MathUtils.smoothstep(x, -0.09, 0.09);
           skinIndex.setXYZW(i, left, right, 0, 0);
           skinWeight.setXYZW(i, 1 - rightWeight, rightWeight, 0, 0);
         }
+      } else if (y > 1.318 && Math.abs(x) < 0.072) {
+        // Tuck the high collar under the original neck.
+        const tuck =
+          T.MathUtils.smoothstep(y, 1.337, 1.363) *
+          0.46 *
+          (1 - T.MathUtils.smoothstep(Math.abs(x), 0.04, 0.068));
+        pos.setXYZ(i, x * (1 - tuck), y, 0.009 + (z - 0.009) * (1 - tuck));
       } else if (Math.abs(x) > 0.183) {
-        const t = T.MathUtils.smoothstep(Math.abs(x), 0.18, 0.54);
-        pos.setXYZ(
-          i,
-          x * (1 - 0.042 * t),
-          1.29 + (y - 1.29) * (1 - 0.32 * t),
-          z * (1 - 0.32 * t),
-        );
+        // Recut the puffed sleeve into a straight blazer cuff.
+        const a = Math.abs(x),
+          t = T.MathUtils.smoothstep(a, 0.18, 0.34);
+        const radius = 0.043 - 0.014 * T.MathUtils.smoothstep(a, 0.31, 0.55);
+        const dy = y - 1.289;
+        const factor =
+          1 - t + (t * radius) / Math.max(0.034, Math.hypot(dy, z));
+        pos.setXYZ(i, x * (1 - 0.068 * t), 1.289 + dy * factor, z * factor);
       }
     }
   });
   for (const m of vrm.materials) {
+    if (m.isOutline && m.name.includes("Tops")) m.visible = false;
     if (!m.isMToonMaterial || m.isOutline) continue;
     if (m.name.includes("Body_00_SKIN")) fabric(m, tights);
     if (m.name.includes("Tops")) fabric(m, outfit);
@@ -292,34 +381,9 @@ export function director(vrm) {
         "col=vec3(.014,.008,.016)*(.45+col.g)+.035*pow(abs(normal.z),12.);",
       );
     if (m.name.includes("_HAIR_01")) {
-      m.color.setRGB(1.72, 0.87, 0.88);
-      m.shadeColorFactor.setRGB(1.02, 0.49, 0.69);
+      m.color.setRGB(1.07, 1.1, 1.66);
+      m.shadeColorFactor.setRGB(0.63, 0.61, 1.02);
     }
   }
   hairstyle(vrm);
-  const chest = vrm.humanoid.getRawBoneNode("chest"),
-    pin = new T.Group();
-  pin.applyMatrix4(
-    chest.matrixWorld.clone().invert().multiply(vrm.scene.matrixWorld),
-  );
-  chest.add(pin);
-  const gold = new T.MeshStandardMaterial({
-    color: 0xecbe70,
-    metalness: 0.37,
-    roughness: 0.29,
-  });
-  const stone = new T.MeshStandardMaterial({
-    color: 0x971238,
-    metalness: 0.12,
-    roughness: 0.18,
-  });
-  for (const [r, z, finish] of [
-    [0.013, -0.038, gold],
-    [0.01, -0.042, stone],
-  ]) {
-    const brooch = new T.Mesh(new T.SphereGeometry(1, 24, 16), finish);
-    brooch.scale.set(r, r * 1.36, 0.006);
-    brooch.position.set(0, 1.35, z);
-    pin.add(brooch);
-  }
 }

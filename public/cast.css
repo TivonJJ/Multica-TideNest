@@ -367,11 +367,11 @@ body[data-cast="aki"] {
 }
 
 [data-id="jin"] i {
-  background: #98425d;
+  background: #433761;
 }
 body[data-cast="jin"] {
-  --accent: #7d2e47;
-  --mist: #e4cdce;
+  --accent: #483463;
+  --mist: #d8d0ea;
 }
 @media (max-width: 550px) {
   #cast {

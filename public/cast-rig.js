@@ -96,7 +96,7 @@ export const models = {
   jin: {
     name: "瑾",
     role: "创意总监",
-    outfit: "墨莓 · 高腰裙与黑丝袜",
+    outfit: "夜墨 · 西装短裙与黑丝",
     source: "yuki",
     scale: 1.075,
     turn: -0.31,
@@ -174,7 +174,9 @@ export async function loadCast(id) {
         for (const i of indices) {
           const y = attr.getY(i) * (id === "cha" ? 1.16 : 1);
           const k =
-            T.MathUtils.smoothstep(y, 0.59, 0.68) *
+            (id === "jin"
+              ? T.MathUtils.smoothstep(y, 0.77, 0.83)
+              : T.MathUtils.smoothstep(y, 0.59, 0.68)) *
             (1 - T.MathUtils.smoothstep(y, 0.97, 1.03));
           attr.setXYZ(
             i,
@@ -227,11 +229,12 @@ export async function loadCast(id) {
     hip.position.copy(base);
     if (desk)
       hip.position.y = T.MathUtils.lerp(base.y, height / spec.scale, sit);
-    hip.rotation.set(0, 0, desk ? 0 : 0.025);
+    const poised = id === "jin" && !desk && !actor;
+    hip.rotation.set(0, 0, desk ? 0 : poised ? 0.048 : 0.025);
     bone("spine").rotation.set(
       desk ? -0.031 : 0.012 + 0.008 * wave,
       0,
-      desk ? 0 : -0.035,
+      desk ? 0 : poised ? -0.067 : -0.035,
     );
     bone("chest").rotation.set(0.006 * wave, desk ? 0 : spec.turn * 0.16, 0);
     bone("neck").rotation.x = desk ? 0.036 : 0;
@@ -263,7 +266,11 @@ export async function loadCast(id) {
       joint("UpperLeg").rotation.set(
         desk ? (id === "mei" || id === "cha" ? 1.435 : 1.565) : 0,
         0,
-        desk ? 0 : -s * (spec.tall ? 0.076 : 0.029) - 0.025,
+        desk
+          ? 0
+          : poised
+            ? -s * 0.046 - 0.047
+            : -s * (spec.tall ? 0.076 : 0.029) - 0.025,
       );
       joint("LowerLeg").rotation.x = desk
         ? id === "mei" || id === "cha"
@@ -296,6 +303,11 @@ export async function loadCast(id) {
           .multiply(root.getWorldQuaternion(new T.Quaternion()))
           .multiply(flat);
       } else hand.rotation.set(-s * 0.21, 0, 0);
+      if (poised && s === -1 && mode !== "team") {
+        upper.rotation.set(-0.31, 0, s * 0.733, "XZY");
+        lower.rotation.set(0, -s * 0.724, s * 1.923, "ZXY");
+        hand.rotation.set(-s * 1.16, 0, -s * 0.206, "ZYX");
+      }
       if (actor) {
         const limb = actor.limbs[s === 1 ? 0 : 1];
         if (motion.phase === "walk") {
