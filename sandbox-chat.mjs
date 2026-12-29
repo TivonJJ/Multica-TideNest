@@ -1,5 +1,8 @@
 // Opt-in, single-user loopback sandbox. No caller-supplied URL, workspace,
 // auth header or Multica conversation ID ever crosses this boundary.
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -51,15 +54,114 @@ export async function sandboxChat(env, read) {
     throw Error("对话工作区不匹配");
   // Verify chat access without creating a session or loading message bodies.
   await api("chat/sessions");
-  return conversationService(workspace, api, read);
+  async function create(id, title) {
+    // Keep the read-only adapter closed. The only CLI write is a parked,
+    // assigned backlog item with a single literal, user-reviewed title.
+    const desktop =
+      "/Applications/Multica.app/Contents/Resources/app.asar.unpacked/resources/bin/multica";
+    const bin = env.MULTICA_BIN || (existsSync(desktop) ? desktop : "multica");
+    if (sandboxId(await api("workspaces")) !== workspace) throw Error();
+    const { stdout } = await promisify(execFile)(
+      bin,
+      [
+        "--profile",
+        profile,
+        "--workspace-id",
+        workspace,
+        "issue",
+        "create",
+        "--status",
+        "backlog",
+        "--no-start",
+        "--assignee-id",
+        id,
+        "--title=" + title,
+        "--output",
+        "json",
+      ],
+      {
+        timeout: 20000,
+        env: { HOME: homedir(), PATH: env.PATH, LANG: env.LANG },
+      },
+    );
+    return JSON.parse(stdout);
+  }
+  return conversationService(
+    workspace,
+    api,
+    read,
+    env.ATM_TASKS === "1" ? create : null,
+  );
 }
 
-export function conversationService(workspace, api, read) {
+export function conversationService(workspace, api, read, create) {
+  const receipts = new Map();
   const sessions = new Map(),
     sending = new Set();
-  async function handle(data, agent) {
+  async function handle(data, agent, snapshot) {
     const id = agent.id;
     if (!valid(id) || id !== data.agentId) throw Error();
+    if (data.op === "create") {
+      if (
+        !create ||
+        sending.has(id) ||
+        data.confirm !== "backlog" ||
+        typeof data.title !== "string" ||
+        !data.title.trim() ||
+        data.title.length > 160 ||
+        /[\x00-\x1f]/.test(data.title)
+      )
+        throw Error();
+      sending.add(id);
+      try {
+        const row = await create(id, data.title.trim());
+        if (
+          row.workspace_id !== workspace ||
+          row.assignee_id !== id ||
+          row.assignee_type !== "agent" ||
+          row.status !== "backlog" ||
+          !valid(row.identifier)
+        )
+          throw Error();
+        return { identifier: row.identifier };
+      } finally {
+        sending.delete(id);
+      }
+    }
+    if (data.op === "output") {
+      const done = snapshot.issues?.find(
+        (i) => i.id === data.issueId && i.status === "done" && i.agentId === id,
+      );
+      if (!done || !valid(done.id)) throw Error();
+      const full = await read(["issue", "get", done.id]);
+      if (
+        full.id !== done.id ||
+        full.workspace_id !== workspace ||
+        full.assignee_id !== id ||
+        full.assignee_type !== "agent" ||
+        full.status !== "done"
+      )
+        throw Error();
+      const rows = await api("issues/" + done.id + "/comments");
+      const list = Array.isArray(rows) ? rows : rows?.comments;
+      if (!Array.isArray(list)) throw Error();
+      return {
+        notes: list
+          .filter(
+            (c) =>
+              c.issue_id === done.id &&
+              c.author_type === "agent" &&
+              c.author_id === id &&
+              (!c.workspace_id || c.workspace_id === workspace) &&
+              c.content,
+          )
+          .sort((a, b) =>
+            String(a.created_at).localeCompare(String(b.created_at)),
+          )
+          .slice(-3)
+          .map((c) => redact(c.content).slice(0, 1000)),
+      };
+    }
     const issue = agent.blocked.find((b) => b.id === data.issueId);
     if (data.issueId && !issue) throw Error();
     const session = sessions.get(id);
@@ -80,7 +182,23 @@ export function conversationService(workspace, api, read) {
             ? "执行失败，请在 Multica 检查运行记录"
             : redact(row.content).slice(0, 6000),
         }));
-      return { active: true, messages };
+      // Correlate a reply with the submitted turn without exposing remote IDs.
+      const last = rows.at(-1),
+        receipt = receipts.get(id);
+      const matches =
+        last?.role === "assistant" &&
+        !last.failure_reason &&
+        receipt?.sid === session &&
+        (receipt.task && (last.input_task_id ?? last.task_id)
+          ? receipt.task === (last.input_task_id ?? last.task_id)
+          : receipt.message &&
+            rows.findLast((row) => row.role === "user")?.id ===
+              receipt.message);
+      return {
+        active: true,
+        messages,
+        ...(receipt ? { replyTo: matches ? receipt.key : null } : {}),
+      };
     }
     async function verifyIssue() {
       if (!issue) throw Error();
@@ -133,7 +251,14 @@ export function conversationService(workspace, api, read) {
             : "") + data.text.trim(),
       });
       if (!result.message_id && !result.task_id) throw Error();
-      return { sent: true };
+      const key = randomUUID();
+      receipts.set(id, {
+        sid,
+        key,
+        task: result.task_id,
+        message: result.message_id,
+      });
+      return { sent: true, receipt: key };
     } finally {
       sending.delete(id);
     }
@@ -169,7 +294,7 @@ export function conversationService(workspace, api, read) {
     const agent = snapshot.agents.find((a) => a.id === data?.agentId);
     if (!agent) return send(404);
     try {
-      return send(200, await handle(data, agent));
+      return send(200, await handle(data, agent, snapshot));
     } catch {
       return send(502);
     }

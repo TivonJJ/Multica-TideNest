@@ -7,6 +7,8 @@ import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
   pick,
+  speak,
+  simulate,
   plan,
   canvas,
   host,
@@ -30,7 +32,7 @@ export function walkControls({
     pause();
     perspective(false);
   }
-  const notices = bayNotices(scene, camera, actors, audio);
+  const notices = bayNotices(scene, camera, actors, audio, simulate);
   const tour = host.querySelector(".tour");
   const roof = house.getObjectByName("canopy");
   let visit,
@@ -257,6 +259,11 @@ export function walkControls({
     changed = true;
   }
   $("bayNotice").onclick = inspect;
+  $("followReport").onclick = () => {
+    const id = notices.agentId;
+    resume();
+    if (id) speak(id);
+  };
   $("resume").onclick = resume;
   $("stay").onclick = leave;
   $("studioMix").onclick = () => $("mix").showModal();
@@ -280,7 +287,7 @@ export function walkControls({
   );
   $("greet").onclick = () => wheel(false);
   window.addEventListener("keydown", (e) => {
-    if ($("mix").open || $("talk").open) return;
+    if (document.querySelector("dialog[open]")) return;
     if (notices.open) {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -478,12 +485,13 @@ export function walkControls({
     }
   });
   function update(ms) {
-    if (!player || $("talk").open) return;
+    if (!player || document.querySelector("dialog[open]:not(#mix)")) return;
     if (notices.open) {
       changed = false;
       notices.frame();
       return;
     }
+    notices.arrival();
     const agent = selected();
     const desk = $("visit");
     if (desk.disabled !== !agent) desk.disabled = !agent;
@@ -587,6 +595,7 @@ export function walkControls({
     }
   }
   return {
+    leave,
     forTalk() {
       cancelPress();
       if (!player) return;

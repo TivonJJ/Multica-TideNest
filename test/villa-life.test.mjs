@@ -236,3 +236,75 @@ test("点选命中最近的可见角色，隐藏的动物或父级不能抢点�
   scene.visible = false;
   assert.equal(target(), null);
 });
+
+import { approachPlayer } from "../public/briefings.js";
+import { period } from "../public/climate.js";
+import { stops } from "../public/walk.js";
+
+test("本地时段与手动天气，夜景开灯，雷雨增强海浪且晴天恢复", () => {
+  assert.deepEqual([0, 5, 8, 16, 17, 20, 23].map(period), [
+    "night",
+    "dawn",
+    "day",
+    "day",
+    "dusk",
+    "night",
+    "night",
+  ]);
+  const scene = new T.Scene();
+  const bay = coast(scene);
+  const lamps = [];
+  scene.traverse((o) => {
+    if (o.isPointLight) lamps.push(o);
+  });
+  for (const [day, weather] of [
+    ["night", "clear"],
+    ["dawn", "rain"],
+    ["dusk", "storm"],
+    ["day", "clear"],
+  ]) {
+    bay.climateModel.set(day, weather);
+    bay.update(0, null, []);
+    assert.equal(bay.climateModel.storm, weather === "storm");
+    assert.equal(
+      lamps.some((o) => o.intensity > 0),
+      day !== "day",
+    );
+  }
+});
+
+test("可以当面走到入口、沙滩、钓点，新的工作和会议可打断汇报", () => {
+  for (const target of [stops.entry, stops.beach, stops.fishing]) {
+    const place = approachPlayer(plan, target);
+    assert.ok(place && plan.clear(target, place));
+    assert.equal(approachPlayer(plan, target, place), place);
+    const sim = simulation(1),
+      v = sim.actors[0];
+    Object.assign(v.agent, {
+      state: "blocked",
+      blocked: [{ id: "i" }],
+      work: [],
+    });
+    const opts = { report: { id: "a0", place } };
+    sim.run(1, [], opts);
+    assert.equal(v.motion.phase, "walk");
+    sim.run(36, [], opts);
+    assert.equal(v.motion.phase, "report");
+    assert.equal(v.motion.stand, 1);
+    sim.run(30, [0], opts);
+    assert.equal(v.motion.phase, "meeting");
+    v.agent = worker(0);
+    sim.run(30, [], opts);
+    assert.equal(v.motion.phase, "desk");
+  }
+});
+
+test("下雨时取消露台短休，室内工位和会议仍可用", () => {
+  const sim = simulation(5);
+  for (const v of sim.actors)
+    Object.assign(v.agent, { state: "idle", work: [] });
+  sim.run(38);
+  assert.ok(sim.actors.some((v) => v.motion.goal.phase === "sea"));
+  sim.run(1, [], { wet: true });
+  assert.ok(!sim.actors.some((v) => v.motion.goal.phase === "sea"));
+});

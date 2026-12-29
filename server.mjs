@@ -421,7 +421,7 @@ function officeBody() {
   const agents = wardrobe ? snapshot.agents.map(a => ({
     ...a, localWardrobe: true, style: wardrobe.get(a.id),
   })) : snapshot.agents;
-  return { ...snapshot, agents, ...(conversations ? { chatEnabled: true } : {}), stale: Boolean(lastError) };
+  return { ...snapshot, agents, ...(conversations ? { chatEnabled: true, tasksEnabled: process.env.ATM_TASKS === "1" } : {}), stale: Boolean(lastError) };
 }
 let lastSent = "";
 function broadcast() {

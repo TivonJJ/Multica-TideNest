@@ -52,6 +52,7 @@ const child = spawn(process.execPath, ["server.mjs"], {
     PORT: "0",
     DEMO: "0",
     ATM_SANDBOX: "1",
+    ATM_TASKS: chat && process.argv.includes("--tasks") ? "1" : "0",
     ATM_CHAT: chat ? "1" : "0",
     ATM_VILLA_PRESETS: "1",
     MULTICA_WORKSPACE_ID: workspace,
@@ -86,6 +87,8 @@ try {
     await context.request.get(url + "/api/office")
   ).json();
   if (chat && !snapshot.chatEnabled) throw Error("对话入口未启用");
+  if (!!snapshot.tasksEnabled !== (chat && process.argv.includes("--tasks")))
+    throw Error("待办模式不匹配");
   if (!snapshot.sandbox || snapshot.demo) throw Error("工作区标识异常");
   console.log("atm-sandbox 已连接", snapshot.agents.length, "位成员", url);
   const studio = await context.newPage();

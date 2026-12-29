@@ -109,6 +109,9 @@ function animal(parent, kind) {
       p.position.set(x, y, z);
       p.rotation.y = (sign * Math.PI) / 2;
       const phase = t * (lizard ? 16 : 11);
+      const fed = p.userData.fedUntil > performance.now();
+      head.rotation.x = fed ? -0.25 + 0.24 * Math.cos(t * 13) : 0;
+      tail.rotation.z = fed ? 0.57 * Math.sin(t * 17) : 0;
       head.rotation.y = 0.24 * Math.sin(t * 1.7);
       tail.rotation.y = (cat ? 0.31 : 0.62) * Math.sin(t * 5);
       body.rotation.y = lizard ? 0.16 * Math.sin(phase) : 0;

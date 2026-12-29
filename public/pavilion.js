@@ -254,10 +254,32 @@ function cafe(base) {
 }
 function conference(base) {
   const p = group(base, 4.94, 0, -4.55);
+  const lights = group(p, 0, 0, 0);
+  lights.name = "conferenceLights";
   for (const r of [0.693, 0.975]) {
-    const hoop = mesh(p, ring, brass, 6.111, 3.19 - r * 0.57, 0.43, r, r, r);
+    const hoop = mesh(
+      lights,
+      ring,
+      brass,
+      6.111,
+      3.19 - r * 0.57,
+      0.43,
+      r,
+      r,
+      r,
+    );
     hoop.rotation.x = Math.PI / 2;
-    const lower = mesh(p, ring, shell, 6.111, 3.15 - r * 0.57, 0.43, r, r, r);
+    const lower = mesh(
+      lights,
+      ring,
+      shell,
+      6.111,
+      3.15 - r * 0.57,
+      0.43,
+      r,
+      r,
+      r,
+    );
     lower.rotation.x = Math.PI / 2;
     glow(lower);
   }
@@ -265,7 +287,17 @@ function conference(base) {
     box(p, timber, 6.11 + s * 0.838, 4.064, -1.05, 0.054, 0.079, 2.09);
 
   for (const s of [-1, 1]) {
-    mesh(p, round, brass, 6.11 + s * 0.838, 3.31, -0.067, 0.022, 1.39, 0.022);
+    mesh(
+      lights,
+      round,
+      brass,
+      6.11 + s * 0.838,
+      3.31,
+      -0.067,
+      0.022,
+      1.39,
+      0.022,
+    );
     for (let j = -1; j <= 1; j++)
       soft(
         p,
@@ -279,5 +311,5 @@ function conference(base) {
       );
   }
   const vase = group(p, 6.1, 1.04, 0.432);
-  flowers(vase, 0, 0, 0.458);
+  flowers(vase, 0, 0, 0.235);
 }

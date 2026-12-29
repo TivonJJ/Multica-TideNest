@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server.mjs",
     "sandbox": "node scripts/sandbox.mjs",
+    "sandbox:tasks": "node scripts/sandbox.mjs --chat --tasks",
     "sandbox:chat": "node scripts/sandbox.mjs --chat",
     "hash": "node server.mjs --hash-password",
     "test": "node --test test/*.test.mjs"

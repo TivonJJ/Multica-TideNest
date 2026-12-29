@@ -1,7 +1,7 @@
 import * as T from "three";
 import { figure, animate } from "./island.js";
 import { currentStyle } from "./cast.js";
-import { speakingMouth } from "./face.js";
+import { speakingMouth, reactFace } from "./face.js";
 import { labels } from "./villa-life.js";
 
 // A second lens on the same scene keeps OrbitControls and the player's
@@ -31,6 +31,7 @@ export function dialogueView({
   let id,
     remote,
     start,
+    duration = 1600,
     responseAt = -Infinity,
     original;
   const dimensions = new T.Vector2();
@@ -84,6 +85,7 @@ export function dialogueView({
     const local = actors().find((v) => v.agent.id === id);
     const v = local ?? remote;
     if (!v) return;
+    reactFace(v.head);
     const villa = local && inVilla();
     const world = villa ? scene : studio;
     const w = host.clientWidth,
@@ -98,7 +100,7 @@ export function dialogueView({
       ? 1
       : 1 - Math.pow(1 - Math.min(1, Math.max(0, ms - start) / 570), 3);
     const age = (ms - responseAt) / 1000;
-    const speaking = !still && age >= 0 && age < 1.6;
+    const speaking = !still && age >= 0 && age < duration / 1000;
     const nod = speaking ? 0.08 * Math.sin(age * 9) * Math.exp(-age * 1.7) : 0;
     const label = villa
       ? (labels[v.motion.phase] ?? "别墅")
@@ -178,7 +180,8 @@ export function dialogueView({
     focus,
     close,
     draw,
-    reply() {
+    reply(length = 1600) {
+      duration = length;
       responseAt = performance.now();
       redraw();
     },

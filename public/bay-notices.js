@@ -41,7 +41,7 @@ export function bayMonitor() {
 }
 
 const $ = (id) => document.getElementById(id);
-export function bayNotices(scene, camera, actors, audio) {
+export function bayNotices(scene, camera, actors, audio, onDemo) {
   const read = bayMonitor(),
     card = $("bayNotice"),
     panel = $("inspection");
@@ -85,8 +85,14 @@ export function bayNotices(scene, camera, actors, audio) {
     if (!demo || !panel.hidden) return;
     shown = true;
     const team = actors();
-    const agent = (team.find((v) => v.motion.phase === "desk") ?? team[0])
-      ?.agent;
+    const agent = (
+      team.find(
+        (v) =>
+          v.agent.state !== "offline" && !v.agent.work.length && !v.agent.trial,
+      ) ??
+      team.find((v) => v.motion.phase === "desk") ??
+      team[0]
+    )?.agent;
     show({
       demo: true,
       kind: "blocked",
@@ -95,6 +101,7 @@ export function bayNotices(scene, camera, actors, audio) {
       title: "海滨步道验收",
       description: "等待确认木坡道与泳池之间的通行宽度。",
     });
+    if (agent && item?.demo) onDemo(item);
   }
   $("example").onclick = simulate;
   function snapshot(data, reset, active) {
@@ -133,6 +140,7 @@ export function bayNotices(scene, camera, actors, audio) {
       ? "本地模拟 · 不影响真实任务"
       : "团队动态 · 只读";
     $("subject").textContent = item.name + " · " + item.title;
+    $("followReport").hidden = !item.agentId || unavailable;
     $("resume").textContent = resting ? "回到躺椅" : "返回漫游";
     $("resume").focus({ preventScroll: true });
     return true;
@@ -167,12 +175,22 @@ export function bayNotices(scene, camera, actors, audio) {
     pending = null;
   }
   return {
+    arrival() {
+      if (!item || card.hidden) return;
+      const arrived = actors().some(
+        (v) => v.agent.id === item.agentId && v.motion.phase === "report",
+      );
+      if ($("arrived").hidden === arrived) $("arrived").hidden = !arrived;
+    },
     snapshot,
     inspect,
     frame,
     clear,
     arrive() {
       if (demo && !shown && !item) simulate();
+    },
+    get agentId() {
+      return unavailable ? null : item?.agentId;
     },
     get open() {
       return !panel.hidden;

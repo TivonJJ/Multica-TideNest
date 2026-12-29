@@ -33,7 +33,7 @@
         <button id="expand" type="button" aria-pressed="false">放大</button>
         <button id="walk" type="button">亲自走走　<kbd>5</kbd></button>
         <div id="names"></div>
-        <output id="chirp" hidden></output>
+        <button id="chirp" hidden></button>
         <div class="tour">
           <div class="compass">
             <strong id="location" role="status">别墅入口</strong>
@@ -55,13 +55,15 @@
             <button id="leave" type="button">退出 <kbd>Esc</kbd></button>
           </div>
           <button id="bayNotice" aria-live="polite" hidden>
-            <strong id="summary"></strong>
+            <strong id="summary"></strong
+            ><small id="arrived" hidden>已到身边 · 点人物交谈</small>
             <span>回办公室 →　<kbd>N</kbd></span>
           </button>
           <section id="inspection" hidden>
             <small id="source"></small>
             <strong id="subject"></strong>
             <p id="detail"></p>
+            <button id="followReport">当面沟通</button>
             <button id="resume"></button>
             <button id="stay">退出漫游</button>
           </section>
@@ -126,6 +128,9 @@
               <button data-stop="volley">排球</button>
               <button data-stop="reef">礁滩</button>
               <button data-stop="fishing">钓鱼</button>
+              <button id="walkSky">时间天气</button
+              ><button id="walkGather">召集会议</button
+              ><button id="walkBriefs">汇报</button>
               <button id="example" hidden>模拟通知</button>
             </div>
             <small
@@ -152,6 +157,11 @@
           <label
             ><input id="showNames" type="checkbox" checked />显示姓名</label
           >
+        </div>
+        <div class="row" id="villaTools">
+          <button id="skyLabel">白天 · 晴朗</button
+          ><button id="gather">海景会议室</button
+          ><button id="briefs">汇报</button>
         </div>
         <div class="row" id="layout">
           <label for="capacity">每组工位</label>
@@ -183,6 +193,100 @@
         </form>
       </aside>
     </main>
+    <dialog class="sheet" id="actionItem" aria-label="跟进待办">
+      <button class="shut" id="closeTask">关闭 ×</button>
+      <h2>跟进待办</h2>
+      <label>负责人<select id="owner"></select></label>
+      <input
+        id="actionTitle"
+        placeholder="写下具体行动和验收目标"
+        maxlength="160"
+        aria-label="待办标题"
+      />
+      <p id="taskStatus" role="status"></p>
+      <button class="primary" id="confirmTask">核对待办</button>
+    </dialog>
+    <dialog class="sheet" id="invite" aria-label="召集会议">
+      <form method="dialog"><button class="shut">关闭 ×</button></form>
+      <h2>海景会议室</h2>
+      <input
+        id="agenda"
+        placeholder="这次想和大家讨论什么？"
+        maxlength="88"
+        aria-label="议题"
+      />
+      <p id="guestCount"></p>
+      <div id="guests"></div>
+      <button class="primary" id="begin">召集到会议桌</button>
+      <small>本地排练，暂时借用六个席位。会后恢复原有会议安排。</small>
+      <pre id="lastMinutes" hidden></pre>
+    </dialog>
+    <dialog id="roundtable" aria-label="海景会议">
+      <span id="floorPin" hidden></span>
+      <section class="meetingCard">
+        <button class="shut" id="finish">散会 ×</button>
+        <small id="conferenceStatus"></small>
+        <h2 id="meetingTitle"></h2>
+        <div id="turns"></div>
+        <strong id="floorName"></strong>
+        <p id="statement"></p>
+        <div class="row">
+          <button id="nextTurn">下一位</button
+          ><button id="conferenceAsk">当面追问</button>
+        </div>
+        <textarea id="minutes" rows="5" aria-label="可编辑会议纪要"></textarea>
+        <input
+          id="remark"
+          placeholder="插话或写下待办"
+          maxlength="160"
+          aria-label="主持人发言"
+        />
+        <div class="row">
+          <button id="interject">插话</button
+          ><button id="makeAction">转待办</button
+          ><button id="exportMinutes">导出纪要</button>
+        </div>
+      </section>
+    </dialog>
+    <dialog id="reports" class="sheet" aria-label="团队汇报">
+      <form method="dialog"><button class="shut">关闭 ×</button></form>
+      <h2>团队汇报</h2>
+      <label
+        ><input
+          id="visits"
+          type="checkbox"
+          checked
+        />漫游时允许成员来找我</label
+      >
+      <small>仅显示快照中的任务，点选可与负责人当面沟通。</small>
+      <div id="reportList"></div>
+      <h3>本页已记录的待办</h3>
+      <div id="actionLog"></div>
+    </dialog>
+    <dialog id="skyPanel" class="sheet" aria-label="时间与天气">
+      <form method="dialog">
+        <button class="shut">关闭 ×</button>
+        <h2>海湾气象</h2>
+        <label
+          >时间<select id="dayTime">
+            <option value="day">白天</option>
+            <option value="dawn">清晨</option>
+            <option value="dusk">日落</option>
+            <option value="night">夜晚</option>
+            <option value="auto">跟随本机时间</option>
+          </select></label
+        >
+        <label
+          >天气<select id="weather">
+            <option value="clear">晴朗</option>
+            <option value="rain">小雨</option>
+            <option value="storm">雷雨</option>
+          </select></label
+        >
+        <label><input type="checkbox" id="rainSound" />雨声</label>
+        <small>仅在别墅内模拟天气，按 Esc 返回。</small>
+      </form>
+    </dialog>
     <dialog id="talk" aria-label="面对面对话">
       <div class="talkBar">
         <span class="talkLocation"><i></i><span id="talkPlace"></span></span>
@@ -193,6 +297,7 @@
         >
           对话记录
         </button>
+        <button id="voice" aria-pressed="false">语音关</button>
         <button id="talkClose" aria-label="退出对话">
           退出 <kbd>Esc</kbd>
         </button>
@@ -203,6 +308,7 @@
           <span id="talkState"></span>
         </div>
         <div id="transcript" role="log" aria-label="本次会话"></div>
+        <section id="reportText" hidden></section>
         <div id="topic">
           <label
             >阻塞<select id="blockers" aria-label="关联阻塞"></select
@@ -212,7 +318,10 @@
         <div class="prompts">
           <button id="askProgress">问问进度</button>
           <button id="askWhy">询问阻塞原因</button>
-          <button id="decide">填写决策</button>
+          <button id="quote" hidden>写入纪要</button
+          ><button id="assign">转待办</button
+          ><button id="followUp" hidden>追问成果</button
+          ><button id="decide">填写决策</button>
           <label><input id="freshChat" type="checkbox" />新会话</label>
         </div>
         <div class="compose">
