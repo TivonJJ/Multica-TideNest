@@ -50,7 +50,9 @@ const path = require("node:path");
     await p.keyboard.up("w");
     for (const [stop, room] of [
       ["desk", "办公区"],
+      ["office", "我的办公室"],
       ["meeting", "会议室"],
+      ["cafe", "咖啡吧"],
       ["lounge", "休息室"],
       ["terrace", "海景露台"],
     ]) {
@@ -105,7 +107,7 @@ const path = require("node:path");
     await p.mouse.click(190, 400);
     await p.waitForFunction(
       () =>
-        document.pointerLockElement === document.querySelector("canvas") ||
+        document.querySelector("#lookHint").textContent.includes("移动鼠标") ||
         document.querySelector("#lookHint").textContent.includes("未锁定"),
     );
     if (await p.evaluate(() => !!document.pointerLockElement)) {

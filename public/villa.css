@@ -321,6 +321,7 @@ kbd {
   color: white;
 }
 .directions {
+  width: max-content;
   position: absolute;
   bottom: 0;
   left: 50%;

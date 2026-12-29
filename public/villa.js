@@ -2,6 +2,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { photoStudio, pose, accessories } from "./portrait.js";
 import * as T from "three";
+import { villaCapacity } from "./walk.js";
 import { walkControls } from "./walk-controls.js";
 import { coast, seated } from "./coast.js";
 import { figure, animate, lightStatus, signal } from "./island.js";
@@ -25,7 +26,8 @@ const canvas = renderer.domElement;
 host.append(canvas);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(34, 1, 0.05, 150);
-const { house, plan } = coast(scene);
+const villa = coast(scene);
+const { house, plan } = villa;
 const orbit = new OrbitControls(camera, canvas);
 orbit.enabled = false;
 orbit.enablePan = false;
@@ -61,7 +63,7 @@ const ao = renderer.extensions.has("EXT_color_buffer_float")
 if (ao) ao.output = GTAOPass.OUTPUT.Off;
 function renderView(world) {
   // Camera movement alone does not change the sun's shadow map.
-  renderer.shadowMap.autoUpdate = !walk.active;
+  renderer.shadowMap.autoUpdate = !inVilla();
   renderer.render(world, camera);
   if (!ao || walk.active) return;
   const skip = [];
@@ -159,20 +161,22 @@ function size() {
     );
   }
   const aspect = w / h;
+  const span = Math.max(0.25, aspect);
   camera.fov = walk.active ? 68 : 34;
+  camera.far =
+    mode === "house" && !walk.active ? Math.max(150, 67 / span + 70) : 150;
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
-  const span = Math.max(0.25, aspect);
   orbit.enabled = mode === "house" && !walk.active;
   if (walk.active) {
     scene.fog.near = 20;
     scene.fog.far = 74;
   } else if (mode === "house") {
-    const distance = Math.max(27, 45 / span);
-    camera.position.set(0, distance * 0.456 + 1.72, distance * 0.89);
+    const distance = Math.max(42, 67 / span);
+    camera.position.set(0, distance * 0.58 + 1.35, distance * 0.815);
     orbit.minDistance = 13;
     orbit.maxDistance = distance * 1.28;
-    orbit.target.set(0, 1.72, 0);
+    orbit.target.set(0, 1.35, 0);
     orbit.update();
     scene.fog.near = distance + 6;
     scene.fog.far = distance + 55;
@@ -200,24 +204,38 @@ new ResizeObserver(() => {
 }).observe(host);
 function rebuild() {
   renderer.shadowMap.needsUpdate = true;
+  const previousActors = actors;
   people.clear();
   (inVilla() ? scene : studio).add(people);
   actors = [];
   house.visible = inVilla();
   house.getObjectByName("canopy").visible = walk.active;
   const all = roster();
-  const start = Math.max(0, Math.floor(all.indexOf(active) / 6) * 6);
+  const limit = inVilla() ? villaCapacity : 6;
+  const start = Math.max(0, Math.floor(all.indexOf(active) / limit) * limit);
   const group =
     !walk.active && solo()
       ? active
         ? [active]
         : []
-      : all.slice(start, start + 6);
+      : all.slice(start, start + limit);
+  if (inVilla()) {
+    if (villa.furnish(group.length)) walk.layoutChanged();
+    villa.report(agents, stale || !connected, topics);
+  }
   for (const [i, a] of group.entries()) {
     const style = a === active ? draft : currentStyle(a);
     let v;
     if (inVilla()) {
-      v = seated(people, a, i, style);
+      const old = previousActors[i];
+      const key = JSON.stringify([a.id, style]);
+      if (old?.stationKey === key) {
+        v = old;
+        people.add(v.root.parent);
+      } else {
+        v = seated(people, a, i, style);
+        v.stationKey = key;
+      }
       lightStatus(v, signal(a)[1]);
     } else {
       const root = new T.Group();
@@ -239,11 +257,10 @@ function rebuild() {
   }
   $("title").textContent = solo()
     ? (active?.name ?? "暂无成员")
-    : (mode === "team" ? "团队合影" : "海滨别墅 · 布局原型") +
-      "　" +
-      (start / 6 + 1) +
-      " / " +
-      Math.max(1, Math.ceil(all.length / 6));
+    : (mode === "team" ? "团队合影" : "海滨别墅 · " + group.length + " 人") +
+      (all.length > limit
+        ? "　" + (start / limit + 1) + " / " + Math.ceil(all.length / limit)
+        : "");
   $("tip").textContent =
     mode === "house"
       ? "拖动环绕 · 滚轮缩放 · 双击复位"
@@ -289,7 +306,12 @@ renderer.setAnimationLoop((ms) => {
   )
     return;
   walk.update(ms);
-  if (walk.active && !reduce.matches && ms - lastShadow >= 200) {
+  if (inVilla())
+    villa.update(
+      reduce.matches ? 0 : ms / 1000,
+      walk.active ? camera.position : null,
+    );
+  if (inVilla() && !reduce.matches && ms - lastShadow >= 200) {
     renderer.shadowMap.needsUpdate = true;
     lastShadow = ms;
   }
@@ -472,7 +494,8 @@ window.onbeforeunload = (e) => {
     e.returnValue = true;
   }
 };
-let initial = true,
+let topics = [],
+  initial = true,
   scope = "";
 function connection() {
   $("connection").textContent = connected
@@ -482,10 +505,18 @@ function connection() {
 const events = new EventSource("/api/events");
 events.onerror = () => {
   connected = false;
+  if (inVilla()) {
+    villa.report(agents, true, topics);
+    invalidate = true;
+  }
   connection();
 };
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
+  topics = (data.meetings ?? [])
+    .filter((m) => m.status === "in_progress")
+    .slice(0, 2)
+    .map((m) => m.title || "未命名会议");
   agents = data.agents
     .slice()
     .sort(
