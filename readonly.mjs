@@ -15,7 +15,9 @@ export function allowed(args) {
   const [area, action, ...rest] = args;
   if (
     action === "list" &&
-    ["agent", "squad", "project", "runtime", "autopilot"].includes(area)
+    ["agent", "squad", "project", "runtime", "autopilot", "workspace"].includes(
+      area,
+    )
   )
     return rest.length === 0;
   if (area === "squad" && action === "member")
@@ -68,6 +70,7 @@ export function reader(env = process.env) {
   const workspace = env.MULTICA_WORKSPACE_ID;
   const profile = env.MULTICA_PROFILE;
   const prefix = profile ? ["--profile", profile] : [];
+  if (workspace) prefix.push("--workspace-id", workspace);
   const childEnv = Object.fromEntries(
     Object.entries(env).filter(([key]) =>
       /^(?:PATH|HOME|USER|LANG|TMPDIR|XDG_CONFIG_HOME|MULTICA_(?:WORKSPACE_ID|SERVER_URL|PROFILE|API_KEY|TOKEN)|HTTPS?_PROXY|NO_PROXY|SSL_CERT_FILE)$/i.test(
@@ -104,7 +107,16 @@ export function reader(env = process.env) {
       throw Error("Multica 读取失败");
     }
     try {
-      return JSON.parse(stdout);
+      return JSON.parse(stdout, (key, value) => {
+        if (
+          workspace &&
+          key === "workspace_id" &&
+          value != null &&
+          value !== workspace
+        )
+          throw Error();
+        return value;
+      });
     } catch {
       throw Error("Multica 响应格式异常");
     }
@@ -199,4 +211,15 @@ export function redact(text) {
       /(?:\+?\d{1,3}[\s-]?)?\(?\b\d{2,3}\)?[\s-]?\d{4}[\s-]?\d{4}\b/g,
       "[电话]",
     );
+}
+
+export function sandboxId(response) {
+  const candidates = records(response, "workspaces").filter((w) =>
+    [w.slug, w.name].some(
+      (n) => typeof n === "string" && n.trim().toLowerCase() === "atm-sandbox",
+    ),
+  );
+  if (candidates.length !== 1 || !id(candidates[0].id))
+    throw Error("无法唯一确认 atm-sandbox，已停止");
+  return candidates[0].id;
 }

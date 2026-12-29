@@ -7,7 +7,7 @@
 // atual de cada agente. Histórico e ações ficam em actions.mjs, atrás de
 // login. Instruções, env, MCP e skills nunca saem do servidor.
 
-import { reader, records, issuePages, taskPages, redact } from "./readonly.mjs";
+import { sandboxId, reader, records, issuePages, taskPages, redact } from "./readonly.mjs";
 import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -34,6 +34,14 @@ const FAST_SECONDS = Number(process.env.FAST_SECONDS ?? 2);
 // DEMO=1: agentes fictícios de uma CLI simulada (para conhecer o painel sem um workspace Multica).
 const DEMO = process.env.DEMO === "1";
 const demoCli = DEMO ? createDemoCli() : null;
+const sandbox = process.env.ATM_SANDBOX === "1";
+if (sandbox) {
+  if (DEMO || HOST !== "127.0.0.1" || !process.env.ADMIN_PASSWORD_HASH || !process.env.MULTICA_WORKSPACE_ID)
+    throw Error("沙盒要求本机监听、登录保护和明确的工作区");
+  const resolve = reader({ ...process.env, MULTICA_WORKSPACE_ID: "" });
+  if (sandboxId(await resolve(["workspace", "list"])) !== process.env.MULTICA_WORKSPACE_ID)
+    throw Error("沙盒工作区不匹配");
+}
 const PUBLIC_DIR = fileURLToPath(new URL("./public/", import.meta.url));
 // Marca configurável: cada instalação define nome e logo (BRAND_NAME, BRAND_LOGO).
 const BRAND_NAME = process.env.BRAND_NAME ?? "";
@@ -92,7 +100,7 @@ const acks = {
 };
 
 // The desktop fallback is reserved for the explicit one-shot preflight.
-const multica = demoCli ?? reader({ ...process.env, MULTICA_BIN: process.env.MULTICA_BIN || "multica" });
+const multica = demoCli ?? (sandbox ? reader() : reader({ ...process.env, MULTICA_BIN: process.env.MULTICA_BIN || "multica" }));
 
 // "Claude (Studio-Mac)" → "Studio-Mac"
 function machineOf(runtime) {
@@ -339,6 +347,7 @@ async function buildSnapshot() {
   return {
     updatedAt: observedAt,
     demo: DEMO,
+    sandbox,
     meetings: meetings.active().map(m => ({ ...m, title: redact(m.title), identifier: redact(m.identifier) })),
     partial: !DEMO || [blockedRaw, reviewRaw, doneRaw].some(page => page.partial),
     issues: [...blockedRaw.issues, ...reviewRaw.issues, ...doneRaw.issues],
@@ -522,10 +531,10 @@ function onScheduleStart(scheduleId) {
   if (s?.agentId) markStarting(s.agentId, `⏰ ${s.title}`);
 }
 const meetings = createMeetings({ multica, file: MEETING_FILE, onStart, onChange: refreshNow, initial: DEMO ? demoMeetings() : [] });
-if (!DEMO) await meetings.load();
+if (!DEMO && !sandbox) await meetings.load();
 const history = createHistory({ multica, redact, getSnapshot: () => snapshot });
 const handleActions = createActions({ multica, redact, onChange: refreshNow, onStart, onScheduleStart, acks, looks, meetings, history, manage: createManage({ multica, redact }), demo: DEMO });
-if (!DEMO) await acks.load();
+if (!DEMO && !sandbox) await acks.load();
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",

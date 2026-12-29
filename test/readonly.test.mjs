@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import {
+  sandboxId,
   allowed,
   reader,
   issuePages,
@@ -16,6 +17,39 @@ import {
 } from "../readonly.mjs";
 import { hashPassword } from "../actions.mjs";
 
+test("沙盒只接受唯一、完整的名称或 slug 和安全标识", () => {
+  const w = { name: "atm-sandbox", id: "fixture" };
+  assert.equal(sandboxId({ workspaces: [w] }), "fixture");
+  assert.equal(sandboxId([{ slug: "atm-sandbox", id: "fixture" }]), "fixture");
+  for (const rows of [
+    [],
+    [{ ...w, name: "atm-sandbox-other" }],
+    [w, { slug: "atm-sandbox", id: "other" }],
+    [{ ...w, id: "--debug" }],
+  ])
+    assert.throws(() => sandboxId(rows));
+});
+test("已指定工作区时拒绝嵌套的跨区响应", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "atm-scope-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const bin = join(dir, "fake");
+  await writeFile(
+    bin,
+    `#!/usr/bin/env node
+if(process.argv.slice(2,6).join(" ")!=="--profile fixture --workspace-id test")process.exit(1);
+console.log(JSON.stringify({agents:[{workspace_id:"other"}]}));`,
+    { mode: 0o700 },
+  );
+  await assert.rejects(
+    reader({
+      PATH: process.env.PATH,
+      MULTICA_BIN: bin,
+      MULTICA_PROFILE: "fixture",
+      MULTICA_WORKSPACE_ID: "test",
+    })(["agent", "list"]),
+    /响应格式异常/,
+  );
+});
 test("CLI 只允许固定查询，拒绝派单、消息日志及额外参数", async () => {
   const read = reader({ MULTICA_BIN: "/nonexistent" });
   for (const args of [
@@ -86,6 +120,8 @@ test(
       `#!/usr/bin/env node
  const args=process.argv.slice(2);
  if(args.shift()!=="--profile"||args.shift()!=="fixture")process.exit(1);
+ if(args[0]==="workspace"){console.log(JSON.stringify([{slug:"atm-sandbox",id:"test"}]));process.exit(0)}
+ if(args.shift()!=="--workspace-id"||args.shift()!=="test")process.exit(1);
  const key=args.slice(0,2).join(" ");
  if(process.env.SESSION_SECRET||process.env.ADMIN_PASSWORD_HASH||require("node:fs").existsSync(__dirname+"/fail")){
  console.error("SYNTHETIC_VALUE");process.exit(1);
@@ -111,6 +147,8 @@ test(
         POLL_SECONDS: "1",
         MULTICA_BIN: bin,
         MULTICA_PROFILE: "fixture",
+        MULTICA_WORKSPACE_ID: "test",
+        ATM_SANDBOX: "1",
         SESSION_SECRET: password,
         ADMIN_PASSWORD_HASH: hashPassword(password),
         ACK_FILE: join(dir, "acks"),
@@ -143,6 +181,7 @@ test(
       assert.fail("未取得预期快照");
     };
     const first = await poll((x) => x.agents);
+    assert.equal(first.sandbox, true);
     assert.equal(first.recent.length, 1);
     assert.equal(first.agents[0].work.length, 1);
     assert.equal(first.agents[0].work[0].startedAt, null);

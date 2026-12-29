@@ -1,0 +1,98 @@
+// Local development only. The browser context and password live for this session.
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createRequire } from "node:module";
+import { spawn, execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { hashPassword } from "../actions.mjs";
+import { reader, sandboxId } from "../readonly.mjs";
+const require = createRequire(import.meta.url);
+const { chromium } = require(
+  require.resolve("playwright", {
+    paths: [
+      process.cwd(),
+      execFileSync("npm", ["root", "-g"], { encoding: "utf8" }).trim() + "/..",
+    ],
+  }),
+);
+const env = { ...process.env, MULTICA_WORKSPACE_ID: "" };
+// Only infer the desktop profile when the active server has a unique match.
+const home = join(homedir(), ".multica");
+const desktop = join(home, "desktop.json");
+const profiles = join(home, "profiles");
+function config(path) {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    throw Error("无法读取 Multica 配置，请指定 MULTICA_PROFILE");
+  }
+}
+if (!env.MULTICA_PROFILE && existsSync(desktop) && existsSync(profiles)) {
+  const server = config(desktop).apiUrl;
+  const matches = readdirSync(profiles, { withFileTypes: true }).filter((d) => {
+    const file = join(profiles, d.name, "config.json");
+    if (!server || !d.isDirectory() || !existsSync(file)) return false;
+    const c = config(file);
+    return c.server_url === server && c.workspace_id;
+  });
+  if (matches.length !== 1)
+    throw Error("请用 MULTICA_PROFILE 指定唯一的桌面配置");
+  env.MULTICA_PROFILE = matches[0].name;
+}
+const check = process.argv.includes("--check");
+const workspace = sandboxId(await reader(env)(["workspace", "list"]));
+const password = randomBytes(32).toString("hex");
+const child = spawn(process.execPath, ["server.mjs"], {
+  env: {
+    ...env,
+    HOST: "127.0.0.1",
+    PORT: "0",
+    DEMO: "0",
+    ATM_SANDBOX: "1",
+    MULTICA_WORKSPACE_ID: workspace,
+    ADMIN_PASSWORD_HASH: hashPassword(password),
+    SESSION_SECRET: randomBytes(32).toString("hex"),
+    POLL_SECONDS: "25",
+    FAST_SECONDS: "5",
+    COOKIE_SECURE: "0",
+    BRAND_NAME: "",
+    BRAND_LOGO: "",
+  },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+let browser;
+const exited = once(child, "exit");
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => child.kill());
+try {
+  const startup = await Promise.race([once(child.stdout, "data"), exited]);
+  const url = String(startup[0]).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+  if (!url) throw Error("未能启动沙盒服务");
+  browser = await chromium.launch({ channel: "chrome", headless: check });
+  const context = await browser.newContext({ viewport: null });
+  const login = await context.request.post(url + "/api/login", {
+    data: { password },
+  });
+  if (!login.ok()) throw Error("本地登录失败");
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.waitForSelector("#scope:text('atm-sandbox')", { timeout: 45000 });
+  const snapshot = await (
+    await context.request.get(url + "/api/office")
+  ).json();
+  if (!snapshot.sandbox || snapshot.demo) throw Error("工作区标识异常");
+  console.log("atm-sandbox 已连接", snapshot.agents.length, "位成员", url);
+  const studio = await context.newPage();
+  await studio.goto(url + "/#v=3d");
+  await studio.waitForSelector('#scene[data-shot="1"]');
+  if (check) console.log("3D 检查通过");
+  else {
+    console.log("3D 已加载，关闭此浏览器窗口将结束本次调试。");
+    await Promise.race([once(browser, "disconnected"), exited]);
+  }
+} finally {
+  child.kill();
+  await browser?.close();
+}

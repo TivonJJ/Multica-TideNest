@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "sandbox": "node scripts/sandbox.mjs",
     "hash": "node server.mjs --hash-password",
     "test": "node --test test/*.test.mjs"
   },

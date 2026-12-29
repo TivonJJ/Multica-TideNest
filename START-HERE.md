@@ -1,5 +1,13 @@
 # ATM 重装后从这里继续
 
+## 2026-12-29 · 沙盒联调
+
+- 在已登录 Multica 的本机安装 Chrome、Playwright（可全局安装）并运行 `npm ci`。用 `npm run sandbox` 打开实时看板和 3D 办公室，关闭调试窗口后服务退出。用 `npm run sandbox -- --check` 无界面验证后自动退出。
+- 启动器优先使用 MULTICA_PROFILE，桌面配置存在时可自动匹配唯一的同服务器配置。只接受唯一匹配 atm-sandbox 的名称或 slug。服务启动时再次核对工作区，业务查询显式指定工作区。仅监听本机随机端口，临时登录凭据不写入项目。不要把配置文件、原始响应或实际标识提交到仓库。
+- 用户已授权在 atm-sandbox 内创建测试数据及执行联调。看板保持只读，不自动建项目、派单或修改任务。其他工作区不在该授权范围内。验收时需要核对合成输入对应的实际回复，仅看运行完成状态无法确认结果。
+
+## 之前的演示和抽查记录
+
 **2026-12-28 · 第五阶段只读抽查**　中文只读看板已接入本地演示，使用 `npm ci` 安装锁定的 Three.js，然后运行 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start`。入口为 public/dashboard.js，指标在 public/metrics.js。旧 app.js 仅作参考，不再加载。办公室使用 public/studio.js、island.js、motion.js 和 framing.js。按 1–4 切换[全景](docs/atm/previews/overview.png)、[小组](docs/atm/previews/group.png)、[工位](docs/atm/previews/desk.png)和[跟随](docs/atm/previews/follow.png)。3、4 需先选人。不要接入真实派单。
 
 - 本轮 `npm test` 通过 43 项，含 28 人模拟快照、并发去重、跨日统计和业务写请求拦截。在演示服务运行时，使用全局 Playwright 和 Chromium 执行 `NODE_PATH="$(npm root -g)" node scripts/check-dashboard.cjs`，验证旧链接、指标过滤、定位与返回、各页签、390px 窄屏、部分记录提示、断线保留及无外部页面请求。
