@@ -73,6 +73,7 @@ const path = require("node:path");
             requestAnimationFrame(() => requestAnimationFrame(resolve)),
           ),
       );
+      assert.equal(await p.locator("#names button:visible").count(), n);
       if (process.env.SHOTS && [6, 12, 20].includes(n))
         await p.screenshot({
           path: path.join(process.env.SHOTS, "villa-" + n + ".png"),

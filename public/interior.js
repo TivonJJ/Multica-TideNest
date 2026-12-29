@@ -381,6 +381,7 @@ export function interiors(p) {
       3.45 + 0.27 * Math.sin(i * 9),
       -22 - Math.abs(3 - i) * 1.34,
     );
+    bird.userData.animal = "gull";
     bird.rotation.y = 1.1;
     oval(bird, cream, 0, 0, 0, 0.32, 0.112, 0.145);
     for (const s of [-1, 1])

@@ -39,7 +39,7 @@ export const conference = Array.from({ length: 6 }, (_, i) => {
 });
 export const breaks = [
   place("coffee", "coffee", -9.14, -3.84, 0, 0.36, 1.23, true),
-  place("sofa", "sofa", -12.21, 4.9, -Math.PI / 2, 1.08, 0.29),
+  place("sofa", "sofa", -12.105, 4.89, -Math.PI / 2, 0.975, 0.3),
   place("sea", "sea", 2.32, -9.13, 0, -0.69, 1.05, true),
 ];
 export const labels = {
@@ -153,6 +153,13 @@ function schedule(actors) {
   }
 }
 
+// Waiting for a decision is a visual break only. A running or queued
+// assignment always takes priority over a stay in the lounge.
+function canRest(a) {
+  if (a.state === "blocked") return a.blocked.length > 0 && !a.work.length;
+  return a.state === "idle" && activity(a) === "idle";
+}
+
 export function routines(plan) {
   let time = 0,
     nextBreak = 9,
@@ -197,28 +204,33 @@ export function routines(plan) {
         stale ||
         reduced ||
         attending.has(id) ||
-        activity(v.agent) !== "idle" ||
-        v.agent.state !== "idle" ||
+        !canRest(v.agent) ||
         time >= pause.until
       )
         rest.delete(id);
     }
     if (!reduced && !stale && time >= nextBreak && actors.length) {
       nextBreak = time + 14;
-      const spot = breaks[destination % breaks.length];
+      const occupied = new Set([...rest.values()].map((p) => p.spot));
       for (let i = 0; i < actors.length; i++) {
         const v = actors[(cursor + i) % actors.length],
           a = v.agent;
         if (
           v.motion.phase !== "desk" ||
-          a.state !== "idle" ||
-          activity(a) !== "idle" ||
+          !canRest(a) ||
           attending.has(a.id) ||
           rest.has(a.id) ||
           a.id === focus ||
           a.trial
         )
           continue;
+        const spot =
+          a.state === "blocked"
+            ? breaks[1]
+            : breaks
+                .map((_, n) => breaks[(destination + n) % breaks.length])
+                .find((p) => !occupied.has(p));
+        if (!spot || occupied.has(spot)) continue;
         rest.set(a.id, { spot, until: time + 31 });
         destination++;
         cursor = (cursor + i + 1) % actors.length;

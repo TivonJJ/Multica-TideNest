@@ -41,6 +41,7 @@ if (!env.MULTICA_PROFILE && existsSync(desktop) && existsSync(profiles)) {
     throw Error("请用 MULTICA_PROFILE 指定唯一的桌面配置");
   env.MULTICA_PROFILE = matches[0].name;
 }
+const chat = process.argv.includes("--chat");
 const check = process.argv.includes("--check");
 const workspace = sandboxId(await reader(env)(["workspace", "list"]));
 const password = randomBytes(32).toString("hex");
@@ -51,6 +52,7 @@ const child = spawn(process.execPath, ["server.mjs"], {
     PORT: "0",
     DEMO: "0",
     ATM_SANDBOX: "1",
+    ATM_CHAT: chat ? "1" : "0",
     ATM_VILLA_PRESETS: "1",
     MULTICA_WORKSPACE_ID: workspace,
     ADMIN_PASSWORD_HASH: hashPassword(password),
@@ -83,6 +85,7 @@ try {
   const snapshot = await (
     await context.request.get(url + "/api/office")
   ).json();
+  if (chat && !snapshot.chatEnabled) throw Error("对话入口未启用");
   if (!snapshot.sandbox || snapshot.demo) throw Error("工作区标识异常");
   console.log("atm-sandbox 已连接", snapshot.agents.length, "位成员", url);
   const studio = await context.newPage();
@@ -92,8 +95,22 @@ try {
   await villa.goto(url + "/villa.html");
   await villa.waitForSelector("#viewport[data-view=one]");
   if (snapshot.agents.length) {
-    await villa.click("button[data-view=team]");
-    await villa.waitForSelector("#viewport[data-view=team]");
+    const view = chat ? "house" : "team";
+    await villa.click("button[data-view=" + view + "]");
+    await villa.waitForSelector("#viewport[data-view=" + view + "]");
+    if (chat && check) {
+      await villa.waitForSelector("#names button:visible");
+      const response = villa.waitForResponse(
+        (r) =>
+          r.url() === url + "/api/sandbox-chat" &&
+          r.request().postDataJSON()?.op === "history",
+      );
+      await villa.click("#contact");
+      if (!(await response).ok() || !(await villa.isDisabled("#sendMessage")))
+        throw Error("会话预检失败");
+      await villa.click("#talkClose");
+      console.log("已验证登录和会话读取，没有发送消息");
+    }
   }
   console.log(
     "形象工作室已加载，预设成员",

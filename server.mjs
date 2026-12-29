@@ -7,6 +7,7 @@
 // atual de cada agente. Histórico e ações ficam em actions.mjs, atrás de
 // login. Instruções, env, MCP e skills nunca saem do servidor.
 
+import { sandboxChat } from "./sandbox-chat.mjs";
 import { sandboxCast, wardrobeStore, savePortrait } from "./sandbox-cast.mjs";
 import { sandboxId, reader, records, issuePages, taskPages, redact } from "./readonly.mjs";
 import { createServer } from "node:http";
@@ -102,6 +103,8 @@ const acks = {
 
 // The desktop fallback is reserved for the explicit one-shot preflight.
 const multica = demoCli ?? (sandbox ? reader() : reader({ ...process.env, MULTICA_BIN: process.env.MULTICA_BIN || "multica" }));
+
+const conversations = sandbox && process.env.ATM_CHAT === "1" ? await sandboxChat(process.env, multica) : null;
 
 // "Claude (Studio-Mac)" → "Studio-Mac"
 function machineOf(runtime) {
@@ -418,7 +421,7 @@ function officeBody() {
   const agents = wardrobe ? snapshot.agents.map(a => ({
     ...a, localWardrobe: true, style: wardrobe.get(a.id),
   })) : snapshot.agents;
-  return { ...snapshot, agents, stale: Boolean(lastError) };
+  return { ...snapshot, agents, ...(conversations ? { chatEnabled: true } : {}), stale: Boolean(lastError) };
 }
 let lastSent = "";
 function broadcast() {
@@ -566,6 +569,12 @@ createServer(async (req, res) => {
   // Nada deste site deve aparecer em buscadores.
   res.setHeader("X-Robots-Tag", ROBOTS);
   const session = ["/api/login", "/api/logout"].includes(url.pathname);
+  if (conversations && req.method === "POST" && url.pathname === "/api/sandbox-chat") {
+    if (!handleActions.sessionOk(req)) return res.writeHead(401).end();
+    try { await conversations(req, res, officeBody()); }
+    catch { if (!res.headersSent) res.writeHead(400).end(); }
+    return;
+  }
   if (wardrobe && req.method === "PUT" && url.pathname === "/api/local-portrait") {
     if (!handleActions.sessionOk(req)) return res.writeHead(401).end();
     try {

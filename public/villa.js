@@ -1,3 +1,5 @@
+import { conversation } from "./conversation.js";
+import { villaPicking } from "./picking.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { photoStudio, pose, accessories } from "./portrait.js";
@@ -34,11 +36,11 @@ const villa = coast(scene);
 const { house, plan } = villa;
 const orbit = new OrbitControls(camera, canvas);
 orbit.enabled = false;
-orbit.enablePan = false;
-orbit.minPolarAngle = 0.58;
-orbit.maxPolarAngle = 1.43;
-orbit.minAzimuthAngle = -0.94;
-orbit.maxAzimuthAngle = 0.94;
+orbit.screenSpacePanning = false;
+orbit.minPolarAngle = 0.015;
+orbit.maxPolarAngle = Math.PI / 2 - 0.02;
+orbit.maxTargetRadius = 35;
+orbit.cursor.set(0, 1.35, 0);
 orbit.addEventListener("change", () => {
   invalidate = true;
 });
@@ -49,7 +51,8 @@ function expand(on) {
 }
 $("expand").onclick = () => expand(!host.classList.contains("expanded"));
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !walk.active && !$("mix").open) expand(false);
+  if (e.key === "Escape" && !$("talk").open && !walk.active && !$("mix").open)
+    expand(false);
 });
 const studio = photoStudio();
 // Composite only the denoised contact shading over the native antialiased image.
@@ -114,7 +117,15 @@ const inVilla = () => mode === "house" || walk.active;
 const life = routines(plan);
 const visitorStyle = () =>
   active === visitorProfile ? draft : currentStyle(visitorProfile);
+const talk = conversation({
+  roster,
+  available: () => connected && !stale,
+  pause: () => walk.forTalk(),
+});
+$("contact").onclick = () =>
+  talk.open(active === visitorProfile ? undefined : active?.id);
 const social = socialControls({
+  onTalk: talk.open,
   plan,
   visitorStyle,
   onGrab: (v) => walk.grab(v),
@@ -129,6 +140,7 @@ const social = socialControls({
 let previous,
   layoutChanged = false;
 const walk = walkControls({
+  pick: (e) => picking.click(e),
   plan,
   canvas,
   host,
@@ -154,6 +166,7 @@ const walk = walkControls({
     previous = {
       expanded: host.classList.contains("expanded"),
       focus: document.activeElement,
+      target: orbit.target.clone(),
       position: camera.position.clone(),
       rotation: camera.rotation.clone(),
       width: host.clientWidth,
@@ -173,12 +186,27 @@ const walk = walkControls({
     ) {
       camera.position.copy(previous.position);
       camera.rotation.copy(previous.rotation);
-      if (orbit.enabled) orbit.update();
+      if (orbit.enabled) {
+        orbit.target.copy(previous.target);
+        orbit.update();
+      }
     }
     rebuild();
     previous.focus?.focus({ preventScroll: true });
     previous = null;
   },
+});
+const picking = villaPicking({
+  host,
+  scene,
+  camera,
+  canvas,
+  walk,
+  actors: () => actors,
+  inVilla,
+  solo,
+  talk: talk.open,
+  redraw: () => (invalidate = true),
 });
 function size() {
   const w = host.clientWidth,
@@ -207,7 +235,7 @@ function size() {
   } else if (mode === "house") {
     const distance = Math.max(42, 67 / span);
     camera.position.set(0, distance * 0.58 + 1.35, distance * 0.815);
-    orbit.minDistance = 13;
+    orbit.minDistance = 3;
     orbit.maxDistance = distance * 1.28;
     orbit.target.set(0, 1.35, 0);
     orbit.update();
@@ -329,7 +357,7 @@ function rebuild() {
     mode === "house"
       ? all.length > limit
         ? "选择成员切换分组 · 可调整每组工位"
-        : "拖动环绕 · 滚轮缩放 · 双击复位"
+        : "左键环绕 · 右键平移 · 双击复位"
       : "按住拖动旋转 · 双击复位";
   host.dataset.count = String(actors.length);
   host.dataset.view = walk.active ? "walk" : mode;
@@ -404,6 +432,7 @@ renderer.setAnimationLoop((ms) => {
     villa.swivelChairs(actors);
   }
   const stage = social.stage;
+  picking.frame(!stage && !walk.inspecting && !social.menu, walk.carriedId);
   if (stage) stage.render(renderer, walk.visitorRoot);
   else {
     const held = walk.carriedId;
@@ -475,6 +504,9 @@ function controls() {
   $("myLook").disabled = busy;
   $("add").disabled = busy || examples.length >= 36;
   $("members").disabled = busy || !active;
+  $("contact").disabled = busy || !roster().length;
+  $("contact").textContent =
+    active === visitorProfile ? "选择成员对话" : "与所选成员对话";
   $("clear").disabled = busy;
   if (!active) return;
   for (const slot of Object.keys(choices)) {
@@ -614,6 +646,7 @@ function connection() {
 const events = new EventSource("/api/events");
 events.onerror = () => {
   connected = false;
+  talk.sync(false);
   if (inVilla()) {
     villa.report(agents, true, topics);
     invalidate = true;
@@ -637,6 +670,7 @@ events.onmessage = (e) => {
   scope = data.sandbox ? "atm-sandbox" : data.demo ? "演示" : "当前工作区";
   stale = data.stale;
   connected = true;
+  talk.sync(!!data.chatEnabled);
   connection();
   let id = active?.id;
   if (initial) {

@@ -1,0 +1,207 @@
+import * as T from "three";
+import { nameDisplay } from "./name-display.js";
+
+const cries = {
+  cat: "喵呜～",
+  dog: "汪汪！",
+  lizard: "咔嗒、咔嗒",
+  gull: "啾——",
+  coach: "再来一局吧！",
+};
+export function pickObject(camera, point, roots) {
+  const ray = new T.Raycaster();
+  ray.setFromCamera(point, camera);
+  for (const hit of ray.intersectObjects(roots)) {
+    let o = hit.object;
+    while (o?.visible) o = o.parent;
+    if (o) continue;
+    for (let obj = hit.object; obj; obj = obj.parent)
+      if (roots.includes(obj)) return obj;
+  }
+  return null;
+}
+export function villaPicking({
+  host,
+  scene,
+  camera,
+  canvas,
+  walk,
+  actors,
+  inVilla,
+  solo,
+  talk,
+  redraw,
+}) {
+  const $ = (id) => document.getElementById(id);
+  const names = $("names"),
+    bubble = $("chirp"),
+    point = new T.Vector3();
+  const visible = nameDisplay($("walkNames"), redraw, $("showNames"));
+  const creatures = [];
+  scene.traverse((o) => {
+    if (o.userData.animal) creatures.push(o);
+  });
+  const buttons = new Map();
+  let start, cry, timer;
+  function project(root, h) {
+    root.getWorldPosition(point);
+    point.y += h;
+    point.project(camera);
+    return {
+      x: Math.round(((1 + point.x) * host.clientWidth) / 2),
+      y: Math.round(((1 - point.y) * host.clientHeight) / 2),
+      z: point.z,
+    };
+  }
+  function frame(active, held) {
+    camera.updateMatrixWorld();
+    const show = active && visible() && (inVilla() || !solo());
+    names.hidden = !show;
+    if (cry) {
+      const { x, y, z } = project(
+        cry,
+        cry.userData.animal === "coach" ? 2.2 : 0.74,
+      );
+      bubble.hidden = !active || !cry.visible || !inVilla() || Math.abs(z) > 1;
+      bubble.style.transform =
+        "translate(" + x + "px," + y + "px) translate(-50%,-100%)";
+    }
+    if (!show) return;
+    const ids = new Set(),
+      placed = [];
+    const width = host.clientWidth,
+      height = host.clientHeight;
+    const people = actors()
+      .filter(
+        (v) =>
+          v.agent.id !== held &&
+          v.body.visible &&
+          (!walk.active || v.body.position.distanceTo(camera.position) <= 13),
+      )
+      .map((v) => ({
+        v,
+        head: project(v.head, 0),
+        above: project(v.head, 0.65),
+      }))
+      .filter(
+        ({ head: p }) =>
+          Math.abs(p.z) <= 1 &&
+          p.x >= 0 &&
+          p.x <= width &&
+          p.y >= 0 &&
+          p.y <= height,
+      );
+    const dense = people.length > 12;
+    names.classList.toggle("dense", dense);
+    for (const { v, head, above } of people) {
+      const a = v.agent;
+
+      let b = buttons.get(a.id);
+      if (!b) {
+        b = document.createElement("button");
+        b.onclick = () => talk(a.id);
+        names.append(b);
+        buttons.set(a.id, b);
+      }
+      ids.add(a.id);
+      if (b.textContent !== a.name) {
+        b.textContent = a.name;
+        b.title = a.name;
+      }
+      b.classList.toggle("blocked", !!a.blocked.length);
+      const w = Math.min(
+        dense ? 74 : 91,
+        Math.max(
+          34,
+          Array.from(a.name).reduce(
+            (n, c) => n + (c.charCodeAt(0) > 255 ? 12 : 7),
+            20,
+          ),
+        ),
+      );
+      const clamp = (x) => Math.max(w / 2 + 2, Math.min(width - w / 2 - 2, x));
+      let left = clamp(above.x),
+        top = Math.max(24, above.y);
+      const overlaps = (x, y) =>
+        placed.some(
+          (p) =>
+            Math.abs(p.x - x) < (p.w + w) / 2 + 2 && Math.abs(p.y - y) < 21,
+        );
+      // In a crowded row, try the side of the head before covering the
+      // person behind it. Keep the preferred overhead position otherwise.
+      const clear = (x, y) =>
+        !overlaps(x, y) &&
+        !people.some(
+          ({ head: p, v: other }) =>
+            other !== v &&
+            Math.abs(p.x - x) < w / 2 + 12 &&
+            Math.abs(p.y - y + 10) < 21,
+        );
+      if (!clear(left, top)) {
+        const side = [-1, 1]
+          .map((dir) => clamp(head.x + dir * (w / 2 + 15)))
+          .find(
+            (x) => Math.abs(x - head.x) > w / 2 + 9 && clear(x, head.y + 7),
+          );
+        if (side != null) {
+          left = side;
+          top = head.y + 7;
+        } else for (let i = 0; i < 3 && overlaps(left, top); i++) top -= 22;
+      }
+      b.hidden = top < 23 || overlaps(left, top);
+      if (b.hidden) continue;
+      placed.push({ x: left, y: top, w });
+      b.style.transform =
+        "translate(" + left + "px," + top + "px) translate(-50%,-100%)";
+    }
+    for (const [id, b] of buttons)
+      if (!ids.has(id)) {
+        b.remove();
+        buttons.delete(id);
+      }
+  }
+  function click(e) {
+    if ($("talk").open || walk.inspecting || walk.carriedId) return false;
+    const bounds = canvas.getBoundingClientRect();
+    const pointer =
+      document.pointerLockElement === canvas
+        ? { x: 0, y: 0 }
+        : {
+            x: (2 * (e.clientX - bounds.left)) / bounds.width - 1,
+            y: 1 - (2 * (e.clientY - bounds.top)) / bounds.height,
+          };
+    const who = actors().filter((v) => v.agent.id !== "local:visitor");
+    const roots = who.map((v) => v.body);
+    if (inVilla()) roots.push(...creatures);
+    const target = pickObject(camera, pointer, roots);
+    if (!target) return false;
+    if (target.userData.animal) {
+      const kind = target.userData.animal;
+      cry = target;
+      clearTimeout(timer);
+      bubble.textContent = cries[kind];
+      if (kind !== "coach") walk.effect(kind);
+      timer = setTimeout(() => {
+        cry = null;
+        bubble.hidden = true;
+      }, 1450);
+      redraw();
+    } else talk(who.find((v) => v.body === target).agent.id);
+    return true;
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    start =
+      !walk.active && e.button === 0 && e.isPrimary
+        ? [e.clientX, e.clientY]
+        : null;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5)
+      start = null;
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (start && !walk.active && e.button === 0 && e.detail < 2) click(e);
+    start = null;
+  });
+  return { frame, click };
+}
