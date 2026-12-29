@@ -2,6 +2,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { photoStudio, pose, accessories } from "./portrait.js";
 import * as T from "three";
+import { walkControls } from "./walk-controls.js";
 import { coast, seated } from "./coast.js";
 import { figure, animate, lightStatus, signal } from "./island.js";
 import {
@@ -24,7 +25,7 @@ const canvas = renderer.domElement;
 host.append(canvas);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(34, 1, 0.05, 150);
-const { house } = coast(scene);
+const { house, plan } = coast(scene);
 const orbit = new OrbitControls(camera, canvas);
 orbit.enabled = false;
 orbit.enablePan = false;
@@ -42,7 +43,7 @@ function expand(on) {
 }
 $("expand").onclick = () => expand(!host.classList.contains("expanded"));
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") expand(false);
+  if (e.key === "Escape" && !walk.active) expand(false);
 });
 const studio = photoStudio();
 // Composite only the denoised contact shading over the native antialiased image.
@@ -59,8 +60,10 @@ const ao = renderer.extensions.has("EXT_color_buffer_float")
   : null;
 if (ao) ao.output = GTAOPass.OUTPUT.Off;
 function renderView(world) {
+  // Camera movement alone does not change the sun's shadow map.
+  renderer.shadowMap.autoUpdate = !walk.active;
   renderer.render(world, camera);
-  if (!ao) return;
+  if (!ao || walk.active) return;
   const skip = [];
   world.traverseVisible((obj) => {
     if (obj.material?.transparent) {
@@ -101,6 +104,47 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let invalidate = true;
 const solo = () => mode === "one" || mode === "face";
 const roster = () => [...agents, ...examples];
+const inVilla = () => mode === "house" || walk.active;
+let previous;
+const walk = walkControls({
+  plan,
+  canvas,
+  host,
+  camera,
+  selected() {
+    const index = actors.findIndex((v) => v.agent === active);
+    return index < 0 ? null : { index, id: active.id, name: active.name };
+  },
+  enter() {
+    previous = {
+      expanded: host.classList.contains("expanded"),
+      focus: document.activeElement,
+      position: camera.position.clone(),
+      rotation: camera.rotation.clone(),
+      width: host.clientWidth,
+      height: host.clientHeight,
+    };
+    drag = undefined;
+    expand(true);
+    size();
+    rebuild();
+  },
+  exit() {
+    expand(previous.expanded);
+    size();
+    if (
+      host.clientWidth === previous.width &&
+      host.clientHeight === previous.height
+    ) {
+      camera.position.copy(previous.position);
+      camera.rotation.copy(previous.rotation);
+      if (orbit.enabled) orbit.update();
+    }
+    rebuild();
+    previous.focus?.focus({ preventScroll: true });
+    previous = null;
+  },
+});
 function size() {
   const w = host.clientWidth,
     h = host.clientHeight;
@@ -115,11 +159,15 @@ function size() {
     );
   }
   const aspect = w / h;
+  camera.fov = walk.active ? 68 : 34;
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
   const span = Math.max(0.25, aspect);
-  orbit.enabled = mode === "house";
-  if (mode === "house") {
+  orbit.enabled = mode === "house" && !walk.active;
+  if (walk.active) {
+    scene.fog.near = 20;
+    scene.fog.far = 74;
+  } else if (mode === "house") {
     const distance = Math.max(27, 45 / span);
     camera.position.set(0, distance * 0.456 + 1.72, distance * 0.89);
     orbit.minDistance = 13;
@@ -143,19 +191,32 @@ function size() {
   }
   invalidate = true;
 }
-new ResizeObserver(size).observe(host);
+new ResizeObserver(() => {
+  if (
+    canvas.clientWidth !== host.clientWidth ||
+    canvas.clientHeight !== host.clientHeight
+  )
+    size();
+}).observe(host);
 function rebuild() {
+  renderer.shadowMap.needsUpdate = true;
   people.clear();
-  (mode === "house" ? scene : studio).add(people);
+  (inVilla() ? scene : studio).add(people);
   actors = [];
-  house.visible = mode === "house";
+  house.visible = inVilla();
+  house.getObjectByName("canopy").visible = walk.active;
   const all = roster();
   const start = Math.max(0, Math.floor(all.indexOf(active) / 6) * 6);
-  const group = solo() ? (active ? [active] : []) : all.slice(start, start + 6);
+  const group =
+    !walk.active && solo()
+      ? active
+        ? [active]
+        : []
+      : all.slice(start, start + 6);
   for (const [i, a] of group.entries()) {
     const style = a === active ? draft : currentStyle(a);
     let v;
-    if (mode === "house") {
+    if (inVilla()) {
       v = seated(people, a, i, style);
       lightStatus(v, signal(a)[1]);
     } else {
@@ -188,7 +249,7 @@ function rebuild() {
       ? "拖动环绕 · 滚轮缩放 · 双击复位"
       : "按住拖动旋转 · 双击复位";
   host.dataset.count = String(actors.length);
-  host.dataset.view = mode;
+  host.dataset.view = walk.active ? "walk" : mode;
   invalidate = true;
 }
 function view(next) {
@@ -202,7 +263,7 @@ function view(next) {
 for (const b of document.querySelectorAll("[data-view]"))
   b.onclick = () => view(b.dataset.view);
 canvas.onpointerdown = (e) => {
-  if (mode === "house") return;
+  if (inVilla()) return;
   drag = e.clientX;
   canvas.setPointerCapture(e.pointerId);
 };
@@ -214,22 +275,32 @@ canvas.onpointermove = (e) => {
 };
 canvas.onlostpointercapture = () => (drag = undefined);
 canvas.ondblclick = () => {
+  if (walk.active) return;
   if (mode === "house") return size();
   yaw = 0;
   invalidate = true;
 };
-let last = 0;
+let last = 0,
+  lastShadow = 0;
 renderer.setAnimationLoop((ms) => {
-  if (document.hidden || (!invalidate && (reduce.matches || ms - last < 32)))
+  if (
+    document.hidden ||
+    (!invalidate && ((reduce.matches && !walk.moving) || ms - last < 32))
+  )
     return;
+  walk.update(ms);
+  if (walk.active && !reduce.matches && ms - lastShadow >= 200) {
+    renderer.shadowMap.needsUpdate = true;
+    lastShadow = ms;
+  }
   last = ms;
   invalidate = false;
   for (const v of actors) {
-    if (mode !== "house") v.motion.yaw = Math.PI + yaw;
+    if (!inVilla()) v.motion.yaw = Math.PI + yaw;
     animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
-    if (mode !== "house") pose(v);
+    if (!inVilla()) pose(v);
   }
-  renderView(mode === "house" ? scene : studio);
+  renderView(inVilla() ? scene : studio);
 });
 function button(text, onclick) {
   const b = document.createElement("button");

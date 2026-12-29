@@ -1,3 +1,4 @@
+import { floorPlan, seatPosition } from "./walk.js";
 import { pavilion } from "./pavilion.js";
 import * as T from "three";
 import { shapes, workstation } from "./island.js";
@@ -211,12 +212,24 @@ export function coast(scene) {
     opacity: 0.17,
     depthWrite: false,
   });
-  for (const z of [-2.49, 2.49]) {
-    const pane = box(house, cream, 3.4, 1.71, z, 0.045, 3.42, 3);
+  // The entry-side opening is in line with the aisle behind both desk rows.
+  function partition(x, z, width, depth) {
+    const pane = box(house, cream, x, 1.71, z, width, 3.42, depth);
     pane.material = glass;
     pane.castShadow = false;
-    box(house, oak, 3.4, 1.71, z - Math.sign(z) * 1.5, 0.082, 3.42, 0.083);
+    for (const y of [0.055, 3.39])
+      box(house, oak, x, y, z, width + 0.025, 0.09, depth + 0.025);
+    for (const y of [1.06, 1.15])
+      box(house, cream, x, y, z, width + 0.008, 0.024, depth + 0.008);
   }
+  for (const [a, b] of [
+    [-4.69, 2.4],
+    [4.1, 4.7],
+  ]) {
+    partition(3.88, (a + b) / 2, 0.045, b - a);
+    for (const z of [a, b]) box(house, oak, 3.88, 1.71, z, 0.085, 3.42, 0.085);
+  }
+  partition(6.63, 4.7, 5.5, 0.045);
   soft(house, 0x355262, 6.11, 2.04, -3.72, 3.88, 2, 0.14);
   soft(house, 0x96e5d5, 6.11, 2.04, -3.633, 3.66, 1.78, 0.04);
   for (let i = 0; i < 5; i++)
@@ -261,11 +274,19 @@ export function coast(scene) {
     soft(desk, 0xf6d5a4, 0, 0.7, 0, 1.14, 0.08, 5.27);
     for (const z of [-2.4, 2.4]) soft(desk, cream, 0, 0.35, z, 0.76, 0.7, 0.12);
   }
-  return { house };
+  // Read the actual geometry once, including glass, posts, chairs and loungers.
+  house.updateWorldMatrix(true, true);
+  const footprints = [];
+  house.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const bounds = new T.Box3().setFromObject(obj);
+    if (bounds.max.y > 0.12 && bounds.min.y < 2.05) footprints.push(bounds);
+  });
+  return { house, plan: floorPlan(footprints) };
 }
 export function seated(p, a, index, style) {
-  const s = index < 3 ? -1 : 1;
-  const station = group(p, 2.88 * s, 0, (index % 3) * 1.72 - 1.72);
-  station.rotation.y = (s * Math.PI) / 2;
+  const { x, z } = seatPosition(index);
+  const station = group(p, x, 0, z);
+  station.rotation.y = (Math.sign(x) * Math.PI) / 2;
   return workstation(station, { id: a.id, x: 0, z: 0, side: 1 }, style);
 }
