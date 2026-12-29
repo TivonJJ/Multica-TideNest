@@ -1,12 +1,20 @@
-# 19 · 椰林大道与黑胶电台
+# 19 · 海岸、花园长廊与黑胶电台
 
 ![入口和海景露台](previews/home-office.png)
 
 ## 入口和海岸
 
-漫游时按 **G** 选择「椰林大道」。从大堂经过花坛，走到椰树下看双向车流。人行路线止于近侧路沿，车流、街对面的公园和城市是景观。原入口泳池已移除。
+沙滩向东西两侧延伸，与草地、道路连成一片。沙滩可步行的横向范围约 44 米。西岸保留礁滩和钓鱼湾，沿外侧木栈道可以去捡贝壳和钓鱼。干沙、湿沙和浪花沿同一条岸线生成。
 
-![从入口望向街道](previews/avenue-out.png)
+![从海上回望沙滩和别墅](previews/avenue-sand.png)
+
+马路向外移了 10 米。按 **I** 进入漫游，再按 **G** 选择「椰林大道」。从大堂走过花园长廊，绕过 TideNest 屏风，走到椰树下看双向车流。人行路线止于近侧路沿，车流、街对面的公园和城市是景观。原入口泳池已移除。
+
+![从大堂走进长廊](previews/avenue-out.png)
+
+两侧绿篱和错落的木格栅遮挡街边视线。漫游至长廊外段或在街边以低机位观察时，场景隐藏姓名、团队屏两面及会议屏内容，并暂停从场景点选成员。回到大堂后恢复原有姓名显示偏好。高处俯瞰保留管理视图。这个处理只控制 3D 画面的信息展示，应用的看板、消息和 Multica 访问权限保持原样。
+
+![从街边看入口屏风](previews/avenue-privacy.png)
 
 ![在人行道看车流](previews/avenue-walk.png)
 
@@ -24,4 +32,8 @@
 
 ## 验证
 
-本机 DEMO 数据。npm test 通过 127 项。按[无头验证](17-coastal-controls.md)方式执行 7 组检查。新增 scripts/check-avenue.cjs，覆盖自动带路、点击休息室屏幕、换碟、暂停、播放进度、减少动态效果和正常动画。另用 check-home、check-team-space、check-recreation、check-bay、check-coastal 和 check-life 检查首页、看板、海岸活动、音乐提示音、设置同步和成员落水后的状态恢复。
+本轮使用本机 DEMO 数据。运行 `npm test`，129 项全部通过，覆盖满员工位到沙滩两端的路径、钓点水面与街边视角切换。按[无头验证](17-coastal-controls.md)方式运行以下五组检查，全部通过。
+
+- `scripts/check-avenue.cjs` 检查街边隐私、进出长廊、自动带路、休息室选碟和暂停复位。
+- `scripts/check-home.cjs` 和 `scripts/check-team-space.cjs` 检查首页、手机布局、双面屏、执行榜与灵感室。
+- `scripts/check-recreation.cjs` 和 `scripts/check-bay.cjs` 检查游泳、淋浴、排球、拾贝、钓鱼、海滩漫游及提示音。

@@ -11,7 +11,7 @@ export function seatPosition(i) {
 }
 export const stops = {
   ...destinations,
-  avenue: { x: 0, z: 11.48, yaw: Math.PI - 0.79, pitch: -0.035 },
+  avenue: { x: 0, z: curb - 1.37, yaw: Math.PI - 0.79, pitch: -0.035 },
   entry: { x: 0, z: 7.85, yaw: 0, pitch: -0.08 },
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
   cafe: { x: -10.81, z: -3.78, yaw: 0, pitch: -0.11 },
@@ -26,9 +26,15 @@ export const doors = [
   { start: -2.72, end: -0.66 },
   { start: 4.7, end: 6.76 },
 ];
+// A street-level view should never reveal floating names or live task text
+// through the garden. A high orbit over the building remains a management view.
+export function streetView(camera, visitor) {
+  return visitor ? visitor.z >= 12 : camera.z >= 12 && camera.y <= 5;
+}
 export function room({ x, z }) {
-  if (x < -15.7) return "西岸礁滩";
-  if (z > 9.2) return "椰林大道";
+  if (x < -15.7 && z > -19) return "西岸礁滩";
+  if (z >= curb - 3.6) return "椰林大道";
+  if (z > 9.2) return "花园长廊";
   if (x > 4 && z < -10 && z >= slope.top) return "露天淋浴";
   if (z <= slope.end) return "潮汐湾沙滩";
   if (z < slope.top) return "海滨步道";
@@ -59,13 +65,12 @@ export function floorPlan(footprints, seats) {
   // The terrace only extends through the central opening.
   walls.push(
     // West path passes the cafe along the outside of the glass wall.
-    { left: -15.94, right: -13.93, back: -10.52, front: 20 },
+    { left: -15.94, right: -13.93, back: -10.52, front: curb },
     { left: -15.94, right: -7.48, back: -10.52, front: -8.05 },
     { left: -15.94, right: -7.48, back: slope.end, front: -12.3 },
-    { left: -24, right: -13.93, back: -2.25, front: 20 },
-    { left: -24, right: -11.6, back: -26, front: -18.26 },
-    { left: -15.94, right: -9.45, back: 8.03, front: 20 },
-    { left: 9.45, right: 16, back: 8.03, front: 20 },
+    { left: -24, right: -13.93, back: -2.25, front: curb },
+    { left: -15.94, right: -9.45, back: 8.03, front: curb },
+    { left: 9.45, right: 16, back: 8.03, front: curb },
     { left: 7.48, right: 16, back: slope.end, front: -8.05 },
     // The pool and the rest of the deck have no access to the sand.
     {
@@ -81,12 +86,12 @@ export function floorPlan(footprints, seats) {
       front: slope.top,
     },
 
-    { left: 11.6, right: 16, back: -26, front: slope.end },
+    { left: 13.93, right: 24, back: slope.end, front: curb },
   );
   function free({ x, z }) {
     return (
       x >= -21.94 &&
-      x <= 13.93 &&
+      x <= 21.94 &&
       z >= -25.1 &&
       z <= curb - margin &&
       !walls.some(

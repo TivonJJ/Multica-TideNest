@@ -134,21 +134,6 @@ export function coast(scene) {
       0.053,
     );
   }
-  for (let i = 0; i < 130; i++) {
-    const west = i % 2 === 0;
-    const along = Math.sin(i * 17.11) * 22;
-    const off = (i * 2.41) % 16;
-    oval(
-      ripples,
-      i % 3 ? 0x9ce8e5 : 0x71cdda,
-      west ? -25 - off : along,
-      -0.64,
-      west ? along - 7 : 19 + off,
-      west ? 0.048 : 0.64,
-      0.013,
-      west ? 0.64 : 0.048,
-    );
-  }
   for (let i = 0; i < 8; i++) {
     const cloud = group(
       scene,
@@ -163,10 +148,9 @@ export function coast(scene) {
     [-10.9, -32],
     [9.9, -33],
     [1.92, -37.94],
-    [-40, -14],
+    [-34, -35],
   ]) {
     const boat = group(scene, x, -0.52, z);
-    if (x < -30) boat.rotation.y = Math.PI / 2;
     boats.push(boat);
     if (Math.abs(x) < 1) boat.scale.setScalar(0.91);
     oval(boat, 0x39291d, 0, 0.104, 0, 1.942, 0.176, 0.68);
@@ -194,20 +178,6 @@ export function coast(scene) {
     }
   }
   const land = group(scene, 0, 0, 0);
-  for (let i = 0; i < 4; i++) {
-    const edge = oval(
-      land,
-      i % 2 ? 0x82efd6 : 0xfaffef,
-      0,
-      -0.665 - i * 0.002,
-      0,
-      53 + i * 0.64,
-      0.084,
-      30.05 + i * 0.57,
-    );
-    edge.rotation.y = 0.032 * i;
-  }
-  oval(land, 0xf5cc90, 0, -1.067, 0, 58, 1.4, 32);
   for (const s of [-1, 1]) {
     if (s > 0) palm(land, s * 17.94, -5.9, 2.18);
     palm(land, s * 17.91, 4.62, 1.72);

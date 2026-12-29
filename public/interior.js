@@ -257,6 +257,8 @@ function screen(p, x, y, z, w, h, action, reverse = false) {
   if (reverse) surface.rotation.y = Math.PI;
   surface.position.set(x, y, z + (reverse ? -0.09 : 0.09));
   if (action) surface.userData.station = action;
+  if (action === "whiteboard" || action === "activity" || !action)
+    surface.userData.workDisplay = true;
   p.add(surface);
   return {
     surface,

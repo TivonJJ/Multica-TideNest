@@ -84,22 +84,58 @@ function chair(parent, bed, i) {
   post(coconut, honey, 0.081, 0.36, 0, 0.121, 0.026).rotation.x = 1.2;
 }
 
+// Shore, wet sand and wave crests follow the same contour. Keep a small
+// inlet clear for the west fishing line, which lands near (-28, -7).
+const coastWidth = 190,
+  segments = 480;
+export function shoreline(x) {
+  const headland =
+    0.16 * T.MathUtils.smoothstep(-x, 21.6, 23.3) +
+    0.84 * T.MathUtils.smoothstep(-x, 22.55, 23.85);
+  const inlet = headland * (1 - T.MathUtils.smoothstep(-x, 30, 47));
+  const outer = T.MathUtils.smoothstep(Math.abs(x), 22, 50);
+  return (
+    -24.75 +
+    0.29 * Math.sin(0.72 * x) +
+    outer * (1.7 * Math.sin(0.17 * x) - 1.4) +
+    25.3 * inlet
+  );
+}
+
 function sand(parent) {
-  const geo = new T.PlaneGeometry(44, 20, 100, 56);
+  const geo = new T.PlaneGeometry(coastWidth, 42, segments, 64);
   geo.rotateX(-Math.PI / 2);
   const v = geo.attributes.position,
     colors = [];
+  const dry = new T.Color(0xf7ce8b),
+    wet = new T.Color(0xd5a064),
+    reef = new T.Color(0xaa9986),
+    grass = new T.Color(0x9bc969),
+    c = new T.Color();
   for (let k = 0; k < v.count; k++) {
     const x = v.getX(k),
-      z = v.getZ(k) - 18;
-    const edge = Math.max(0, Math.abs(x) - 11.7);
-    const dist = Math.max(-z - 24.5 + 0.29 * Math.sin(x * 0.72), edge * 0.43);
-    const y = beachY - Math.max(0, dist - 0.93) * 0.34;
-    v.setXYZ(k, x, y, z);
-    const c = new T.Color(0xf7ce8b).lerp(
-      new T.Color(0xd5a064),
-      T.MathUtils.smoothstep(dist, 0.1, 1.6),
-    );
+      z = v.getZ(k) - 11;
+    const dist = shoreline(x) - z;
+    const edge = -13 + 1.35 * Math.cos(x * 0.26) + 0.42 * Math.sin(x * 0.57);
+    const garden =
+      T.MathUtils.smoothstep(z, edge, edge + 4.5) *
+      (1 - T.MathUtils.smoothstep(dist, -7, -2)) *
+      Math.max(
+        T.MathUtils.smoothstep(z, -1, 4),
+        T.MathUtils.smoothstep(x, -10, -7.48),
+        T.MathUtils.smoothstep(-x, 34, 45),
+      );
+    const shelf =
+      (1 - T.MathUtils.smoothstep(-x, 33, 44)) *
+      T.MathUtils.smoothstep(-x, 14.5, 17.5) *
+      T.MathUtils.smoothstep(z, -20.5, -17) *
+      (1 - T.MathUtils.smoothstep(z, -3, 1));
+    const height = beachY + garden * 0.32 - Math.max(0, dist - 0.93) * 0.42;
+    v.setXYZ(k, x, height, z);
+    c.copy(dry)
+      .lerp(wet, T.MathUtils.smoothstep(dist, 0.1, 1.6))
+      .lerp(reef, shelf)
+      .lerp(grass, garden);
     c.multiplyScalar(0.99 + 0.026 * Math.sin(k * 192.3));
     colors.push(c.r, c.g, c.b);
   }
@@ -109,6 +145,7 @@ function sand(parent) {
     geo,
     new T.MeshStandardMaterial({ vertexColors: true }),
   );
+  beach.name = "coastal-shore";
   beach.receiveShadow = true;
   parent.add(beach);
 }
@@ -180,8 +217,11 @@ export function beachscape(house, land, palm) {
     a.castShadow = false;
   }
   // Crests roll toward the sand. The foam follows the same curved shoreline.
-  const surf = new T.PlaneGeometry(25, 7.5, 96, 48);
+  const surf = new T.PlaneGeometry(coastWidth, 7.5, segments, 36);
   surf.rotateX(-Math.PI / 2);
+  const points = surf.attributes.position;
+  for (let i = 0; i < points.count; i++)
+    points.setZ(i, points.getZ(i) + shoreline(points.getX(i)) - 4.55);
   const waves = new T.Mesh(
     surf,
     new T.ShaderMaterial({
@@ -194,10 +234,8 @@ export function beachscape(house, land, palm) {
       void main(){
         st=uv;
         vec3 v=position;
-        float bend=.29*sin(v.x*.72);
-        float phase=v.z*2.35-time*1.52+.5*sin(v.x*1.53+time*.61)+.35*cos(v.x*3.2);
+        float phase=-uv.y*17.625-time*1.52+.5*sin(v.x*1.53+time*.61)+.35*cos(v.x*3.2);
         foam=pow(.5+.5*cos(phase),5.);
-        v.z+=bend;
         v.y=.018+.142*foam+.034*sin(phase-.6);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
       }`,
@@ -205,12 +243,12 @@ export function beachscape(house, land, palm) {
       varying vec2 st;
       void main(){
         float band=smoothstep(.0,.11,min(st.x,1.-st.x))*smoothstep(.0,.13,1.-st.y);
-        float fleck=.12*sin(432.*st.x+31.*st.y)*cos(112.*st.y);
+        float fleck=.12*sin(3200.*st.x+31.*st.y)*cos(112.*st.y);
         gl_FragColor=vec4(mix(vec3(.24,.81,.87),vec3(.98,1.,.98),smoothstep(.52,.84,foam+fleck)),band*(.19+.75*foam));
       }`,
     }),
   );
-  waves.position.set(0, -0.64, -29.22);
+  waves.position.set(0, -0.64, 0);
   land.add(waves);
   lounges.forEach((bed, i) => chair(house, bed, i));
   return (t) => {

@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import * as T from "three";
 import { coast } from "../public/coast.js";
 import { beachVisit } from "../public/bay.js";
-import { stops, room } from "../public/walk.js";
+import { shoreline } from "../public/beach.js";
+import { stops, room, streetView } from "../public/walk.js";
 import {
   recreation,
   volleyball,
@@ -27,11 +28,32 @@ test("入口通往椰林大道，行人止于路沿，原泳池不再触发游�
   assert.equal(pools.length, 1);
   assert.equal(room(stops.avenue), "椰林大道");
   assert.equal(room(stops.shower), "露天淋浴");
-  assert.ok(plan.clear(stops.entry, stops.avenue));
+  assert.ok(!plan.clear(stops.entry, stops.avenue));
+  assert.equal(plan.route(stops.entry, stops.avenue).at(-1), stops.avenue);
+  assert.equal(room({ x: 2, z: 15 }), "花园长廊");
   assert.equal(plan.free({ x: 0, z: curb }), false);
   assert.equal(plan.free({ x: 7.9, z: 11.15 }), false);
   assert.equal(nearestPool({ x: 0, z: 13.12 }), undefined);
   assert.equal(recreation(() => {}).use("e", stops.avenue), false);
+});
+test("沙滩可横穿至两端，远处海岸连续，西侧甩竿和收线都在水面", () => {
+  furnish(20);
+  for (const x of [-21.9, 21.9]) {
+    const point = { x, z: -22 };
+    assert.equal(room(point), "潮汐湾沙滩");
+    assert.equal(plan.route(stops.entry, point).at(-1), point);
+    assert.ok(shoreline(x) < -24);
+  }
+  for (const x of [-60, 60]) assert.ok(shoreline(x) < -20);
+  for (const x of [-27.68, -23.56]) assert.ok(shoreline(x) > -7.24 + 1.6);
+});
+test("街边低机位或漫游至长廊外段时遮挡工作信息，俯瞰和回到入口后恢复", () => {
+  const high = { y: 25, z: 34 },
+    low = { y: 2, z: 23 };
+  assert.equal(streetView(high), false);
+  assert.equal(streetView(low), true);
+  assert.equal(streetView(high, stops.avenue), true);
+  assert.equal(streetView(high, stops.entry), false);
 });
 test("两条车道方向相反，车流只在路面移动，时间归零恢复原位", () => {
   const scene = new T.Scene(),
