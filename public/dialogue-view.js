@@ -17,6 +17,7 @@ export function dialogueView({
   inVilla,
   reduce,
   redraw,
+  syncCast,
   resize,
 }) {
   const lens = new T.PerspectiveCamera(40, 1, 0.05, 100);
@@ -40,6 +41,7 @@ export function dialogueView({
       original = [host.clientWidth, host.clientHeight];
       host.classList.add("conversing");
     }
+    const previous = remote;
     if (agent.id !== id) {
       id = agent.id;
       remote = null;
@@ -61,7 +63,9 @@ export function dialogueView({
         stride: 0,
       };
     }
+    if (local) remote = null;
     if (remote) remote.agent = agent;
+    if (previous !== remote) syncCast?.();
     redraw();
   }
   panel.addEventListener("pointermove", (e) => {
@@ -75,7 +79,9 @@ export function dialogueView({
     if (!original) return;
     host.classList.remove("conversing");
     const [w, h] = original;
+    const hadRemote = !!remote;
     original = remote = id = null;
+    if (hadRemote) syncCast?.();
     if (w !== host.clientWidth || h !== host.clientHeight) resize();
     else renderer.setSize(w, h);
     renderer.shadowMap.needsUpdate = true;
@@ -129,8 +135,17 @@ export function dialogueView({
           : []),
     ].filter((o) => o?.visible);
     const shadow = renderer.shadowMap.autoUpdate;
+    // MToon needs less fill than the original workroom materials.
+    const lights = v.cast
+      ? world.children
+          .filter((o) => o.isLight)
+          .map((light) => [light, light.intensity])
+      : [];
     try {
       hidden.forEach((o) => (o.visible = false));
+      fill.intensity = v.cast ? 0.14 : 0.58;
+      for (const [light, intensity] of lights)
+        light.intensity = intensity * (villa ? 0.83 : 0.58);
       world.add(fill);
       if (!still) look.lerp(pointer, 0.09);
       const angle = 0.23 + (1 - enter) * 0.19;
@@ -146,16 +161,26 @@ export function dialogueView({
           Math.abs(Math.sin(age * 15)) * (0.7 + 0.3 * Math.cos(age * 9)),
         );
       v.body.getWorldQuaternion(rotation);
-      v.body.localToWorld(center.set(0, 1.34, 0));
+      if (v.cast) {
+        v.cast.pose(
+          t,
+          { x: look.x * 0.48, y: look.y * 0.5 },
+          speaking ? Math.abs(Math.sin(age * 13)) : 0,
+          true,
+        );
+        v.cast.head.getWorldPosition(center);
+      } else v.body.localToWorld(center.set(0, 1.34, 0));
       direction
         .set(-Math.sin(angle), 0.065, -Math.cos(angle))
         .normalize()
         .applyQuaternion(rotation);
-      const distance = (compact ? 3.95 : 2.64) + 0.72 * (1 - enter);
+      const distance = v.cast
+        ? (compact ? 1.46 : 1.02) + 0.3 * (1 - enter)
+        : (compact ? 3.95 : 2.64) + 0.72 * (1 - enter);
       lens.position.copy(center).addScaledVector(direction, distance);
       lens.lookAt(center);
       // Keep the full desk surface. Elsewhere clip foreground furniture.
-      lens.near = distance - (atDesk ? 1.75 : 0.68);
+      lens.near = distance - (v.cast ? 0.41 : atDesk ? 1.75 : 0.68);
       lens.setViewOffset(
         w,
         h,
@@ -171,6 +196,7 @@ export function dialogueView({
       v.head.rotation.copy(head);
       v.spine.rotation.copy(spine);
       hidden.forEach((o) => (o.visible = true));
+      for (const [light, intensity] of lights) light.intensity = intensity;
       fill.removeFromParent();
       if (!local) v.body.parent.removeFromParent();
       renderer.shadowMap.autoUpdate = shadow;
@@ -184,6 +210,9 @@ export function dialogueView({
       duration = length;
       responseAt = performance.now();
       redraw();
+    },
+    get remote() {
+      return remote;
     },
     get active() {
       return !!original;

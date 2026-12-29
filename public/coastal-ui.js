@@ -53,6 +53,7 @@ const weatherFields = `<fieldset class="climateOptions">
 // Share only non-sensitive settings. A stored preference never starts playback.
 function preferences() {
   const fields = {
+    characterMode: "characters",
     dayTime: "time",
     weather: "weather",
     musicVolume: "music",
@@ -113,11 +114,32 @@ export function settings(villa) {
     if (![title, close, radio].includes(child)) audio.append(child);
   const content = document.createElement("div");
   content.className = "settingContent";
-  content.append(sky, audio, radio);
+  const characters = document.createElement("section");
+  characters.innerHTML = `<fieldset>
+    <legend>别墅成员</legend>
+    <label>角色风格<select id="characterMode">
+      <option value="q">Q 版</option>
+      <option value="vrm">成人比例 · 二次元</option>
+    </select></label>
+    <p id="characterStatus" role="status"></p>
+    <p>二次元模式使用六套造型，按成员固定分配。适用于别墅全景和面对面对话，漫游及原形象编辑仍用 Q 版。</p>
+    <a href="/cast.html?view=team">去试衣间看合影 ↗</a>
+  </fieldset>`;
+  content.append(sky, characters, audio, radio);
   form.append(tabs, content);
-  const panels = { sky, audio, radio };
-  const labels = { sky: "天气", audio: "声音", radio: "电台" };
-  const symbols = { sky: "sun", audio: "sound", radio: "radio" };
+  const panels = { sky, characters, audio, radio };
+  const labels = {
+    sky: "天气",
+    characters: "角色",
+    audio: "声音",
+    radio: "电台",
+  };
+  const symbols = {
+    sky: "sun",
+    characters: "members",
+    audio: "sound",
+    radio: "radio",
+  };
   function choose(id) {
     for (const [name, el] of Object.entries(panels)) el.hidden = name !== id;
     for (const tab of tabs.children)
@@ -135,7 +157,7 @@ export function settings(villa) {
   }
   const note = document.createElement("small");
   note.className = "settingNote";
-  note.textContent = "时间、天气、频道和音量保存在本机。声音需手动开启。";
+  note.textContent = "偏好设置保存在本机。声音需手动开启。";
   content.append(note);
   const open = (id) => {
     choose(id);

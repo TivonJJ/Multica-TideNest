@@ -1,0 +1,236 @@
+// Landmarks measured in millimetres on the six VRM bind poses.
+// The face, lids, brows, irises and mouth share the same deformation field.
+const faces = {
+  cha: {
+    eye: 1244,
+    lip: 1194,
+    chin: 1165,
+    cheek: 0.035,
+    tilt: 0.7,
+    opening: 0.985,
+    smile: 1.25,
+    width: 0.91,
+    blush: 0.12,
+    rouge: 0.28,
+    iris: ["20283c", "478376", "c1ec80"],
+  },
+  yuki: {
+    eye: 1479,
+    lip: 1421,
+    chin: 1389,
+    cheek: 0.032,
+    tilt: 1.5,
+    opening: 1.04,
+    smile: 1.2,
+    width: 1.03,
+    blush: 0.15,
+    rouge: 0.31,
+    iris: ["251938", "865095", "ffafbd"],
+  },
+  aki: {
+    eye: 1726,
+    lip: 1663,
+    chin: 1624,
+    cheek: 0.045,
+    tilt: 1.55,
+    opening: 1.08,
+    smile: 1.5,
+    width: 0.98,
+    blush: 0.065,
+    rouge: 0.15,
+    iris: ["17243b", "296580", "88d8fc"],
+  },
+  rui: {
+    eye: 1476,
+    lip: 1416,
+    chin: 1383,
+    cheek: 0.052,
+    tilt: 2.45,
+    opening: 1.035,
+    smile: 1.4,
+    width: 1.07,
+    blush: 0.23,
+    rouge: 0.42,
+    iris: ["351c37", "a55645", "ffbf61"],
+  },
+  mei: {
+    eye: 1556,
+    lip: 1498,
+    chin: 1465,
+    cheek: 0.045,
+    tilt: 1.3,
+    opening: 0.96,
+    smile: 1.45,
+    width: 0.9,
+    blush: 0.105,
+    rouge: 0.34,
+    iris: ["24203c", "38708d", "76f9e4"],
+  },
+  lan: {
+    eye: 1601,
+    lip: 1536,
+    chin: 1496,
+    cheek: 0.057,
+    tilt: 1.7,
+    opening: 1.105,
+    smile: 1.5,
+    width: 0.95,
+    blush: 0.075,
+    rouge: 0.17,
+    iris: ["18182e", "394f96", "81ccff"],
+  },
+};
+const bell = (x) => Math.exp(-x * x);
+function sculpt(x, y, z, p) {
+  x *= 1000;
+  y *= 1000;
+  z *= 1000;
+  const a = Math.abs(x),
+    front = Math.min(1, Math.max(0, (-z - 12) / 34));
+  const eye = bell((y - p.eye) / 34) * bell((a - 41) / 34) * front;
+  const cheek = bell((y - p.lip - 9) / 37) * Math.min(a / 58, 1);
+  const mouth = bell((y - p.lip) / 16) * bell(a / 30) * front;
+  const nose = bell((y - p.lip - 26) / 14) * bell(x / 14) * front;
+  const chin = bell((y - p.chin) / 16);
+  const dx =
+    x * ((p.width - 1) * mouth - p.cheek * cheek) +
+    Math.sign(x) * (a - 41) * eye * 0.075;
+  const dy =
+    eye * ((p.opening - 1) * (y - p.eye) + (p.tilt * (a - 37)) / 24) +
+    mouth * (1 + p.smile * Math.min(a / 16, 1) ** 2) +
+    chin * (2.55 * bell(x / 16) - 1.2 * bell((a - 21) / 17));
+  return [(x + dx) * 0.001, (y + dy) * 0.001, (z + 4.8 * nose) * 0.001];
+}
+
+// Keep the expression deltas relative to the new rest shape. GLTFLoader
+// shares attribute buffers across primitives, so process each only once.
+function reshape(geometry, p) {
+  const pos = geometry.attributes.position;
+  const targets = [...new Set(geometry.morphAttributes.position)];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i);
+    const [u, v, w] = sculpt(x, y, z, p);
+    for (const t of targets) {
+      const dx = t.getX(i),
+        dy = t.getY(i),
+        dz = t.getZ(i);
+      if (!dx && !dy && !dz) continue;
+      const [a, b, c] = sculpt(x + dx, y + dy, z + dz, p);
+      t.setXYZ(i, a - u, b - v, c - w);
+    }
+    pos.setXYZ(i, u, v, w);
+  }
+}
+
+// Use the two existing iris UV islands and their animated alpha masks.
+// Shade in linear light, before MToon's output color conversion.
+function eyes(p) {
+  const [deep, mid, light] = p.iris.map(
+    (hex) =>
+      "vec3(" +
+      hex
+        .match(/../g)
+        .map((c) => (parseInt(c, 16) / 255).toFixed(4))
+        .join(",") +
+      ")",
+  );
+  return `
+ vec2 q=(vec2(fract(uv.x*2.),uv.y)-.5)*vec2(4.3,3.82);
+ float r=length(q);
+ float angle=atan(q.y,q.x);
+ vec3 dye=mix(${deep},${mid},smoothstep(-.42,.46,q.y));
+ float arc=exp(-64.*pow(abs(r-.67),2.))*smoothstep(-.05,.62,q.y);
+ float ray=.5+.24*sin(37.*angle+1.5*r)+.23*sin(53.*angle-3.*r);
+ dye=mix(dye,${light},arc*(.58+.39*ray));
+ dye=mix(dye,${deep}*.63,smoothstep(.76,.96,r)*.89);
+ dye=mix(dye,${deep}*.53,1.-smoothstep(.36,.44,length((q+vec2(0.,.04))*vec2(1.14,.94))));
+ dye+=vec3(.14,.13,.19)*exp(-19.*dot(q+vec2(.17,.39),q+vec2(.17,.39)));
+ vec2 glint=q+vec2(.43,.27);
+ float bright=1.-smoothstep(.136,.17,length(glint));
+ bright+=1.-smoothstep(.05,.073,length(q+vec2(.17,.14)));
+ bright+=.9*(1.-smoothstep(.048,.083,length(q-vec2(.46,.38))));
+ dye=mix(dye,vec3(1.),bright);
+ col=dye*dye*(.91+.12*clamp(col.g,0.,1.));
+ `;
+}
+function skin(p) {
+  return `
+ vec2 faceUV=vec2(abs(uv.x-.5),uv.y);
+ vec2 cheek=(faceUV-vec2(.19,.637))/vec2(.093,.044);
+ vec2 tip=(faceUV-vec2(.0,.669))/vec2(.015,.027);
+ vec2 lip=(faceUV-vec2(.0,.758))/vec2(.044,.010);
+ col=mix(col,vec3(1.,.194,.21),${p.blush}*exp(-dot(cheek,cheek)));
+ col=mix(col,vec3(.98,.58,.48),.55*exp(-dot(tip,tip)));
+ col=mix(col,vec3(.79,.068,.117),${p.rouge}*exp(-dot(lip,lip)));
+ col+=vec3(.12,.072,.055)*exp(-dot(lip-vec2(.15,.75),lip-vec2(.15,.75))*6.);
+ `;
+}
+
+// The two bob fringes are capped strips, with separate front, back and end
+// faces. Narrow the last centimetres together to avoid a blunt cut.
+const fringe = {
+  rui: [
+    [0, 104, 13, 1500, 2],
+    [104, 208, 3, 1502, 5],
+    [208, 312, -19, 1502, 9],
+    [312, 416, -33, 1500, 3],
+    [416, 520, -46, 1498, 5],
+    [520, 612, -54, 1512, 4],
+    [972, 1076, 42, 1500, 5],
+  ],
+  mei: [
+    [5256, 5360, 6, 1589, 3],
+    [5360, 5464, 29, 1586, 5],
+    [5464, 5574, 48, 1583, 2],
+    [5812, 5916, -19, 1590, 7],
+    [5916, 6026, -46, 1583, 2],
+  ],
+};
+function softenFringe(pos, id) {
+  for (const [first, end, center, base, drop] of fringe[id]) {
+    for (let i = first; i < end; i++) {
+      const x = pos.getX(i) * 1000,
+        y = pos.getY(i) * 1000;
+      const w = bell((y - base) / 13);
+      pos.setXYZ(
+        i,
+        (x + (center - x) * w * 0.36 + w * 1.3) * 0.001,
+        (y - w * drop * 0.68) * 0.001,
+        pos.getZ(i),
+      );
+    }
+  }
+}
+
+export function refineFace(vrm, id) {
+  const p = faces[id];
+  const processed = new Set();
+  vrm.scene.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (fringe[id] && m.name.includes("_Hair_00_HAIR_01"))
+      softenFringe(o.geometry.attributes.position, id);
+    if (m.name.includes("EyeHighlight")) o.visible = false;
+    if (!/_(FACE|EYE)$|Face_00_SKIN/.test(m.name)) return;
+    const pos = o.geometry.attributes.position;
+    if (processed.has(pos)) return;
+    processed.add(pos);
+    reshape(o.geometry, p);
+  });
+  for (const m of vrm.materials) {
+    if (!m.isMToonMaterial || m.isOutline) continue;
+    const detail = m.name.includes("EyeIris")
+      ? eyes(p)
+      : m.name.includes("Face_00_SKIN")
+        ? skin(p)
+        : null;
+    if (!detail) continue;
+    const end = "gl_FragColor = vec4( col, diffuseColor.a );";
+    const at = m.fragmentShader.lastIndexOf(end);
+    if (at >= 0)
+      m.fragmentShader =
+        m.fragmentShader.slice(0, at) + detail + m.fragmentShader.slice(at);
+  }
+}

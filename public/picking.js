@@ -143,8 +143,8 @@ export function villaPicking({
       )
       .map((v) => ({
         v,
-        head: project(v.head, 0),
-        above: project(v.head, 0.65),
+        head: project(v.cast?.head ?? v.head, 0),
+        above: project(v.cast?.head ?? v.head, v.cast ? 0.44 : 0.65),
       }))
       .filter(
         ({ head: p }) =>

@@ -1,3 +1,4 @@
+import { refineFace } from "./cast-face.js";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
@@ -6,6 +7,8 @@ const loader = new GLTFLoader();
 loader.register((parser) => new VRMLoaderPlugin(parser));
 export const models = {
   rui: {
+    reach: 1.175,
+    seat: 0.568,
     name: "澜",
     role: "产品负责人",
     outfit: "墨青 · 通勤套装",
@@ -18,6 +21,8 @@ export const models = {
     ],
   },
   mei: {
+    reach: 1.114,
+    seat: 0.594,
     name: "莓",
     role: "视觉设计师",
     outfit: "蔷薇 · 花边洋裙",
@@ -30,6 +35,9 @@ export const models = {
     ],
   },
   lan: {
+    reach: 0.952,
+    seat: 0.586,
+    tall: true,
     name: "岚",
     role: "主理人",
     outfit: "深海 · 休闲卫衣",
@@ -41,12 +49,56 @@ export const models = {
       "辛苦了，今天收工后我请大家喝咖啡。",
     ],
   },
+  cha: {
+    name: "茶",
+    role: "内容策划",
+    outfit: "青柠 · 刺绣围裙",
+    scale: 1.105,
+    turn: 0.25,
+    reach: 1.15,
+    seat: 0.59,
+    replies: [
+      "早呀，我正准备给今天的故事取名字。",
+      "我试写了两个开头。一版从海风讲起，一版从你推门进来讲起。",
+      "那就从海风开始吧。我再读一遍给你听。",
+    ],
+  },
+  yuki: {
+    name: "雪",
+    role: "体验设计师",
+    outfit: "月白 · 蓬袖连衣裙",
+    scale: 1,
+    turn: -0.24,
+    reach: 1.19,
+    seat: 0.57,
+    replies: [
+      "嗨，来看看我刚画的草图吧。",
+      "我把最常用的三个动作放到了一起。要试试手感吗？",
+      "谢谢！我想把这份轻快也带进下一版。",
+    ],
+  },
+  aki: {
+    name: "秋",
+    role: "数据分析师",
+    outfit: "琥珀 · 领带针织衫",
+    scale: 0.936,
+    turn: 0.23,
+    reach: 1.055,
+    seat: 0.58,
+    tall: true,
+    replies: [
+      "早上好，刚才那阵风把我的笔记翻到了最后一页。",
+      "趋势图画好了。我还想拆开看看，新老用户有什么不同。",
+      "收到。我会把最有意思的发现标在图上。",
+    ],
+  },
 };
-// These three VRM 0.x assets face -Z in their original bind pose.
+// These VRM 0.x assets face -Z in their original bind pose.
 export async function loadCast(id) {
   if (!Object.hasOwn(models, id)) throw Error("Unknown cast");
   const { userData } = await loader.loadAsync("/models/cast/" + id + ".vrm");
   const vrm = userData.vrm;
+  refineFace(vrm, id);
   const root = vrm.scene;
   const spec = models[id];
   root.scale.setScalar(spec.scale);
@@ -64,6 +116,7 @@ export async function loadCast(id) {
       mat.color.multiply(new T.Color(color));
       mat.shadeColorFactor.multiply(new T.Color(color));
     };
+    if (id === "aki" && mat.name.includes("Accessory")) tint(0xb76845);
     if (id === "lan" && mat.name.includes("Tops")) tint(0x24506a);
     if (id === "rui" && mat.name.includes("Tops")) {
       mat.color.setRGB(1.12, 1.26, 1.14);
@@ -88,7 +141,7 @@ export async function loadCast(id) {
     }
   });
   if (id === "mei") pairRibbons(vrm);
-  if (id === "rui") {
+  if (["rui", "cha", "yuki"].includes(id)) {
     // Tailor the drape on the actual skinned garment. Only touch indices
     // belonging to this primitive, as the source shares position buffers.
     root.traverse((o) => {
@@ -99,18 +152,18 @@ export async function loadCast(id) {
       if (m.name.includes("Body_00_SKIN")) {
         // Keep the hips under the fitted skirt through hip flexion.
         for (const i of indices) {
-          const y = attr.getY(i);
+          const y = attr.getY(i) * (id === "cha" ? 1.16 : 1);
           const k =
             T.MathUtils.smoothstep(y, 0.59, 0.68) *
             (1 - T.MathUtils.smoothstep(y, 0.97, 1.03));
           attr.setXYZ(
             i,
             attr.getX(i) * (1 - 0.38 * k),
-            y,
+            attr.getY(i),
             attr.getZ(i) * (1 - 0.38 * k),
           );
         }
-      } else if (m.name.includes("Accessory")) {
+      } else if (id === "rui" && m.name.includes("Accessory")) {
         for (const i of indices)
           attr.setXYZ(
             i,
@@ -118,7 +171,7 @@ export async function loadCast(id) {
             1.31 + (attr.getY(i) - 1.31) * 0.86,
             attr.getZ(i) - 0.003,
           );
-      } else if (m.name.includes("Bottoms")) {
+      } else if (id === "rui" && m.name.includes("Bottoms")) {
         for (const i of indices) {
           const y = attr.getY(i),
             k = T.MathUtils.clamp((0.953 - y) / 0.205, 0, 1);
@@ -139,16 +192,21 @@ export async function loadCast(id) {
   const base = bone("hips").position.clone();
   const face = new T.Vector3();
   let lastMode;
-  function pose(mode, t, dt, look, cue, speech) {
-    const desk = mode === "desk",
+  function pose(mode, t, dt, look, cue, speech, actor) {
+    const motion = actor?.motion;
+    const sit = motion
+      ? 1 - T.MathUtils.smoothstep(motion.stand, 0, 1)
+      : Number(mode === "desk");
+    const desk = sit > 0,
       talk = mode === "talk";
     const change = mode !== lastMode;
     lastMode = mode;
     const wave = Math.sin(1.72 * t);
-    const height = id === "mei" ? 0.594 : id === "lan" ? 0.586 : 0.568;
+    const height = spec.seat;
     const hip = bone("hips");
     hip.position.copy(base);
-    if (desk) hip.position.y = height / spec.scale;
+    if (desk)
+      hip.position.y = T.MathUtils.lerp(base.y, height / spec.scale, sit);
     hip.rotation.set(0, 0, desk ? 0 : 0.025);
     bone("spine").rotation.set(
       desk ? -0.031 : 0.012 + 0.008 * wave,
@@ -157,11 +215,24 @@ export async function loadCast(id) {
     );
     bone("chest").rotation.set(0.006 * wave, desk ? 0 : spec.turn * 0.16, 0);
     bone("neck").rotation.x = desk ? 0.036 : 0;
-    const yaw = desk ? 0 : talk ? 0.153 : -spec.turn * 0.52;
+    const yaw = talk
+      ? actor
+        ? 0.23
+        : 0.153
+      : actor
+        ? actor.head.rotation.y
+        : desk
+          ? 0
+          : -spec.turn * 0.52;
     bone("head").rotation.set(
-      (desk ? -0.12 : -0.018) + -look.y * 0.081 + 0.009 * wave + 0.045 * speech,
+      (desk && !talk ? -0.12 : -0.018) +
+        -look.y * 0.081 +
+        0.009 * wave +
+        0.045 * speech,
       yaw + look.x * 0.17,
-      desk ? 0 : (id === "mei" ? 0.105 : -0.034) + 0.015 * Math.cos(1.22 * t),
+      desk && !talk
+        ? 0
+        : (id === "mei" ? 0.105 : -0.034) + 0.015 * Math.cos(1.22 * t),
     );
     for (const [side, s] of [
       ["left", 1],
@@ -170,12 +241,12 @@ export async function loadCast(id) {
       const joint = (part) => bone(side + part);
       const tap = 0.024 * Math.sin(t * 10 * s + 1);
       joint("UpperLeg").rotation.set(
-        desk ? (id === "mei" ? 1.435 : 1.565) : 0,
+        desk ? (id === "mei" || id === "cha" ? 1.435 : 1.565) : 0,
         0,
-        desk ? 0 : -s * (id === "lan" ? 0.076 : 0.029) - 0.025,
+        desk ? 0 : -s * (spec.tall ? 0.076 : 0.029) - 0.025,
       );
       joint("LowerLeg").rotation.x = desk
-        ? id === "mei"
+        ? id === "mei" || id === "cha"
           ? -1.515
           : -1.645
         : 0;
@@ -185,15 +256,12 @@ export async function loadCast(id) {
       upper.rotation.set(
         desk ? 0.552 : -0.088,
         0,
-        s * (desk ? 1.41 : id === "mei" ? 1.238 : 1.345),
+        s * (desk ? 1.41 : ["mei", "yuki", "cha"].includes(id) ? 1.235 : 1.345),
         "XZY",
       );
       lower.rotation.set(
         0,
-        -s *
-          (desk
-            ? (id === "lan" ? 0.952 : id === "mei" ? 1.114 : 1.175) + tap
-            : 0.278 + 0.034 * wave),
+        -s * (desk ? spec.reach + tap : 0.278 + 0.034 * wave),
         desk ? s * 0.12 : s * 0.124,
       );
       const hand = joint("Hand");
@@ -208,6 +276,23 @@ export async function loadCast(id) {
           .multiply(root.getWorldQuaternion(new T.Quaternion()))
           .multiply(flat);
       } else hand.rotation.set(-s * 0.21, 0, 0);
+      if (actor) {
+        const limb = actor.limbs[s === 1 ? 0 : 1];
+        if (motion.phase === "walk") {
+          joint("UpperLeg").rotation.x = limb.hip.rotation.x * 0.78;
+          joint("LowerLeg").rotation.x = limb.knee.rotation.x * 0.78;
+          joint("Foot").rotation.x = limb.ankle.rotation.x * 0.78;
+          upper.rotation.x = limb.shoulder.rotation.x * 0.76;
+        } else if (desk) {
+          joint("UpperLeg").rotation.x *= sit;
+          joint("LowerLeg").rotation.x *= sit;
+          joint("Foot").rotation.x *= sit;
+          if (motion.phase !== "desk" || talk) {
+            upper.rotation.x = 0.29 * sit;
+            lower.rotation.y = -s * (0.3 + 0.78 * sit);
+          }
+        }
+      }
       for (const finger of ["Index", "Middle", "Ring", "Little"]) {
         for (const phalanx of ["Proximal", "Intermediate", "Distal"]) {
           const part = joint(finger + phalanx);
@@ -225,13 +310,24 @@ export async function loadCast(id) {
               ? 0.94
               : 0.22
         : 0;
+    if (actor) for (const c of cloth) c.rotation.x *= sit;
     const expressions = vrm.expressionManager;
     const blink = Math.max(0, 1 - Math.abs((t % 4.6) - 3.2) * 9);
     expressions.setValue("blink", blink);
-    expressions.setValue("happy", cue === 2 ? 0.46 : 0);
+    expressions.setValue("happy", cue === 2 ? (spec.tall ? 0.14 : 0.22) : 0);
     expressions.setValue("sad", cue === 1 ? 0.32 : 0);
-    expressions.setValue("relaxed", cue === 0 ? 0.18 : 0);
+    expressions.setValue(
+      "relaxed",
+      cue === 2 ? (spec.tall ? 0.45 : 0.61) : cue === 0 ? 0.29 : 0,
+    );
     expressions.setValue("aa", speech * 0.31);
+    if (actor) {
+      // The office samples one shared rig per model. Leave the hair at
+      // rest so physics history never carries over from another member.
+      vrm.humanoid.update();
+      expressions.update();
+      return;
+    }
     if (change) {
       vrm.humanoid.update();
       root.updateMatrixWorld(true);
@@ -241,7 +337,14 @@ export async function loadCast(id) {
     root.updateMatrixWorld(true);
     bone("head").getWorldPosition(face);
   }
-  return { root, spec, pose, face, dispose: () => VRMUtils.deepDispose(root) };
+  return {
+    root,
+    spec,
+    pose,
+    face,
+    head: vrm.humanoid.getRawBoneNode("head"),
+    dispose: () => VRMUtils.deepDispose(root),
+  };
 }
 
 // The pinned Mei mesh stores the tied hair and fabric after the loose

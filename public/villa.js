@@ -203,6 +203,7 @@ const closeUp = dialogueView({
   reduce,
   visitor: () => walk.visitorRoot,
   redraw: () => (invalidate = true),
+  syncCast: refreshCast,
   resize: size,
 });
 let tasksEnabled = false;
@@ -382,7 +383,69 @@ const meeting = roundtable({
   renderBoard,
   redraw: () => (invalidate = true),
 });
+const characterMode = $("characterMode"),
+  characterStatus = $("characterStatus");
+let alternative,
+  loadingCast = false;
+function refreshCast() {
+  const enabled =
+    characterMode.value === "vrm" && mode === "house" && !walk.active;
+  function changed(state, note = "") {
+    host.dataset.characters = state;
+    characterStatus.textContent = note;
+    renderer.shadowMap.needsUpdate = true;
+    invalidate = true;
+  }
+  if (!enabled || !actors.length) {
+    alternative?.dispose();
+    alternative = null;
+    changed("q");
+    return;
+  }
+  if (alternative) {
+    alternative.sync(
+      closeUp.remote ? [...actors, closeUp.remote] : actors,
+      roster(),
+    );
+    changed("vrm", "已启用二次元造型");
+    return;
+  }
+  changed("loading", "正在加载角色造型…");
+  if (loadingCast) return;
+  loadingCast = true;
+  import("./villa-cast.js")
+    .then((m) => m.createCast())
+    .then((pool) => {
+      loadingCast = false;
+      alternative = pool;
+      refreshCast();
+    })
+    .catch((error) => {
+      loadingCast = false;
+      alternative?.dispose();
+      alternative = null;
+      if (characterMode.value !== "vrm") return;
+      console.warn("二次元角色加载失败", error);
+      characterMode.value = "q";
+      characterMode.dispatchEvent(new Event("change"));
+      changed("q", "造型加载失败，已恢复 Q 版。可再次选择重试。");
+    });
+}
+characterMode.addEventListener("change", refreshCast);
 bindPreferences();
+// A review link previews this tab only. User selections still persist.
+if (new URLSearchParams(location.search).get("characters") === "vrm") {
+  characterMode.value = "vrm";
+  characterMode.addEventListener(
+    "change",
+    () => {
+      const url = new URL(location.href);
+      url.searchParams.delete("characters");
+      history.replaceState(history.state, "", url);
+    },
+    { once: true },
+  );
+}
 for (const id of ["walkSky", "walkSettings", "soundButton"])
   $(id).addEventListener("click", () => walk.forTalk());
 const picking = villaPicking({
@@ -558,6 +621,7 @@ function rebuild() {
         ? "单击看详情 · 双击面对面 · 选人换组"
         : "单击看详情 · 双击面对面 · 双击空白复位"
       : "按住拖动旋转 · 双击复位";
+  refreshCast();
   host.dataset.count = String(actors.length);
   host.dataset.view = walk.active ? "walk" : mode;
   invalidate = true;
@@ -639,6 +703,7 @@ renderer.setAnimationLoop((ms) => {
     animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
     if (!inVilla()) pose(v);
     else v.body.position.y += ground(v.motion.z, v.motion.x);
+    v.cast?.pose(reduce.matches ? 1 : ms / 1000);
   }
   if (closeUp.active) {
     closeUp.draw(ms);

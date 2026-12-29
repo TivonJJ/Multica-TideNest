@@ -261,7 +261,7 @@ export function roundtable({
     pin.hidden = !speaking;
     if (speaking) {
       lens.updateMatrixWorld();
-      const pt = v.head.getWorldPosition(new T.Vector3());
+      const pt = (v.cast?.head ?? v.head).getWorldPosition(new T.Vector3());
       const front = v.motion.z > -4;
       pt.y += front ? -0.39 : 0.67;
       pt.project(lens);
@@ -273,6 +273,7 @@ export function roundtable({
     const age = (ms - start) / 1000;
     const gesture = speaking && !reduce.matches && age < 3.8;
     if (gesture) {
+      v.cast?.pose(ms / 1000, undefined, Math.abs(Math.sin(age * 12)));
       reactFace(v.head);
       speakingMouth(v.head, Math.abs(Math.sin(age * 12)));
       v.head.rotation.x += 0.08 * Math.sin(age * 6);

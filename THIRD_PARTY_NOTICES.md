@@ -8,6 +8,9 @@
 | [Sendagaya Shino](https://vroid.pixiv.help/hc/en-us/articles/360013482714-Sendagaya-Shino) | VRoid Project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/models/cast/rui.vrm` |
 | [AvatarSample_4, Victoria Rubin](https://vroid.pixiv.help/hc/en-us/articles/360014900233) | VRoid Project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/models/cast/mei.vrm` |
 | [HairSample_Male](https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use) | VRoid Project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/models/cast/lan.vrm` |
+| [AvatarSample_2, Vivi](https://vroid.pixiv.help/hc/ja/articles/360014900273) | VRoid Project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/models/cast/cha.vrm` |
+| [HairSample_Female](https://vroid.pixiv.help/hc/en-us/articles/4402614652569-Do-VRoid-Studio-s-sample-models-come-with-conditions-of-use) | VRoid Project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/models/cast/yuki.vrm` |
+| [Sakurada Fumiriya](https://vroid.pixiv.help/hc/en-us/articles/360014788554-Sakurada-Fumiriya) | VRoid Project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | `public/models/cast/aki.vrm` |
 | three.js | three.js authors | MIT | 0.170.0 served locally from npm (see `node_modules/three/LICENSE`) |
 
 The original cat, dog, gull and stylized lizard effects in `public/audio/` were generated with OpenAI Sound for this project.
@@ -16,7 +19,7 @@ All other code in this repository is licensed under the MIT license (see `LICENS
 
 ## VRM previews
 
-The three adapted VRoid samples are distributed with the studio preview. Source files were obtained from the [Shino](https://handy.moe/3d/sendagaya-shino/), [Victoria](https://handy.moe/3d/victoria-rubin/) and [HairSample_Male](https://handy.moe/3d/hair-sample-male/) listings. The original embedded author, title and VRoid Hub permission links are retained. The older two models store their usage terms in `otherLicenseUrl`. All three explicitly allow modification and redistribution. The models have resized textures and consolidated hair primitives. TideNest customizes colors, clothing drape, hair, poses and expressions at runtime in `public/cast-rig.js`. The preview names describe local styling.
+The six adapted VRoid samples are used in the studio and the optional villa character style. Source files were obtained from the [Shino](https://handy.moe/3d/sendagaya-shino/), [Victoria](https://handy.moe/3d/victoria-rubin/) [Vivi](https://handy.moe/3d/bibi/), [Sakurada](https://handy.moe/3d/sakurada-fumiriya/), [HairSample_Female](https://handy.moe/3d/hair-sample-female/) and [HairSample_Male](https://handy.moe/3d/hair-sample-male/) listings. The original embedded author, title and VRoid Hub permission links are retained. The `otherLicenseUrl` fields also describe the terms for files labelled `Other`. All six explicitly allow modification and redistribution. The models have resized textures and consolidated hair primitives. TideNest customizes colors, clothing drape, hair, poses and expressions at runtime in `public/cast-rig.js`, with additional face sculpting and iris shading in `public/cast-face.js`. The preview names describe local styling.
 
 ## @pixiv/three-vrm
 

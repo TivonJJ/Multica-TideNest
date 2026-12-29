@@ -647,3 +647,34 @@ html:not(.home) #panelToggle,
     border-radius: 12px;
   }
 }
+
+.settingContent fieldset:has(#characterMode) :is(p, a) {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #395f59;
+}
+.settingContent #characterStatus:empty {
+  display: none;
+}
+.settingContent fieldset:has(#characterMode) a {
+  color: #096c61;
+  font-weight: 700;
+}
+@media (max-width: 520px) {
+  .settingTabs {
+    gap: 5px;
+  }
+  :is(#mix, #sounds) .settingTabs button {
+    padding: 8px 2px;
+    gap: 3px;
+  }
+  .settingTabs svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .settingTabs svg {
+    display: none;
+  }
+}

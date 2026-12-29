@@ -81,7 +81,13 @@ let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const gaze = new T.Vector2(),
   aim = new T.Vector2();
 const views = [...document.querySelectorAll("[data-view]")];
-const cast = [...document.querySelectorAll("[data-id]")];
+const cast = Object.entries(models).map(([id, spec]) => {
+  const button = document.createElement("button");
+  button.dataset.id = id;
+  button.append(document.createElement("i"), spec.name);
+  $("cast").append(button);
+  return button;
+});
 const portrait = () => camera.aspect < 0.84;
 function mark(buttons, field, value) {
   for (const b of buttons)
@@ -132,13 +138,20 @@ function view(next) {
   if (id) say(0);
   reset();
 }
-// Load the other two rigs only for a group portrait. Keep the selected
+// Load the other rigs only for a group portrait. Keep the selected
 // actor mounted across cuts and release every unused rig on exit.
 const actors = new Map();
-const lineup = { rui: 0.565, lan: 0, mei: -0.565 };
-const marks = [-1, 1].map((sign) => {
+const lineup = {
+  rui: 1.375,
+  cha: 0.825,
+  lan: 0.275,
+  mei: -0.275,
+  aki: -0.825,
+  yuki: -1.375,
+};
+const marks = Object.values(lineup).map((x) => {
   const mark = shadow.clone();
-  mark.position.x = sign * 0.565;
+  mark.position.x = x;
   stage.add(mark);
   return mark;
 });
@@ -172,6 +185,7 @@ async function select(who, nextMode) {
     incoming.clear();
     for (const [name, actor] of actors)
       actor.root.position.x = team ? lineup[name] : 0;
+    shadow.visible = !team;
     for (const mark of marks) mark.visible = team;
     id = who;
     model = actors.get(id);
@@ -209,7 +223,7 @@ function draw(dt) {
   for (const [name, actor] of actors) {
     const x = lineup[name];
     actor.root.rotation.y = team
-      ? x * 0.46
+      ? x * 0.19
       : desk || chat
         ? 0
         : actor.spec.turn + spin;
@@ -220,9 +234,9 @@ function draw(dt) {
   camera.fov = desk ? 36 : 26;
   if (team) {
     c.set(0, 0.89, 0);
-    camera.position.set(0, 1.18, -Math.max(4.38, 4.13 / camera.aspect));
+    camera.position.set(0, 1.18, -Math.max(4.55, 7.84 / camera.aspect));
   } else if (full) {
-    const h = id === "lan" ? 1.84 : 1.69;
+    const h = model.spec.tall ? 1.84 : 1.69;
     c.set(0, h * 0.5, 0);
     camera.position.set(0, h * 0.63, -h * 2.51);
     if (small) camera.position.z *= 1.06;

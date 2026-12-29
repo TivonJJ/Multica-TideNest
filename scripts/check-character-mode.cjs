@@ -1,0 +1,130 @@
+// Local DEMO only. No persistent profile and no Multica writes.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+(async () => {
+  const browser = await chromium.launch({
+    headless: true,
+    channel: "chromium",
+    args: ["--mute-audio"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+      reducedMotion: "reduce",
+    });
+    const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
+    assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
+    const errors = [],
+      models = [];
+    p.on("request", (r) => {
+      if (r.url().endsWith(".vrm")) models.push(r.url());
+    });
+    p.on("pageerror", (e) => {
+      errors.push(e.message);
+      console.log(e.stack?.slice(0, 500));
+    });
+    p.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text().slice(0, 250));
+      if (["warning", "error"].includes(m.type()))
+        console.log(m.text().slice(0, 320));
+    });
+    const shot = async (name) => {
+      await p.waitForTimeout(220);
+      if (process.env.SHOTS)
+        await p.screenshot({
+          path: path.join(process.env.SHOTS, name + ".png"),
+        });
+    };
+    p.setDefaultTimeout(13000);
+    const mode = async (name) => {
+      await p.click("#settingsButton");
+      await p.click("button[data-section=characters]");
+      await p.selectOption("#characterMode", name);
+      await p.waitForSelector("#viewport[data-characters=" + name + "]");
+      if (name === "vrm") await shot("switch-mode");
+      await p.keyboard.press("Escape");
+    };
+    await p.route("**/villa.js", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body:
+          (await response.text()) +
+          "\nwindow.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);",
+      });
+    });
+    await p.goto(url);
+    await p.waitForSelector("#names button:visible");
+    assert.equal(models.length, 0);
+    await mode("vrm");
+    await shot("switch-office");
+    const styles = await p.evaluate(() => window.memberStyles());
+    assert.equal(new Set(styles.slice(0, 6).map((v) => v[1])).size, 6);
+    assert.ok(styles.every((v) => v[1]));
+    assert.equal(models.length, 6);
+    const badge = p.locator("#names button:visible").first();
+    const name = await badge.innerText();
+    await badge.dblclick();
+    await p.waitForSelector("#viewport.conversing");
+    await shot("switch-talk");
+    console.log("talk ok", name);
+    const remote = await p
+      .locator("#recipient option")
+      .last()
+      .getAttribute("value");
+    await p.selectOption("#recipient", remote);
+    await p.waitForFunction(() => window.remoteStyle());
+    await shot("switch-remote");
+    await p.click("#talkClose");
+    await p.click("#panelToggle");
+    await p.selectOption("#capacity", "20");
+    await p.waitForSelector('#viewport[data-count="20"]');
+    await p.keyboard.press("Escape");
+    const many = await p.evaluate(() => window.memberStyles());
+    assert.equal(many.length, 20);
+    assert.deepEqual(many.slice(0, styles.length), styles);
+    assert.ok(many.every((v) => v[1]));
+    await shot("switch-20");
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.waitForTimeout(1100);
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await p.reload();
+    await p.waitForSelector("#viewport[data-characters=vrm]");
+    await p.waitForSelector("#names button:visible");
+    assert.deepEqual(await p.evaluate(() => window.memberStyles()), many);
+    await mode("q");
+    assert.ok(
+      (await p.evaluate(() => window.memberStyles())).every((v) => !v[1]),
+    );
+    await p.waitForSelector("#names button:visible");
+    assert.equal(
+      await p.evaluate(() => localStorage.getItem("atm.coast.characters")),
+      "q",
+    );
+    await shot("switch-q");
+    await p.goto(url + "/villa.html?view=house&characters=vrm");
+    await p.waitForSelector("#viewport[data-characters=vrm]");
+    assert.equal(
+      await p.evaluate(() => localStorage.getItem("atm.coast.characters")),
+      "q",
+    );
+    // A failed download must leave the entire Q cast available.
+    assert.deepEqual(errors, []);
+    await p.route("**/models/cast/aki.vrm", (route) => route.abort());
+    await p.reload();
+    await p.waitForFunction(() =>
+      document.getElementById("characterStatus").textContent.includes("失败"),
+    );
+    assert.ok(
+      (await p.evaluate(() => window.memberStyles())).every((v) => !v[1]),
+    );
+    assert.equal(await p.inputValue("#characterMode"), "q");
+    console.log("Q 版按需加载检查、二次元成员和对话、刷新恢复与切回通过");
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

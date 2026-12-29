@@ -41,7 +41,7 @@ const path = require("node:path");
           path: path.join(process.env.SHOTS, tag + ".png"),
         });
     }
-    for (const id of ["rui", "mei", "lan"]) {
+    for (const id of ["rui", "mei", "lan", "cha", "yuki", "aki"]) {
       if (id !== "rui") await p.click("[data-id=" + id + "]");
       await p.waitForSelector("#shot[data-ready=" + id + "]", {
         timeout: 20000,

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-for (const id of ["rui", "mei", "lan"]) {
+for (const id of ["rui", "mei", "lan", "cha", "yuki", "aki"]) {
   test(`VRM studio / ${id} has local textures, usage metadata, a humanoid and dialogue expressions`, async () => {
     const file = new URL(`../public/models/cast/${id}.vrm`, import.meta.url);
     const bytes = await readFile(file);
