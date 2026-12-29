@@ -2,6 +2,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { silkSkirt } from "./cast-silk.js";
 import * as T from "three";
 import { fabric, mount } from "./cast-fabric.js";
+import { hosiery } from "./cast-hosiery.js";
 
 // A continuous coat of fur, with short overlapping tips along the silhouette.
 // Build each sweep once. Its bone can move without updating the vertex buffers.
@@ -93,14 +94,14 @@ function fur(points, radius) {
 const robe = `
   float x=fit.x, a=abs(x), h=fit.y;
   vec3 silk=vec3(.926,.955,1.);
-  vec3 jade=vec3(.018,.221,.28);
+  vec3 jade=vec3(.145,.34,.434);
   vec3 gilt=vec3(1.,.677,.256);
   float facing=abs(dot(normal, normalize(vViewPosition)));
   float light=.755+.2*facing+.08*normal.y;
   light+=.043*cos(74.*x+13.*h)*smoothstep(.16,.28,a);
   if(a>.159){
     float bell=smoothstep(.31,.578,a);
-    silk=mix(silk,vec3(.28,.76,.79),bell*bell);
+    silk=mix(silk,vec3(.72,.872,.956),bell*bell);
     float rim=.552-a;
     if(rim<.03)silk=jade;
     if(abs(rim-.031)<.003 || abs(rim-.007)<.002)silk=gilt;
@@ -115,9 +116,9 @@ const robe = `
       if(x>0. && lapel>0.)lapel=h-1.235-x*1.79;
       if(lapel>0.)silk=vec3(.84,.922,.96);
       if(lapel>.022 && lapel<.029)silk=gilt;
-      if(lapel>.037 && lapel<.057)silk=vec3(.47,.80,.82);
+      if(lapel>.037 && lapel<.057)silk=vec3(.73,.867,.954);
       if(abs(lapel+.027)<.027)silk=jade;
-      if(abs(lapel+.027)<.014)silk=vec3(.175,.582,.63);
+      if(abs(lapel+.027)<.014)silk=vec3(.548,.779,.876);
       if(abs(lapel)<.004 || abs(lapel+.054)<.004)silk=gilt;
       vec2 thread=vec2(lapel+.027,mod(h,.044)-.022);
       if(abs(thread.x)+.75*abs(thread.y)<.008)silk=vec3(1.,.919,.67);
@@ -130,7 +131,7 @@ const robe = `
     float belt=h-.11*a;
     if(belt<1.143)silk=jade;
     if(abs(belt-1.141)<.003 || abs(belt-1.102)<.003)silk=gilt;
-    if(abs(belt-1.121)<.009)silk=vec3(.08,.364,.427);
+    if(abs(belt-1.121)<.009)silk=vec3(.542,.78,.85);
   }
   col=silk*light;
 `;
@@ -162,8 +163,8 @@ function tailor(o, name) {
         p.setY(i, 1.289 + (y - 1.289) * 0.64);
         p.setZ(i, p.getZ(i) * 0.65);
       }
-      if (y < 0.5 || y > 1.08) continue;
-      const tuck = 1 - 0.38 * T.MathUtils.smoothstep(y, 0.5, 0.62);
+      if (y < 0.7 || y > 1.129) continue;
+      const tuck = 1 - 0.38 * T.MathUtils.smoothstep(y, 0.737, 0.811);
       p.setXYZ(i, p.getX(i) * tuck, y, p.getZ(i) * tuck);
     }
   }
@@ -372,22 +373,14 @@ export function snow(vrm) {
     if (m.name.includes("_HAIR_02"))
       fabric(m, "col=mix(vec3(.74,.29,.41),vec3(1.,.77,.74),col.r);");
     if (m.name.includes("Tops")) fabric(m, robe);
-    if (m.name.includes("Body_00_SKIN"))
-      fabric(
-        m,
-        `if(fit.y<.723){
-        float light=abs(dot(normal,normalize(vViewPosition)));
-        col=vec3(.017,.016,.025)*(.51+.87*light);
-        if(fit.y>.683)col*=.63;
-      }`,
-      );
+    if (m.name.includes("Body_00_SKIN")) hosiery(m, "matte");
     if (m.name.includes("Shoes"))
       fabric(
         m,
         `float heel=fit.y-.09*fit.z;
     float edge=fit.y+.65*abs(abs(fit.x)-.055);
     vec3 shoe=vec3(.923,.976,1.);
-    if(heel<.033||edge>.142)shoe=vec3(.031,.256,.30);
+    if(heel<.033||edge>.142)shoe=vec3(.118,.276,.341);
     if(abs(edge-.142)<.004||abs(heel-.033)<.003||fit.y>.164)shoe=vec3(.97,.62,.18);
     col=shoe*(.69+.33*abs(normal.z));`,
       );

@@ -103,16 +103,19 @@ const path = require("node:path");
       await p.evaluate(() => {
         const foxes = window.foxes();
         const tails = foxes.map((v) => v.body.getObjectByName("SnowTail"));
-        const skirts = foxes.map(
-          (v) => v.body.getObjectByName("SnowSilk").morphTargetInfluences,
+        const skirts = foxes.flatMap((v) =>
+          ["SnowSilk", "SnowVeil", "SnowTrain"].map((name) => ({
+            weights: v.body.getObjectByName(name).morphTargetInfluences,
+            up: v.motion.stand,
+          })),
         );
         return (
           foxes.length >= 2 &&
           tails.every((t) => t?.isBone) &&
           new Set(tails).size === foxes.length &&
-          new Set(skirts).size === foxes.length &&
-          skirts.every(([sit], i) => {
-            const up = foxes[i].motion.stand;
+          new Set(skirts.map(({ weights }) => weights)).size ===
+            skirts.length &&
+          skirts.every(({ weights: [sit], up }) => {
             return Math.abs(sit - (1 - up * up * (3 - 2 * up))) < 0.001;
           })
         );

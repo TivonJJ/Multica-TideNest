@@ -1,5 +1,6 @@
 import * as T from "three";
 import { fabric, mount } from "./cast-fabric.js";
+import { hosiery } from "./cast-hosiery.js";
 
 function hairband(vrm) {
   const group = mount(vrm, "head", new T.Group());
@@ -65,25 +66,6 @@ function hairband(vrm) {
   }
 }
 
-const lace = `
-  if(fit.y<.94) {
-    float h=fit.y;
-    float facing=abs(dot(normal,normalize(vViewPosition)));
-    float a=atan(abs(fit.x)-.063,fit.z);
-    float edge=.654+.004*cos(20.*a);
-    vec3 ivory=vec3(.99,.966,.957);
-    vec3 base=vec3(.99,.694,.571)*(.67+.33*facing);
-    vec3 voile=mix(base,ivory*(.68+.29*facing),.65+.17*(1.-facing));
-    if(h>edge-.048 && h<edge){
-      vec2 tile=fract(vec2(a*3.183,(h-.61)*33.))-.5;
-      float petals=.265+.082*cos(5.*atan(tile.y,tile.x));
-      float flower=1.-smoothstep(.04,.105,abs(length(tile)-petals));
-      float border=1.-smoothstep(.001,.003,min(edge-h,h-edge+.048));
-      voile=mix(voile,ivory,.19+.43*max(flower,border));
-    }
-    col=h>edge?base:voile;
-  }
-`;
 const dress = `
   // Recolour the two original fabrics while preserving the ruffle shadows.
   float rose=max(0.,col.b-col.g);
@@ -165,7 +147,7 @@ export function autumn(vrm) {
       m.color.setHex(0xba865c);
       m.shadeColorFactor.setHex(0x875736);
     }
-    if (m.name.includes("Body_00_SKIN")) fabric(m, lace);
+    if (m.name.includes("Body_00_SKIN")) hosiery(m, "lace");
     if (m.name.includes("Onepice")) fabric(m, dress);
     if (m.name.includes("Shoes"))
       fabric(

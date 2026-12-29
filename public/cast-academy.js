@@ -1,6 +1,7 @@
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { fabric, mount } from "./cast-fabric.js";
+import { hosiery } from "./cast-hosiery.js";
 
 const shirt = `
   float x=abs(fit.x), y=fit.y;
@@ -141,17 +142,7 @@ export function academyAccessories(vrm) {
 export function academy(mat) {
   const name = mat.name;
   if (name.includes("Tops")) fabric(mat, shirt);
-  if (name.includes("Body_00_SKIN"))
-    fabric(
-      mat,
-      `
-    if(fit.y<.615) {
-      float light=.71+.27*abs(dot(normal,normalize(vViewPosition)));
-      col=vec3(.97,.966,1.)*light;
-      if(fit.y>.575)col*=.955;
-    }
-  `,
-    );
+  if (name.includes("Body_00_SKIN")) hosiery(mat, "knit");
   if (name.includes("Shoes"))
     fabric(
       mat,

@@ -72,9 +72,9 @@ export const models = {
   yuki: {
     name: "雪",
     role: "体验设计师",
-    outfit: "月汐 · 白狐流云裙",
+    outfit: "月汐 · 白狐轻纱裙",
     scale: 1,
-    turn: -0.24,
+    turn: -0.055,
     reach: 1.19,
     seat: 0.57,
     replies: [

@@ -1,18 +1,8 @@
 import * as T from "three";
 
 import { fabric } from "./cast-fabric.js";
+import { hosiery } from "./cast-hosiery.js";
 
-const tights = `
-  if(fit.y>=.863 && fit.y<1.12)col=vec3(.012,.012,.021);
-  if(fit.y<.863){
-    float facing=clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-    float sheen=pow(max(0.,dot(normal,normalize(vec3(-.31,.22,1.)))),14.);
-    float weave=pow(facing,1.8);
-    vec3 silk=vec3(.009,.006,.013)+vec3(.080,.047,.043)*weave;
-    silk+=vec3(.041,.038,.051)*sheen;
-    col=silk*(.6+.46*clamp(col.r,0.,1.));
-  }
-`;
 // Cut the jacket against the rest pose. The lapels meet just above the
 // waist, with a notch at each shoulder and a narrow satin edge.
 const outfit = `
@@ -371,7 +361,7 @@ export function director(vrm) {
   for (const m of vrm.materials) {
     if (m.isOutline && m.name.includes("Tops")) m.visible = false;
     if (!m.isMToonMaterial || m.isOutline) continue;
-    if (m.name.includes("Body_00_SKIN")) fabric(m, tights);
+    if (m.name.includes("Body_00_SKIN")) hosiery(m, "satin");
     if (m.name.includes("Tops")) fabric(m, outfit);
     if (m.name.includes("Shoes"))
       fabric(
