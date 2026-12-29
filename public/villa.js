@@ -115,6 +115,7 @@ const life = routines(plan);
 const visitorStyle = () =>
   active === visitorProfile ? draft : currentStyle(visitorProfile);
 const social = socialControls({
+  plan,
   visitorStyle,
   onGrab: (v) => walk.grab(v),
   scene,
@@ -234,6 +235,17 @@ new ResizeObserver(() => {
   )
     size();
 }).observe(host);
+const capacity = $("capacity");
+try {
+  const saved = localStorage.getItem("atm.villa.capacity");
+  if (["8", "12", "20"].includes(saved)) capacity.value = saved;
+} catch {}
+capacity.onchange = () => {
+  try {
+    localStorage.setItem("atm.villa.capacity", capacity.value);
+  } catch {}
+  rebuild();
+};
 function rebuild() {
   renderer.shadowMap.needsUpdate = true;
   const previousActors = actors;
@@ -243,8 +255,22 @@ function rebuild() {
   house.visible = inVilla();
   house.getObjectByName("canopy").visible = walk.active && !walk.inspecting;
   const all = roster();
-  const limit = inVilla() ? villaCapacity : 6;
+  const limit = inVilla() ? Math.min(Number(capacity.value), villaCapacity) : 6;
   const start = Math.max(0, Math.floor(all.indexOf(active) / limit) * limit);
+  const groups = $("seatGroups");
+  groups.replaceChildren();
+  if (!walk.active && mode === "house" && all.length > limit) {
+    for (let i = 0; i < all.length; i += limit) {
+      const members = all.slice(i, i + limit);
+      const b = button("第 " + (i / limit + 1) + " 组", () => {
+        if (i !== start && mayLeave()) select(members[0]);
+      });
+      b.title = members.map((a) => a.name).join("、");
+      b.setAttribute("aria-pressed", i === start);
+      b.disabled = busy;
+      groups.append(b);
+    }
+  }
   const group =
     !walk.active && solo()
       ? active
@@ -301,7 +327,9 @@ function rebuild() {
         : "");
   $("tip").textContent =
     mode === "house"
-      ? "拖动环绕 · 滚轮缩放 · 双击复位"
+      ? all.length > limit
+        ? "选择成员切换分组 · 可调整每组工位"
+        : "拖动环绕 · 滚轮缩放 · 双击复位"
       : "按住拖动旋转 · 双击复位";
   host.dataset.count = String(actors.length);
   host.dataset.view = walk.active ? "walk" : mode;
@@ -376,7 +404,7 @@ renderer.setAnimationLoop((ms) => {
     villa.swivelChairs(actors);
   }
   const stage = social.stage;
-  if (stage) renderer.render(stage.scene, stage.camera);
+  if (stage) stage.render(renderer, walk.visitorRoot);
   else {
     const held = walk.carriedId;
     const actor = held && actors.find((v) => v.agent.id === held);

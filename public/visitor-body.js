@@ -260,6 +260,7 @@ export function visitorBody(scene, house, camera, play) {
     } else camera.position.copy(target).addScaledVector(back, distance);
   }
   return {
+    root,
     carry,
     dress,
     render,

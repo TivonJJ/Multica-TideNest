@@ -402,8 +402,7 @@ export function interiors(p) {
 }
 
 export function workIslands(p) {
-  // One module per person, grouped in pairs of three-seat islands before
-  // extending the ends. Adjacent tops align and the central aisle stays open.
+  // Keep a conversation nook on each side until its first desk is needed.
   const desks = Array.from({ length: villaCapacity }, (_, i) => {
     const { x, z } = seatPosition(i);
     const side = Math.sign(x);
@@ -436,6 +435,6 @@ export function workIslands(p) {
   });
   return (count) => {
     desks.forEach((d, i) => (d.visible = i < count));
-    nooks.forEach((n, i) => (n.visible = count <= 6 + i * 3));
+    nooks.forEach((n, i) => (n.visible = count <= 4 + i * 2));
   };
 }

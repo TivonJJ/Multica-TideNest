@@ -60,6 +60,8 @@ const path = require("node:path");
       "遮阳草帽",
     );
     await p.click("[data-view=house]");
+    assert.equal(await p.getAttribute("#viewport", "data-count"), "8");
+    await p.selectOption("#capacity", "20");
     assert.equal(await p.getAttribute("#viewport", "data-count"), "20");
     await p.click("#walk");
     const shot = async (name) => {

@@ -1,5 +1,4 @@
-// Comic cutaways have their own camera and temporary cast. They never move
-// a live office character, edit its wardrobe or store a snapshot to restore.
+// Both modes share a temporary cast. Only the duel uses the separate ring.
 import * as T from "three";
 import { figure, animate, shapes } from "./island.js";
 import { reactFace } from "./face.js";
@@ -7,7 +6,7 @@ import { palm } from "./coast.js";
 import { sunHat } from "./visitor-body.js";
 const { oval, group, mesh, round, box } = shapes;
 const { smoothstep: step, lerp } = T.MathUtils;
-export const stuntDuration = 3.7;
+export const stuntDuration = 4.35;
 
 function actor(parent, style, id) {
   const rig = figure(parent, id, style);
@@ -71,7 +70,20 @@ export function stuntStage() {
     [4.86, 0.08, 0x33acb0],
   ])
     mesh(pad, round, c, 0, y - 0.07, 0, r, 0.14, r);
-  const stars = group(scene, 0, 0, 0);
+  for (const s of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const x = s * 2.68,
+        z = end * 1.85;
+      box(scene, s < 0 ? 0xf77951 : 0x136477, x, 0.71, z, 0.17, 1.42, 0.17);
+      oval(scene, 0xffe7a5, x, 1.43, z, 0.23, 0.2, 0.23);
+    }
+    for (const y of [0.48, 0.88, 1.28]) {
+      box(scene, 0xfff3d7, s * 2.68, y, 0, 0.05, 0.05, 3.7);
+      if (s < 0) box(scene, 0xfff3d7, 0, y, -1.85, 5.36, 0.05, 0.05);
+    }
+  }
+  const rig = group(scene, 0, 0, 0);
+  const stars = group(rig, 0, 0, 0);
   const points = [];
   for (let j = 0; j < 10; j++) {
     const a = (j * Math.PI) / 5,
@@ -85,23 +97,59 @@ export function stuntStage() {
     bevelSegments: 2,
   });
   for (let i = 0; i < 4; i++) mesh(stars, geo, 0xffb423, 0, 0, 0, 1, 1, 1);
-  const cast = group(scene, 0, 0, 0);
-  let hero, guest;
-  function start(visitor, agent) {
+  const cast = group(rig, 0, 0, 0);
+  let hero, guest, site;
+  function start(visitor, agent, context = null) {
+    site = context;
+    rig.scale.x = 1;
+    rig.position.set(site?.spot.x ?? 0, 0, site?.spot.z ?? 0);
+    rig.rotation.y = site?.spot.yaw ?? 0;
+    rig.updateMatrixWorld(true);
     cast.clear();
     hero = actor(cast, visitor, "visitor");
     guest = actor(cast, agent, "guest");
     for (const v of [hero, guest]) {
-      v.shadow = oval(cast, 0x1e8c92, 0, 0.086, 0, 0.86, 0.018, 0.51);
+      v.shadow = oval(
+        cast,
+        site ? 0xb48763 : 0x1e8c92,
+        0,
+        site ? 0.012 : 0.086,
+        0,
+        0.86,
+        0.018,
+        0.51,
+      );
+      if (site) {
+        const p = v === hero ? site.visitor : site.place;
+        v.origin = rig.worldToLocal(
+          new T.Vector3(p.x, v === guest && !p.standing ? 0 : 0.24, p.z),
+        );
+      }
     }
   }
-  function frame(t, aspect) {
+  function compose(aspect) {
     camera.aspect = aspect;
+    camera.fov = site ? 54 : 40;
     camera.updateProjectionMatrix();
+    if (site) {
+      const side = Math.sin(rig.rotation.y) * rig.position.x > 6 ? -1 : 1;
+      const d = Math.max(1, 1.12 / aspect);
+      camera.position.copy(
+        rig.localToWorld(
+          new T.Vector3(-0.18, 1.12 + 2.86 * d, side * 2.92 * d),
+        ),
+      );
+      camera.lookAt(rig.localToWorld(new T.Vector3(-0.18, 1.12, 0)));
+      return;
+    }
     const distance = Math.max(5.44, 6.4 / aspect);
     camera.position.set(0.36, 1.35 + distance * 0.22, distance);
     camera.lookAt(0, 1.35, 0);
-
+  }
+  function frame(time, aspect) {
+    compose(aspect);
+    const t = site ? Math.max(0, time - 0.61) : time;
+    const transfer = 1 - step(time, 0, 0.61) + step(time, 3.85, stuntDuration);
     const grab = step(t, 0, 0.48),
       dip = grab - step(t, 0.67, 1.09),
       lift = step(t, 0.67, 1.22);
@@ -109,7 +157,7 @@ export function stuntStage() {
     const arc = Math.sin(progress * Math.PI);
     const land = step(t, 1.75, 2.15);
     const up = step(t, 2.63, 3.49);
-    const floor = 0.085;
+    const floor = site?.spot ? 0.01 : 0.085;
     const start = 0.38;
     const yaw = -Math.PI / 2;
     const reset = step(t, 1.34, 2.21);
@@ -143,18 +191,30 @@ export function stuntStage() {
       gx,
       gy,
       roll,
-      yaw - 1.18 * step(t, 2.27, 3.44),
+      yaw + Math.PI * (1 - grab) - 1.18 * step(t, 2.27, 3.44),
       0.66 * (lift - up) + 0.13 * arc,
       0.31 + 1.97 * lift - 1.76 * land,
     );
     guest.shadow.position.x = gx;
     guest.shadow.scale.x = 0.78 - 0.51 * arc;
+    if (site)
+      for (const v of [hero, guest]) {
+        v.body.position.lerp(v.origin, transfer);
+        v.shadow.position.x = lerp(v.shadow.position.x, v.origin.x, transfer);
+        v.shadow.position.z = v.origin.z * transfer;
+        if (transfer > 0) {
+          const stride = Math.sin(transfer * Math.PI * 2) * 0.48;
+          v.limbs[0].hip.rotation.x += stride;
+          v.limbs[1].hip.rotation.x -= stride;
+        }
+      }
     guest.head.rotation.x = 0.32 * land * (1 - up);
     reactFace(guest.head, t < 0.52 ? null : t < 2.16 ? "shock" : "hurt");
     reactFace(hero.head, t < 2.15 ? "worried" : "smile");
     stars.visible = t > 2.04;
     if (stars.visible) {
       guest.head.getWorldPosition(stars.position);
+      rig.worldToLocal(stars.position);
       stars.position.y += 0.59;
       stars.children.forEach((star, i) => {
         const a = t * 4 + (i * Math.PI) / 2;
@@ -167,5 +227,78 @@ export function stuntStage() {
       });
     }
   }
-  return { scene, camera, start, frame };
+  function render(renderer, visitorRoot) {
+    if (!site) return renderer.render(scene, camera);
+    const hidden = [
+      visitorRoot,
+      site.source.body,
+      site.house.getObjectByName("canopy"),
+    ].filter((o) => o?.visible);
+    try {
+      for (const obj of hidden) obj.visible = false;
+      site.world.add(rig);
+      renderer.render(site.world, camera);
+    } finally {
+      scene.add(rig);
+      for (const obj of hidden) obj.visible = true;
+    }
+  }
+  function duelFrame(match, aspect, reduce) {
+    const { phase, age, mine, theirs, point } = match;
+    const result = phase === "result";
+    const winner = point === 1 ? mine : theirs;
+    rig.scale.x = result && point === -1 && winner === 1 ? -1 : 1;
+    if (result && point && winner === 1) {
+      if (point < 0) [hero, guest] = [guest, hero];
+      frame(reduce ? 2.45 : age * 2, aspect);
+      if (point < 0) [hero, guest] = [guest, hero];
+      return;
+    }
+    compose(aspect);
+    stars.visible = false;
+    const impact = result
+      ? reduce
+        ? 1
+        : step(age, 0, 0.32) - step(age, 0.58, 1.22)
+      : 0;
+    for (const [v, sign, move] of [
+      [hero, -1, mine],
+      [guest, 1, theirs],
+    ]) {
+      const hurt = point === sign && result;
+      const guard = move === 2 && result;
+      const punch = move === 0 && result;
+      const shift = impact * (hurt ? 0.18 : guard ? 0 : -0.23);
+      const bounce = reduce ? 0 : 0.038 * Math.sin(age * 8 + sign);
+      const x = sign * (0.82 + shift);
+      body(
+        v,
+        age,
+        x,
+        0.85 + bounce - 0.08 * impact,
+        -sign * impact * (hurt ? 0.43 : guard ? 0.08 : -0.11),
+        sign * 1.38,
+        0.23 + impact * 0.15,
+        0.66 + impact * (guard ? 1.26 : 0.87),
+      );
+      for (const [i, l] of v.limbs.entries()) {
+        const extend = punch && i === (sign < 0 ? 0 : 1);
+        l.elbow.rotation.x = lerp(
+          1.23,
+          extend ? 0.06 : guard ? 1.7 : 1.04,
+          impact,
+        );
+        if (extend) l.shoulder.rotation.x += 0.32 * impact;
+      }
+      v.shadow.position.x = x;
+      v.shadow.scale.x = 0.86;
+      reactFace(v.head, hurt ? "shock" : result && point ? "smile" : null);
+    }
+  }
+  function clear() {
+    site = null;
+    cast.clear();
+    hero = guest = null;
+  }
+  return { scene, camera, start, frame, render, duelFrame, clear };
 }

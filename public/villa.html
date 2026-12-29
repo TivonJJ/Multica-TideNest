@@ -70,12 +70,26 @@
               <div class="actions">
                 <button data-gesture="slap">卡通扇耳光</button>
                 <button data-gesture="scold">符号吐槽 #?!</button>
-                <button data-gesture="slam">卡通抱摔</button>
+                <button data-gesture="slam">现场抱摔</button>
+                <button data-gesture="duel">擂台 PK</button>
                 <button data-gesture="carry">举起来走</button>
               </div>
             </details>
           </div>
           <div id="reply" role="status" hidden></div>
+          <div id="duel" hidden>
+            <div class="score"><strong></strong><span></span></div>
+            <div class="moves">
+              <small>快拳克抱摔 · 抱摔克格挡 · 格挡克快拳</small>
+              <div class="actions">
+                <button data-start>开始 PK</button>
+                <button data-move>1 快拳</button
+                ><button data-move>2 抱摔</button
+                ><button data-move>3 格挡</button>
+                <button data-exit>退出 R</button>
+              </div>
+            </div>
+          </div>
           <div class="walkFooter">
             <div id="sportStatus" role="status" hidden></div>
             <button id="greet" hidden></button>
@@ -121,6 +135,15 @@
           <label for="members">成员</label
           ><select id="members"></select>
         </div>
+        <div class="row" id="layout">
+          <label for="capacity">每组工位</label>
+          <select id="capacity">
+            <option value="8">舒展 · 最多 8 席</option>
+            <option value="12">标准 · 最多 12 席</option>
+            <option value="20">全员 · 最多 20 席</option>
+          </select>
+        </div>
+        <div id="seatGroups" role="group" aria-label="切换办公分组"></div>
         <div class="row" id="trial">
           <button id="myLook">我的漫游形象</button>
           <button id="add">＋ 试增成员</button

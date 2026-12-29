@@ -124,7 +124,7 @@ function animal(parent, kind) {
 
 // Stay in unobstructed cross aisles, outside the court and chair footprints.
 export const trails = [
-  { z: [4.85, -4.8], y: 0, half: 6.9 },
+  { z: [5, -4.89], y: 0, half: 6.9 },
   { z: [-24.54, -17.19], y: beachY, half: 8 },
 ];
 export function wildlife(scene, random = Math.random) {

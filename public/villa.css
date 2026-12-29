@@ -125,6 +125,24 @@ select,
   flex: 1;
   min-width: 0;
 }
+#layout {
+  margin-top: 10px;
+}
+#seatGroups:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+#seatGroups button {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+#viewport:not([data-view="house"]) + aside #layout {
+  display: none;
+}
 #trial {
   margin-top: 6px;
 }
@@ -683,6 +701,54 @@ kbd {
   }
 }
 
-#viewport:has(canvas.stunt) .tour > :not(#reply) {
+#viewport:has(canvas.stunt) .tour > :not(#reply):not(#duel) {
   display: none;
+}
+#duel {
+  position: absolute;
+  inset: 0;
+}
+#duel > div {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96%;
+  padding: 10px 16px;
+  text-align: center;
+  border-radius: 18px;
+  box-shadow: 0 4px 20px #163d3b33;
+}
+#duel .score {
+  top: 4%;
+  background: #104f49f2;
+  color: white;
+  overflow-wrap: anywhere;
+}
+#duel span {
+  display: block;
+  color: #ffdf99;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+#duel .moves {
+  bottom: 4%;
+  background: #fffdf5f7;
+  pointer-events: auto;
+}
+#duel .actions {
+  margin-bottom: 0;
+}
+#duel [data-move]:enabled,
+#duel [data-start] {
+  background: #126e65;
+  color: white;
+}
+@media (max-width: 520px) {
+  #duel button {
+    padding: 6px;
+  }
+  #duel > div {
+    padding: 8px;
+  }
 }
