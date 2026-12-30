@@ -1,3 +1,4 @@
+import { packScenery } from "./scenery.js";
 import { climate } from "./climate.js";
 import { wildlife } from "./wildlife.js";
 import { avenue } from "./avenue.js";
@@ -49,6 +50,7 @@ export function palm(parent, x, z, k) {
       leaf.rotation.z = 0.29 - 0.26 * j;
     }
   }
+  packScenery(p, { distance: 17 });
 }
 export function coast(scene, house = new T.Group(), plan = {}) {
   scene.background = new T.Color(0x9fe3ff);
@@ -135,6 +137,7 @@ export function coast(scene, house = new T.Group(), plan = {}) {
       0.053,
     );
   }
+  packScenery(ripples, { small: true });
   for (let i = 0; i < 8; i++) {
     const cloud = group(
       scene,
@@ -197,6 +200,7 @@ export function coast(scene, house = new T.Group(), plan = {}) {
       0.184,
       0.417,
     );
+  packScenery(deck);
   scene.add(house);
   const traffic = avenue(house, land);
   const water = resort(house, land);

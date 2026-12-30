@@ -1,5 +1,5 @@
 import { carpet, decorate, personalize, photos } from "./lifestyle.js";
-import { renderQuality } from "./render-quality.js";
+import { adaptiveQuality, renderQuality } from "./render-quality.js";
 import { localizeDemo } from "./demo-language.js";
 import { language, tr } from "./i18n.js";
 import { workshop } from "./workshop.js";
@@ -167,7 +167,9 @@ function initRenderer() {
   }
 }
 const renderer = initRenderer();
-let quality = renderQuality($("graphicsQuality").value);
+const graphics = $("graphicsQuality");
+const adaptive = adaptiveQuality();
+let quality = renderQuality(graphics.value);
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
@@ -655,7 +657,7 @@ $("carpetColor").addEventListener("change", () => {
   invalidate = true;
 });
 bindPreferences();
-quality = renderQuality($("graphicsQuality").value);
+quality = renderQuality(graphics.value);
 // A review link previews this tab only. User selections still persist.
 if (
   homeView &&
@@ -687,13 +689,13 @@ const picking = villaPicking({
   talk: (id, side) => reports.speak(id, undefined, side),
   redraw: () => (invalidate = true),
 });
-$("graphicsQuality").addEventListener("change", () => {
-  quality = renderQuality($("graphicsQuality").value);
-  size(true);
-  renderer.shadowMap.needsUpdate = true;
-  invalidate = true;
+graphics.addEventListener("change", () => {
+  quality = graphics.value === "auto" ? adaptive.restart() : renderQuality(graphics.value);
+  resizeBuffer(true);
+  renderer.shadowMap.needsUpdate = invalidate = true;
 });
-function size(qualityChanged = false) {
+// A change in rendering cost must never reset the user's orbit or zoom.
+function resizeBuffer(qualityChanged = false) {
   const w = host.clientWidth,
     h = host.clientHeight;
   const ratio = Math.min(devicePixelRatio, quality.pixelRatio);
@@ -707,6 +709,13 @@ function size(qualityChanged = false) {
     const scale = Math.min(ratio, quality.aoWidth / Math.max(w, h));
     if (resized || qualityChanged)
       ao.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+  }
+}
+function size() {
+  const w = host.clientWidth,
+    h = host.clientHeight;
+  resizeBuffer();
+  if (ao) {
     ao.updateGtaoMaterial(
       mode === "house"
         ? { radius: 1.24, thickness: 1.29 }
@@ -968,6 +977,8 @@ renderer.setAnimationLoop((ms) => {
   const previewing = !inVilla() && !closeUp.active;
   const still = previewing ? room.paused : reduce.matches;
   const overview = !previewing && !walk.active && !closeUp.active && !meeting.session && !social.stage && !social.menu;
+  const background = overview && !document.hasFocus();
+  const interval = background ? 110 : overview ? quality.idleInterval : 32;
   if (
     document.hidden ||
     host.dataset.characters === "loading" ||
@@ -975,9 +986,17 @@ renderer.setAnimationLoop((ms) => {
       ((still &&
         !walk.moving &&
         !(inVilla() && actors.some((v) => v.motion.returning))) ||
-        ms - last < (overview ? quality.idleInterval : 32)))
+        ms - last < interval))
   )
     return;
+  if (graphics.value === "auto") {
+    const next = adaptive.sample(ms, overview && !background && !still);
+    if (next) {
+      quality = next;
+      resizeBuffer(true);
+      renderer.shadowMap.needsUpdate = true;
+    }
+  }
   const dt = Math.min(0.12, (ms - last) / 1000);
   if (
     inVilla() &&

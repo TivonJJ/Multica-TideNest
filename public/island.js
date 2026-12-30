@@ -1,3 +1,4 @@
+import { solidPaint } from "./scenery.js";
 import { tr } from "./i18n.js";
 import { sculptFace } from "./face.js";
 import { tailor, strand, sculptHair, hatHair } from "./sculpt.js";
@@ -14,8 +15,11 @@ const cube = new T.BoxGeometry(),
 const rounded = new RoundedBoxGeometry(1, 1, 1, 2, 0.22);
 const paints = new Map();
 function mesh(parent, geometry, color, x, y, z, w, h, d) {
-  if (!paints.has(color))
-    paints.set(color, new T.MeshStandardMaterial({ color, roughness: 0.77 }));
+  if (!paints.has(color)) {
+    const paint = new T.MeshStandardMaterial({ color, roughness: 0.77 });
+    solidPaint.add(paint);
+    paints.set(color, paint);
+  }
   const obj = new T.Mesh(geometry, paints.get(color));
   obj.position.set(x, y, z);
   obj.scale.set(w, h, d);

@@ -151,7 +151,7 @@ The cat, dog and lizard have their own wheel. Choose **Feed**, **Pet** or **Carr
 
 Open **Messages** for a daily brief. Pick a blocker, call the team together or export a report. The brief uses the current snapshot and highlights changes since your last visit. In the meeting room or Idea Lab, pick two to four teammates for a workshop. Capture notes locally, or review each turn before sending it in a chat-enabled sandbox. Edit the decision and pick an owner to draft a task.
 
-Notification portraits blink and react in both styles. Encourage a teammate and they may greet you next time. Try a desk mascot, save three chibi looks per person or switch graphics presets in Settings. Review photos before sharing them, as the office screens can show work details.
+Notification portraits blink and react in both styles. Encourage a teammate and they may greet you next time. Try a desk mascot, save three chibi looks per person or choose **Auto** in the graphics settings. Auto adjusts overview quality as the scene gets busier and restores detail when it can. High remains the default. Review photos before sharing them, as the office screens can show work details.
 
 ## Controls
 
@@ -202,7 +202,7 @@ For private work, set `TIDENEST_SPEECH_DISABLED=1` before starting the server to
 
 ## Development and credits
 
-Node.js serves ES modules, Three.js and three-vrm locally. Server-sent events update the scene. Run `npm test` for the automated suite. See [contributing](CONTRIBUTING.md) and the [illustrated interaction guide in Chinese](docs/tidenest/22-roam.md).
+Node.js serves ES modules, Three.js and three-vrm locally. Server-sent events update the scene. Run `npm test` for the Node.js suite and `npm run test:web` for the browser checks with Playwright and Chromium installed. See [contributing](CONTRIBUTING.md) and the [illustrated interaction guide in Chinese](docs/tidenest/22-roam.md).
 
 Screenshots use fictional workspaces and simulated conversations.
 

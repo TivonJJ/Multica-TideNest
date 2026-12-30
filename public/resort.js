@@ -1,3 +1,4 @@
+import { packScenery } from "./scenery.js";
 import * as T from "three";
 import { shapes } from "./island.js";
 import { ground, beachY } from "./bay.js";
@@ -106,11 +107,13 @@ function rinse(parent) {
   back.userData.solid = true;
   for (let i = -7; i <= 7; i++)
     soft(back, i % 2 ? wood : 0xc68c55, 0, 1.27, i * 0.152, 0.105, 2.54, 0.135);
+  packScenery(back);
   for (const s of [-1, 1]) {
     const side = group(p, 0, 0, s * 1.16);
     side.userData.solid = true;
     for (let j = 0; j < 7; j++)
       soft(side, wood, -0.78 + 0.16 * j, 1.1, 0, 0.14, 2.2, 0.093);
+    packScenery(side);
     if (s > 0) plant(p, -0.49, 1.8);
   }
   for (let i = -5; i <= 5; i++)
@@ -211,10 +214,11 @@ function west(parent, land) {
         0.19,
       ).rotation.z = 0.32 * j - 0.6;
   }
+  const pebbles = group(land, 0, 0, 0);
   for (let i = 0; i < 86; i++) {
     const z = -2.1 - ((i * 2.4) % 16);
     oval(
-      land,
+      pebbles,
       i % 3 ? 0x56838c : 0xffe2a1,
       -21.45 + Math.sin(i) * 0.84,
       beachY,
@@ -224,6 +228,7 @@ function west(parent, land) {
       0.085,
     );
   }
+  packScenery(pebbles, { small: true });
   for (let j = 0; j < 5; j++)
     rock(land, -32 - 2 * Math.sin(j), -2 - j * 3.3, 1.35 + (j % 3), j);
   const kit = group(parent, pier.x - 0.2, beachY, pier.z - 0.95);
@@ -252,6 +257,7 @@ function net(parent) {
     box(rig, navy, i * 0.155, 1.5, 0, 0.012, 0.73, 0.014);
   box(rig, 0xff7149, 0, 1.88, 0, w * 2, 0.081, 0.059);
   box(rig, ivory, 0, 1.133, 0, w * 2, 0.047, 0.03);
+  packScenery(rig);
 }
 
 export function resort(house, land) {
