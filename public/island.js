@@ -769,11 +769,8 @@ export function animate(v, t, dt) {
   v.spine.rotation.y = walk ? 0.105 * Math.cos(gait) : 0;
   v.spine.rotation.z = walk ? 0.035 * Math.sin(gait) : 0;
   v.head.rotation.z = -0.76 * v.spine.rotation.z;
-  v.body.position.set(
-    m.x,
-    walk ? left.elevation + 0.065 - 0.545 : up * 0.24,
-    m.z,
-  );
+  v.walkLift = walk ? left.elevation + 0.065 - 0.545 : 0;
+  v.body.position.set(m.x, walk ? v.walkLift : up * 0.24, m.z);
   v.body.rotation.y = m.yaw;
   v.head.rotation.y = meeting
     ? 0.15 * Math.sin(phase * 0.7)

@@ -364,9 +364,9 @@ export function socialControls({
     reset,
     open,
     close,
-    tools(buttons, held) {
-      $("partner").textContent = "漫游";
-      wheel.show(buttons, held);
+    tools(buttons, held, label, key = "E") {
+      $("partner").textContent = label;
+      wheel.show(buttons, held, key);
     },
     wheelKey: wheel.key,
     releaseWheel: wheel.release,

@@ -316,16 +316,23 @@ export function director(vrm) {
           const axis =
             Math.sign(x) *
             (0.048 + 0.036 * T.MathUtils.smoothstep(y, 0.18, 0.79));
+          // Asymmetric calf, soft patella and a continuous taper into the pump.
+          const inner = Math.abs(x) < Math.abs(axis);
           const slim =
             strength *
-            (0.12 * bump(0.225, 0.096) +
-              0.058 * bump(0.494, 0.064) +
-              0.063 * bump(0.674, 0.133));
+            (0.143 * bump(0.224, 0.083) +
+              0.092 * bump(0.344, 0.104) +
+              0.043 * bump(0.528, 0.095) +
+              0.073 * bump(0.673, 0.127) -
+              0.049 * bump(inner ? 0.378 : 0.415, 0.064));
           pos.setXYZ(
             i,
             x - (x - axis) * slim,
             y,
-            z - (z - 0.022) * slim + 0.006 * strength * bump(0.366, 0.085),
+            z -
+              (z - 0.022) * slim +
+              strength *
+                (0.009 * bump(0.369, 0.084) - 0.005 * bump(0.502, 0.052)),
           );
         }
         if (y > 1.28 && y < 1.36 && Math.abs(x) < 0.095) {

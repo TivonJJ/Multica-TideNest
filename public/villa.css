@@ -328,6 +328,8 @@ kbd {
 .tour
   :is(
     .directions,
+    #restoreLook,
+    #animalHint,
     #sportStatus,
     #greet,
     #bayActions button,
@@ -397,6 +399,8 @@ kbd {
   align-items: flex-start;
   gap: 6px;
 }
+#restoreLook,
+#animalHint,
 #sportStatus,
 #greet,
 #bayActions button,
@@ -417,6 +421,31 @@ kbd {
 #greet:hover {
   background: #105b53ed;
 }
+#volleyScore {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 18px;
+  border-radius: 22px;
+  border: 1px solid #fff4;
+  background: linear-gradient(115deg,#114c49ed,#102f41ed);
+  box-shadow: 0 4px 0 #122f38a8, 0 7px 16px #1234;
+  color: var(--mint);
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#volleyScore b { font-size: 22px; }
+#volleyScore small { color: #fff8dc; min-width: 4em; text-align: center; }
+#volleyScore small ~ * { color: #ffad83; }
+.tour:has(#volleyScore:not([hidden])) #lockTip { display:none; }
+.tour #restoreLook, .tour #animalHint { color: var(--mint); }
+.tour #spike { color: #ffdc9c; }
+.tour #bayActions #spike.ready { background: #146a56; border-color: var(--mint); }
 #lineGauge {
   width: 218px;
 }
@@ -452,6 +481,8 @@ kbd {
   overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
+  .tour #volleyScore { top: 54px; gap: 7px; padding: 3px 12px; }
+  .tour:has(#volleyScore:not([hidden])) .hints { top: 100px; }
   .walking .tour {
     inset: 10px;
     font-size: 12px;

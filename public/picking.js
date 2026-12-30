@@ -265,6 +265,7 @@ export function villaPicking({
     if (target.userData.animal) {
       cancel();
       const kind = target.userData.animal;
+      if (walk.active && walk.petMenu(target)) return true;
       if (cry === target && ["dog", "cat"].includes(kind)) {
         feedPet();
         return true;

@@ -139,6 +139,8 @@ export async function loadCast(id, sport = false) {
   const levelGaze = ["jin", "rui", "aki", "yuki"].includes(id);
   const wideSleeves = shortSeated || id === "yuki";
   const base = bone("hips").position.clone();
+  const legLength =
+    bone("leftLowerLeg").position.length() + bone("leftFoot").position.length();
   const face = new T.Vector3();
   const hair = hairMotion(vrm.humanoid.getRawBoneNode("head"));
   let lastMode;
@@ -233,11 +235,21 @@ export async function loadCast(id, sport = false) {
         desk
           ? 0
           : poised
-            ? -s * 0.046 - 0.047
+            ? -s * 0.024 - 0.036
             : -s * (spec.tall ? 0.076 : 0.029) - 0.025,
       );
-      joint("LowerLeg").rotation.x = desk ? (shortSeated ? -1.515 : -1.645) : 0;
-      joint("Foot").rotation.set(desk ? 0.08 : 0, s * 0.14, 0);
+      const resting = poised && s === 1;
+      if (resting) joint("UpperLeg").rotation.x = 0.119;
+      joint("LowerLeg").rotation.set(
+        desk ? (shortSeated ? -1.515 : -1.645) : resting ? -0.136 : 0,
+        0,
+        0,
+      );
+      joint("Foot").rotation.set(
+        desk ? 0.08 : resting ? 0.017 : 0,
+        s * (poised ? 0.086 : 0.14),
+        0,
+      );
       const upper = joint("UpperArm"),
         lower = joint("LowerArm");
       upper.rotation.set(
@@ -269,13 +281,7 @@ export async function loadCast(id, sport = false) {
         hand.rotation.set(-s * 1.16, 0, -s * 0.206, "ZYX");
       }
       if (actor) {
-        const limb = actor.limbs[s === 1 ? 0 : 1];
-        if (motion.phase === "walk") {
-          joint("UpperLeg").rotation.x = limb.hip.rotation.x * 0.78;
-          joint("LowerLeg").rotation.x = limb.knee.rotation.x * 0.78;
-          joint("Foot").rotation.x = limb.ankle.rotation.x * 0.78;
-          upper.rotation.x = limb.shoulder.rotation.x * 0.76;
-        } else if (desk) {
+        if (desk) {
           joint("UpperLeg").rotation.x *= sit;
           joint("LowerLeg").rotation.x *= sit;
           joint("Foot").rotation.x *= sit;
@@ -288,12 +294,27 @@ export async function loadCast(id, sport = false) {
       for (const finger of ["Index", "Middle", "Ring", "Little"]) {
         for (const phalanx of ["Proximal", "Intermediate", "Distal"]) {
           const part = joint(finger + phalanx);
-          if (part) part.rotation.z = s * (desk ? 0.09 : 0.157);
+          if (part)
+            part.rotation.z =
+              s *
+              (desk
+                ? 0.09
+                : motion?.phase === "walk" && !actor.busyArms
+                  ? 0.31
+                  : 0.157);
         }
       }
     }
     // A speaker keeps gesturing through the gaps between syllables.
-    if (actor && !talk) applyMotion(bone, actor, mode === "present");
+    if (actor && !talk)
+      applyMotion(
+        bone,
+        actor,
+        mode === "present",
+        legLength,
+        spec.scale,
+        id === "jin",
+      );
     for (const c of cloth)
       c.rotation.x =
         desk && !skirt && !fox

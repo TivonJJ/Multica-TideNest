@@ -104,7 +104,9 @@ function attach(v, template, key, onDispose) {
     const up = v.rise ?? v.motion.stand;
     root.position.y =
       v.offset ??
-      (v.motion.phase === "walk" ? -0.19 : -0.24 * up * up * (3 - 2 * up));
+      (v.motion.phase === "walk"
+        ? (v.gaitDrop ?? -0.04) - (v.walkLift ?? 0)
+        : -0.24 * up * up * (3 - 2 * up));
     if (v.cup?.visible) {
       hands[0].getWorldPosition(v.cup.position);
       v.body.worldToLocal(v.cup.position);

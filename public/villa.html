@@ -85,7 +85,7 @@
               aria-controls="directions"
               aria-describedby="location"
             ></button>
-            <button id="openWheel" aria-keyshortcuts="E"></button>
+            <button id="openWheel" aria-keyshortcuts="X"></button>
             <button id="walkNames" aria-pressed="true"></button>
             <button
               id="perspective"
@@ -148,16 +148,22 @@
               <button data-move><kbd>3</kbd> 格挡 <small>克快拳</small></button>
             </div>
           </div>
+          <div id="volleyScore" hidden aria-label="排球比分">
+            <span>你</span><b>0</b><small></small><b>0</b><span>AI</span>
+          </div>
           <div class="hints">
             <div id="sportStatus" role="status" hidden></div>
             <div id="lineGauge" hidden>
               <label>收线 <progress max="1"></progress></label>
               <label>张力 <progress max="1"></progress></label>
             </div>
+            <button id="restoreLook" hidden aria-keyshortcuts="L">恢复鼠标环视　L</button>
+            <button id="animalHint" hidden></button>
             <button id="greet" hidden></button>
             <div id="bayActions">
               <button id="use" hidden></button>
               <button id="drink" hidden>喝一口　F</button>
+              <button id="spike" hidden>扣球　空格</button>
               <button id="table" hidden></button>
             </div>
           </div>
@@ -186,7 +192,7 @@
               <button id="example" hidden>模拟通知</button>
             </div>
             <small
-              >WASD 移动 · Shift 跑 · 空格跳<br />长按 E 轮盘 · F 使用 · R
+              >WASD 移动 · Shift 跑 · 空格跳<br />长按 E 互动 · 长按 X 系统 · F 使用 · R
               收放<br />
               <span id="lookHint" role="status"
                 >L 切换鼠标 · Esc 释放鼠标</span
@@ -582,6 +588,7 @@
               <option value="cup">杯子轻碰</option>
               <option value="fabric">躺下</option>
               <option value="swim">划水</option>
+              <option value="volley">排球击球</option>
               <option value="reel">钓鱼收线</option>
             </select>
             <button type="button" id="tryFx">试听动作</button>

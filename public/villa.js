@@ -66,7 +66,7 @@ for (const args of [
   ["studioMix", "radio", "潮汐电台 · M"],
   ["sceneSettings", "gear", "系统设置"],
   ["route", "route", "别墅入口 · 带路 G"],
-  ["openWheel", "wheel", "动作轮盘 · E"],
+  ["openWheel", "wheel", "系统轮盘 · X"],
   ["walkNames", "members", "显示头顶姓名"],
   ["perspective", "camera", "第三人称 · V"],
   ["leave", "exit", "退出漫游 · I"],

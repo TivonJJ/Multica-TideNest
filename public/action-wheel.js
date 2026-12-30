@@ -18,6 +18,16 @@ const icons = {
   table: "M3 4v7h15m-6-6 6 6-6 6M4 20h16",
   drink: "M5 4h14l-2 17H7ZM7 10h11",
   use: "M12 2v20M2 12h20",
+  walkSettings: "M12 3l9 5v9l-9 5-9-5V8ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  walkNames: "M3 5h18v14H3zM6 10h12M6 14h7",
+  walkBriefs: "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 21h4",
+  walkGather: "M3 4h18v13H3ZM7 21h10M12 17v4M6 13l4-4 3 2 4-4",
+  leave: "M10 3H4v18h6M9 12h13m-5-5 5 5-5 5",
+  pet: "M12 9C5 1 0 12 12 20 24 12 19 1 12 9Z",
+  feed: "M2 12h20l-4 7H6ZM6 9q1-4 4-2 2-6 5-1 3-1 4 3",
+  lift: "M2 12l5 7h10l5-7M12 15V3m-5 5 5-5 5 5",
+  drop: "M3 18v3h18v-3M12 3v13m-5-5 5 5 5-5",
+  spike: "M4 17l6-7-3-2 9-6-2 7h5l-9 12 1-7Z",
 };
 const turn = Math.PI * 2;
 export function sliceAt(x, y, n) {
@@ -32,6 +42,7 @@ export function actionWheel(panel, cancel) {
     sectors = [],
     index = -1,
     held = false,
+    keyLabel = "E",
     dx = 0,
     dy = 0;
   const gestures = [...panel.querySelectorAll("[data-gesture]")];
@@ -47,10 +58,11 @@ export function actionWheel(panel, cancel) {
     hint.textContent = b?.disabled
       ? "暂不可用"
       : held
-        ? "松开 E 确认"
+        ? "松开 " + keyLabel + " 确认"
         : "点击选择 · Esc 返回";
   }
-  function show(tools, hold) {
+  function show(tools, hold, key = "E") {
+    keyLabel = key;
     dx = dy = 0;
     held = hold;
     panel.hidden = false;
@@ -60,8 +72,17 @@ export function actionWheel(panel, cancel) {
       ? tools.map((target) => {
           const b = document.createElement("button");
           b.textContent =
-            { visit: "找成员", soundButton: "电台" }[target.id] ??
-            target.textContent.trim().split(/\s+/)[0];
+            {
+              visit: "找成员",
+              soundButton: "电台",
+              walkBriefs: "消息",
+              walkGather: "开会",
+              leave: "退出漫游",
+              route: "带路",
+              walkNames: "姓名",
+              perspective: "切换人称",
+              walkSettings: "设置",
+            }[target.id] ?? target.textContent.trim().split(/\s+/)[0];
           b.disabled = target.disabled;
           b.dataset.tool = target.id;
           b.onclick = () => {
@@ -84,11 +105,15 @@ export function actionWheel(panel, cancel) {
         "d",
         "M" +
           xy(98, start) +
-          " A98 98 0 0 1 " +
+          " A98 98 0 " +
+          Number(buttons.length === 1) +
+          " 1 " +
           xy(98, end) +
           " L" +
           xy(47, end) +
-          " A47 47 0 0 0 " +
+          " A47 47 0 " +
+          Number(buttons.length === 1) +
+          " 0 " +
           xy(47, start) +
           " Z",
       );

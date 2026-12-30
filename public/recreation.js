@@ -38,7 +38,7 @@ export const nearestPool = (p) =>
 
 // Short rallies with a moving opponent. Each arc is integrated analytically,
 // including the tip of the jump, so a slow frame cannot tunnel through the sand.
-export function volleyball() {
+export function volleyball(play = () => {}) {
   let arc;
   const match = {
     you: 0,
@@ -48,6 +48,9 @@ export function volleyball() {
     phase: "serve",
     message: "先到 3 分",
     rally: 0,
+    best: 0,
+    smash: false,
+    feedback: 0,
     player: { x: 0, z: 2.56 },
     bot: { x: 0, z: -2.56 },
     ball: { x: 0, z: 1.9, y: 1.12 },
@@ -55,8 +58,10 @@ export function volleyball() {
   function launch(x, z, duration, phase) {
     arc = { from: { ...match.ball }, x, z, duration, time: 0 };
     match.phase = phase;
+    play(phase === "away" && match.smash ? "spike" : "volley");
     match.landing = x;
     match.rally++;
+    match.best = Math.max(match.best, match.rally);
   }
   function point(won) {
     if (won) match.you++;
@@ -71,17 +76,33 @@ export function volleyball() {
         ? "得分！"
         : "没接到球";
     match.rally = 0;
+    match.smash = false;
+    match.feedback = 0;
     match.bot.x = 0;
   }
-  match.strike = () => {
+  match.canSpike = () =>
+    match.ready() &&
+    match.ball.y > 1.03 &&
+    Math.abs(match.ball.x - match.player.x) < 0.84;
+  match.strike = (spike = false) => {
+    if (spike && !match.canSpike()) {
+      if (match.phase === "return") match.feedback = 0.46;
+      return;
+    }
     if (match.phase === "over") {
-      match.you = match.rival = 0;
+      match.you = match.rival = match.best = 0;
       match.phase = "serve";
       match.message = "新一局";
       return;
     }
     if (match.phase !== "serve" && !match.ready()) return;
     match.hit = 0.4;
+    match.feedback = 0;
+    match.smash = spike;
+    if (spike) {
+      launch(match.bot.x >= 0 ? -2.34 : 2.34, -2.56, 0.86, "away");
+      return;
+    }
     const x = match.player.x;
     // Reach the wings to attack crosscourt. A central serve is returned.
     const aim = clamp(-x * 1.25 + (match.rally ? 0 : 0.18), 2.36);
@@ -94,6 +115,7 @@ export function volleyball() {
     Math.abs(match.ball.x - match.player.x) < 1.02;
   match.update = (dt, keys) => {
     const m = match;
+    m.feedback = Math.max(0, m.feedback - dt);
     m.hit = Math.max(0, m.hit - dt);
     m.botHit = Math.max(0, m.botHit - dt);
     m.player.x = clamp(
@@ -114,7 +136,8 @@ export function volleyball() {
     }
     const b = m.ball;
     // Slow down the descending ball briefly so the prompt is actionable.
-    arc.time += dt * (m.phase === "return" && arc.time > 1.19 ? 0.43 : 1);
+    arc.time +=
+      dt * (m.phase === "return" && arc.time > arc.duration * 0.74 ? 0.45 : 1);
     const t = Math.min(1, arc.time / arc.duration);
     b.x = arc.from.x + (arc.x - arc.from.x) * t;
     b.z = arc.from.z + (arc.z - arc.from.z) * t;
@@ -123,7 +146,12 @@ export function volleyball() {
       0.17 * t +
       Math.max(8, 0.5 * 13 * arc.duration ** 2) * t * (1 - t);
     if (m.phase === "away") {
-      const speed = m.rally === 1 ? 2.28 : 1.46;
+      const speed =
+        m.rally === 1
+          ? 2.28
+          : m.smash
+            ? 1.38
+            : 1.46 + Math.min(0.24, m.you * 0.08);
       m.bot.x += clamp(arc.x - m.bot.x, dt * speed);
       if (
         b.z < -1.48 &&
@@ -132,8 +160,20 @@ export function volleyball() {
         b.y > 0.19
       ) {
         m.botHit = 0.4;
-        const side = (m.you + m.rival + Math.floor(m.rally / 2)) % 2 ? 1 : -1;
-        launch(side * 1.88, 2.88, 1.52, "return");
+        // Target the open half rather than hitting back to a stationary player.
+        const side =
+          Math.abs(m.player.x) > 0.54
+            ? -Math.sign(m.player.x)
+            : (m.you + m.rival + Math.floor(m.rally / 2)) % 2
+              ? 1
+              : -1;
+        const pressure = Math.min(1, (m.you + m.rally - 1) / 6);
+        launch(
+          side * (1.88 + 0.32 * pressure),
+          2.88,
+          1.52 - 0.19 * pressure,
+          "return",
+        );
         return;
       }
     }
@@ -152,7 +192,8 @@ export function recreation(play, random = Math.random) {
     hint = "",
     timeout = 0;
   const collected = new Set();
-  let caught = 0;
+  let caught = 0,
+    record = 0;
   function note(message) {
     hint = message;
     timeout = 3;
@@ -161,11 +202,15 @@ export function recreation(play, random = Math.random) {
     if (dist(p, shower) < 1.25) return { type: "shower", label: "打开花洒" };
     const pool = nearestPool(p);
     if (pool) return { type: "pool", pool, label: "下水游泳" };
-    if (dist(p, destinations.volley) < 1.86)
-      return { type: "volley", label: "沙滩排球" };
-    if (dist(p, pier) < 1.64) return { type: "fishing", label: "拿起鱼竿" };
+    if (
+      Math.abs(p.x - court.x) < court.depth + 0.57 &&
+      Math.abs(p.z - court.z) < court.half + 0.64
+    )
+      return { type: "volley", label: "沙滩排球 · 挑战 AI" };
     const shell = shells.find((s) => !collected.has(s) && dist(s, p) < 1.66);
     if (shell) return { type: "shell", shell, label: "拾取" + shell.name };
+    if (dist(p, pier) < 2.23)
+      return { type: "fishing", label: "西岸垂钓 · 拿起鱼竿" };
     return null;
   }
   function choices(p) {
@@ -238,7 +283,7 @@ export function recreation(play, random = Math.random) {
         play("swim");
       }
       if (t.type === "volley") {
-        activity.game = volleyball();
+        activity.game = volleyball(play);
         p.yaw = 0;
         p.pitch = -0.12;
       }
@@ -251,6 +296,10 @@ export function recreation(play, random = Math.random) {
     }
     if (key === "r" || (key === "e" && a.type === "shower")) {
       stop(p);
+      return true;
+    }
+    if (key === "spike" && a.game) {
+      a.game.strike(true);
       return true;
     }
     if (key !== "f") return false;
@@ -271,14 +320,19 @@ export function recreation(play, random = Math.random) {
       a.fish = null;
       timeout = 0;
     } else if (a.phase === "bite") {
+      a.perfect = a.time - a.wait <= 0.65;
       a.phase = "fight";
       a.time = 0;
       a.fish = fish[Math.floor(random() * fish.length)];
       a.length = a.fish.length + Math.floor(11 * random());
-      a.tension = 0.26;
+      a.tension = a.perfect ? 0.19 : 0.26;
+      a.progress = a.perfect ? 0.095 : 0;
       a.pulse = 0.36;
       a.slack = 0;
       a.tug = random() * Math.PI * 2;
+      a.side = Math.cos(a.tug) >= 0 ? 1 : -1;
+      a.lateral = 0;
+      a.steer = 0;
       a.sound = 0.6;
     } else if (a.phase === "fight") {
       a.pulse = 0.36;
@@ -297,14 +351,23 @@ export function recreation(play, random = Math.random) {
     a.pulse = Math.max(0, a.pulse - dt);
     a.pulling = keys.has("KeyF") || keys.has("ReelPointer") || a.pulse > 0;
     const tug = (1 + Math.sin(a.time * 3.4 + a.tug)) / 2;
+    // The fish changes direction in bursts. Counter-steering buys slack.
+    a.side =
+      Math.cos(Math.floor(a.time / 1.55) * Math.PI + a.tug) >= 0 ? 1 : -1;
+    a.lateral += (a.side - a.lateral) * (1 - Math.exp(-dt * 4));
+    a.steer = (Number(keys.has("KeyA")) - Number(keys.has("KeyD"))) * a.side;
     a.tension = Math.max(
       0,
-      a.tension + dt * (a.pulling ? 0.24 + 0.22 * tug * a.fish.fight : -0.64),
+      a.tension +
+        dt *
+          (a.pulling
+            ? 0.24 + 0.22 * tug * a.fish.fight - 0.13 * a.steer
+            : -0.64),
     );
     if (a.pulling) {
       a.progress = Math.min(
         1,
-        a.progress + dt * (0.34 - 0.09 * tug * a.fish.fight),
+        a.progress + dt * (0.34 - 0.09 * tug * a.fish.fight + 0.045 * a.steer),
       );
       a.reel += dt * 11;
       a.sound -= dt;
@@ -321,6 +384,8 @@ export function recreation(play, random = Math.random) {
       );
     } else if (a.progress >= 1) {
       caught++;
+      a.personalBest = a.length > record;
+      record = Math.max(record, a.length);
       a.phase = "land";
       a.time = 0;
       play("swim");
@@ -393,27 +458,52 @@ export function recreation(play, random = Math.random) {
       const msg =
         g.phase === "return"
           ? g.ready()
-            ? "现在击球！"
-            : g.landing < 0
-              ? "向别墅接球 ↓"
-              : "向海接球 ↑"
+            ? g.canSpike()
+              ? "现在击球！空格扣球 / F 接球"
+              : "现在击球！按 F 接球"
+            : g.feedback
+              ? "错过扣球时机 · 绿圈按 F"
+              : Math.abs(g.landing - g.player.x) < 0.65
+                ? "站稳接球 · 等待绿圈"
+                : g.landing < g.player.x
+                  ? "← A 向左接球"
+                  : "D 向右接球 →"
           : g.phase === "away"
-            ? "过网"
+            ? g.smash
+              ? "精准扣球！快速过网"
+              : "过网 · 留意陪练回球"
             : g.message;
-      return "你 " + g.you + " ∶ " + g.rival + " 陪练　" + msg + "　W / S 移动";
+      if (g.phase === "over") return msg + " · 最长 " + g.best + " 拍";
+      return g.phase === "serve" ? "AI 陪练 · " + msg + " · A / D 移动" : msg;
     }
     if (a.type === "pool") return "WASD 游动 · 松开漂浮";
     if (a.type === "shower") return "露天冲洗中";
     if (a.phase === "fight")
       return a.tension >= 0.73
         ? "张力过高！松开 F"
-        : a.pulling
-          ? "收线中 · 留意张力"
-          : "按住 F 收线 · 适时松开";
+        : (a.perfect && a.time < 1 ? "精准提竿！" : "") +
+            (a.pulling ? "收线中" : "按住 F 收线") +
+            " · " +
+            (a.steer > 0
+              ? "控竿成功"
+              : a.side > 0
+                ? "← A 向左控竿"
+                : "D 向右控竿 →");
     if (a.phase === "land")
-      return "上鱼！" + a.fish.name + " · " + a.length + " 厘米";
+      return (
+        "上鱼！" +
+        a.fish.name +
+        " · " +
+        a.length +
+        " 厘米" +
+        (a.personalBest ? " · 新纪录！" : "")
+      );
     return {
-      idle: "钓获 " + caught + " 尾 · 等浮漂下沉再提竿",
+      idle:
+        "钓获 " +
+        caught +
+        " 尾 · " +
+        (record ? "最长 " + record + " cm" : "等浮漂下沉再提竿"),
       cast: "抛线中",
       wait: "等待咬钩…",
       bite: "咬钩了！按 F 提竿",

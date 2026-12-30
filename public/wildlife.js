@@ -120,7 +120,9 @@ function animal(parent, kind) {
       legs.forEach(
         (leg, i) =>
           (leg.rotation.x =
-            (i === 0 || i === 3 ? 1 : -1) * 0.55 * Math.cos(phase)),
+            (i === 0 || i === 3 ? 1 : -1) *
+            (p.userData.handled || p.userData.restUntil ? 0.045 : 0.55) *
+            Math.cos(phase)),
       );
     },
   };
@@ -133,9 +135,36 @@ export const trails = [
 ];
 export function wildlife(scene, random = Math.random) {
   const animals = ["cat", "dog", "lizard"].map((kind) => animal(scene, kind));
+  let last = 0;
   const lanes = trails.map((route) => ({ ...route, start: 0, duration: 0 }));
   return (t) => {
+    const dt = Math.max(0, t - last);
+    last = t;
     for (const lane of lanes) {
+      const pet = lane.animal?.p;
+      if (
+        pet &&
+        (pet.userData.handled || pet.userData.restUntil > performance.now())
+      ) {
+        lane.start += dt;
+        const { x, y, z } = pet.position,
+          angle = pet.rotation.y;
+        const remaining = (pet.userData.restUntil - performance.now()) / 450;
+        lane.animal.show(
+          t,
+          x,
+          y,
+          z,
+          lane.sign,
+          pet.userData.handled ? 1 : Math.min(1, remaining),
+        );
+        pet.rotation.y = angle;
+        continue;
+      }
+      if (pet?.userData.restUntil) {
+        delete pet.userData.restUntil;
+        lane.start = t - lane.duration;
+      }
       if (t >= lane.start + lane.duration) {
         if (lane.animal) lane.animal.p.visible = false;
         const pool = animals.filter((a) => !lanes.some((l) => l.animal === a));

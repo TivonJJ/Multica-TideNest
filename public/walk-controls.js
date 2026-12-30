@@ -1,3 +1,5 @@
+import { lookLock } from "./look-lock.js";
+import { petVisit } from "./pet-visit.js";
 import { nearestPool } from "./recreation.js";
 import { beachVisit, lounges } from "./bay.js";
 import { visitorBody } from "./visitor-body.js";
@@ -46,19 +48,36 @@ export function walkControls({
     moves = ["KeyW", "KeyA", "KeyS", "KeyD"];
   let player,
     drag,
-    lockTipTimer,
-    wasLocked = false,
     last,
     goal,
     seat,
     changed = false;
-  const locked = () => document.pointerLockElement === canvas;
   canvas.tabIndex = -1;
-  let holdTimer,
-    pressedE = false;
+  let holdTimer, holdCode;
+  const pet = petVisit(scene, plan, camera, audio.effect);
+  const mouse = lookLock(
+    canvas,
+    () => !!player,
+    () =>
+      notices.open ||
+      !$("directions").hidden ||
+      !!document.querySelector("dialog[open]") ||
+      !!social.stage ||
+      (social.menu && !holdCode),
+    () => {
+      cancelPress();
+      pause();
+      if (social.menu) social.close();
+    },
+  );
+  const { locked } = mouse;
+  function fixedCamera() {
+    const a = visit?.sports.activity;
+    return !!a?.game || a?.type === "fishing";
+  }
   function cancelPress() {
     clearTimeout(holdTimer);
-    pressedE = false;
+    holdCode = null;
   }
   function routes(show) {
     $("directions").hidden = !show;
@@ -67,40 +86,82 @@ export function walkControls({
     else canvas.focus({ preventScroll: true });
   }
   $("route").onclick = () => routes($("directions").hidden);
-  function wheel(held) {
+  function canPet() {
+    return (
+      player &&
+      !carry.active &&
+      !visit.sports.activity &&
+      visit.bed < 0 &&
+      visit.cup !== "hand" &&
+      !goal &&
+      !player.airborne &&
+      !notices.open &&
+      !social.stage
+    );
+  }
+  function prepareWheel(held) {
+    if (held && locked()) pause();
+    else release();
+  }
+  function petMenu(target, held = false) {
+    if (!canPet() || social.menu) return false;
+    const menu = pet.options(player.position, target);
+    if (!menu) return false;
+    prepareWheel(held);
+    social.tools(menu.buttons, held, menu.name);
+    return true;
+  }
+  function wheel(held, system = false) {
     if (
       !player ||
       notices.open ||
       social.menu ||
       social.stage ||
-      carry.active?.flight
+      carry.active?.flight ||
+      document.querySelector("dialog[open]")
     )
       return;
     routes(false);
-    if (held && locked()) pause();
-    else release();
-    if (
-      !third &&
-      !visit.sports.activity &&
-      !carry.active &&
-      visit.bed < 0 &&
-      social.open(visit.cup === "hand", held)
-    )
-      return;
-    const options = [
-      "use",
-      "drink",
-      "table",
-      "route",
-      "visit",
-      "perspective",
-      "soundButton",
-    ]
-      .map($)
-      .filter((b) => !b.hidden);
-    social.tools(options, held);
+    if (!system) {
+      if (pet.nearby && petMenu(undefined, held)) return;
+      if (
+        !third &&
+        !visit.sports.activity &&
+        !carry.active &&
+        visit.bed < 0 &&
+        social.open(visit.cup === "hand", held)
+      ) {
+        prepareWheel(held);
+        return;
+      }
+    }
+    const ids = system
+      ? [
+          "route",
+          "visit",
+          "perspective",
+          "walkNames",
+          "soundButton",
+          "walkBriefs",
+          "walkGather",
+          "walkSettings",
+          "leave",
+        ]
+      : ["use", "drink", "table", "spike"];
+    const options = ids.map($).filter((b) => !b.hidden);
+    if (!options.length)
+      return mouse.flash("靠近成员、动物或可互动的物品 · X 系统");
+    prepareWheel(held);
+    social.tools(
+      options,
+      held,
+      system ? "漫游系统" : "附近互动",
+      system ? "X" : "E",
+    );
   }
-  $("openWheel").onclick = () => wheel(false);
+  $("openWheel").onclick = () => wheel(false, true);
+  $("animalHint").onclick = () => petMenu();
+  $("spike").onclick = () => use("spike");
   function pause() {
     keys.clear();
     drag = null;
@@ -116,42 +177,32 @@ export function walkControls({
     routes(false);
     social.reset();
     carry.release();
+    pet.drop(player.position);
     player = null;
     audio.shore(null);
     body.hide();
     body.reset();
     notices.clear();
     tour.classList.remove("inspecting", "resting", "playing");
-    wasLocked = false;
-    if (locked()) document.exitPointerLock();
+    mouse.clear();
+    pet.release();
     host.classList.remove("walking");
     document.querySelector("aside").inert = false;
     document.querySelector("header").inert = false;
     exit();
-  }
-  function dragHint() {
-    $("lookHint").textContent = "鼠标未锁定，按住拖动环视";
-  }
-  document.addEventListener("pointerlockerror", dragHint);
-  async function lockView() {
-    if (!canvas.requestPointerLock) return dragHint();
-    try {
-      await canvas.requestPointerLock();
-    } catch {
-      dragHint();
-    }
   }
   function start(event) {
     if (player) return;
     ensureVilla();
     roof = house.getObjectByName("canopy");
     visit = beachVisit(audio.effect);
+    visit.pet = pet;
     body.reset();
     body.dress(visitorStyle());
     perspective(false);
     player = visitor(plan, reduce.matches);
     $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
-    if (!canvas.requestPointerLock) dragHint();
+
     host.classList.add("walking");
     document.querySelector("aside").inert = true;
     document.querySelector("header").inert = true;
@@ -161,7 +212,7 @@ export function walkControls({
       event?.pointerType !== "touch" &&
       matchMedia("(any-pointer: fine)").matches
     )
-      lockView();
+      mouse.request();
   }
   $("walk").onclick = start;
   $("leave").onclick = leave;
@@ -170,6 +221,7 @@ export function walkControls({
       if (!player || carry.active?.flight || social.stage) return;
       routes(false);
       pause();
+      pet.drop(player.position);
       visit.sports.stop(player.position);
       if (visit.bed >= 0) visit.use("e", player.position);
       const agent = selected();
@@ -183,13 +235,9 @@ export function walkControls({
       canvas.focus({ preventScroll: true });
     };
   }
-  function release() {
+  function release(manual = false) {
     pause();
-    if (locked()) {
-      wasLocked = false;
-      document.exitPointerLock();
-      $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
-    }
+    mouse.suspend(manual);
   }
   function perspective(next) {
     third = next;
@@ -201,7 +249,8 @@ export function walkControls({
   }
   $("perspective").onclick = () => perspective(!third);
   function nearby(p) {
-    if (visit.sports.activity || carry.active || visit.bed >= 0) return;
+    if (pet.active || visit.sports.activity || carry.active || visit.bed >= 0)
+      return;
     if (Math.abs(p.x + 10.84) < 1.68 && p.z > 0.5 && p.z < 2.9)
       return ["radio", "选择唱片"];
     if (room(p) === "灵感室") return ["ideas", "讨论灵感"];
@@ -210,6 +259,12 @@ export function walkControls({
     if (p.z > 3.65 && p.z < 6.07) return ["activity", "查看团队动态"];
   }
   function use(key) {
+    if (pet.held) {
+      if (key !== "r") return false;
+      pet.drop(player.position);
+      changed = true;
+      return true;
+    }
     if (carry.active && !notices.open) {
       if (key === "r") {
         putDown();
@@ -252,6 +307,7 @@ export function walkControls({
     return interact() || use("f");
   }
   function interact() {
+    if (pet.nearby && petMenu()) return true;
     if (use("e")) return true;
     if (
       !player ||
@@ -310,7 +366,7 @@ export function walkControls({
   canvas.addEventListener(
     "wheel",
     (e) => {
-      if (!player || !third || notices.open) return;
+      if (!player || !third || notices.open || fixedCamera()) return;
       e.preventDefault();
       body.zoom(e.deltaY);
       changed = true;
@@ -320,9 +376,15 @@ export function walkControls({
   $("greet").onclick = () => wheel(false);
   window.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
-    if (player && locked() && e.key === "Escape" && !social.menu) {
+    if (
+      player &&
+      locked() &&
+      e.key === "Escape" &&
+      !social.menu &&
+      !social.stage
+    ) {
       e.preventDefault();
-      release();
+      release(true);
       return;
     }
     if (notices.open) {
@@ -360,6 +422,7 @@ export function walkControls({
     }
     if (e.key === "Escape" && player) {
       e.preventDefault();
+      if (fixedCamera() || pet.held) return use("r");
       leave();
       return;
     }
@@ -388,13 +451,13 @@ export function walkControls({
       $("directions").hidden
     ) {
       e.preventDefault();
-      if (locked()) release();
-      else lockView();
+      if (locked()) release(true);
+      else mouse.request();
       return;
     }
     if (locked() && e.code === "Tab") {
       e.preventDefault();
-      release();
+      release(true);
       return;
     }
     if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
@@ -417,13 +480,18 @@ export function walkControls({
       }
       if (e.code === "KeyR") return use("r");
     }
-    if (e.code === "KeyE" && !e.repeat) {
+    if (["KeyE", "KeyX"].includes(e.code) && !e.repeat && !holdCode) {
       e.preventDefault();
-      pressedE = true;
+      holdCode = e.code;
       holdTimer = setTimeout(() => {
         holdTimer = null;
-        if (pressedE) wheel(true);
+        if (holdCode) wheel(true, holdCode === "KeyX");
       }, 220);
+      return;
+    }
+    if (e.code === "Space" && visit.sports.activity?.game) {
+      e.preventDefault();
+      if (!e.repeat) use("spike");
       return;
     }
     if (e.code === "Space" && e.target.closest?.("button")) return;
@@ -441,7 +509,7 @@ export function walkControls({
   });
   window.addEventListener("keyup", (e) => {
     keys.delete(e.code);
-    if (e.code !== "KeyE" || !pressedE) return;
+    if (e.code !== holdCode) return;
     const held = holdTimer === null;
     cancelPress();
     if (held) {
@@ -454,10 +522,11 @@ export function walkControls({
       player &&
       !notices.open &&
       !social.stage &&
-      !$("mix").open &&
-      !interact()
-    )
-      wheel(false);
+      !document.querySelector("dialog[open]")
+    ) {
+      if (e.code === "KeyX") wheel(false, true);
+      else if (!interact()) wheel(false);
+    }
   });
   window.addEventListener("blur", () => {
     cancelPress();
@@ -468,33 +537,8 @@ export function walkControls({
     cancelPress();
     pause();
   });
-  document.addEventListener("pointerlockchange", () => {
-    clearTimeout(lockTipTimer);
-    $("lockTip").hidden = true;
-    if (locked()) {
-      if (
-        !player ||
-        notices.open ||
-        !$("directions").hidden ||
-        document.querySelector("dialog[open]")
-      )
-        document.exitPointerLock();
-      else {
-        wasLocked = true;
-        $("lockTip").hidden = false;
-        lockTipTimer = setTimeout(() => ($("lockTip").hidden = true), 3000);
-        $("lookHint").textContent = "移动鼠标环视 · Esc / L 释放鼠标";
-      }
-    } else if (wasLocked) {
-      wasLocked = false;
-      cancelPress();
-      pause();
-      if (social.menu) social.reset();
-      $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
-    }
-  });
   document.addEventListener("mousemove", (e) => {
-    if (locked() && !social.menu && !social.stage) {
+    if (locked() && !social.menu && !social.stage && !fixedCamera()) {
       player?.look(e.movementX, e.movementY);
       changed = true;
     }
@@ -529,6 +573,7 @@ export function walkControls({
     drag.moved = true;
     drag.x = e.clientX;
     drag.y = e.clientY;
+    if (fixedCamera()) return;
     player.look(dx, dy);
     changed = true;
   });
@@ -544,7 +589,7 @@ export function walkControls({
       e.pointerType !== "mouse"
     )
       return;
-    await lockView();
+    await mouse.request();
   });
   function update(ms) {
     if (!player || document.querySelector("dialog[open]:not(#mix)")) return;
@@ -590,6 +635,21 @@ export function walkControls({
     }
     if (!$("mix").open && !social.menu && $("directions").hidden)
       visit.sports.advance(p, dt, keys);
+    const scoreboard = $("volleyScore");
+    scoreboard.hidden = !sport?.game;
+    if (sport?.game) {
+      const g = sport.game;
+      const middle =
+        g.phase === "over" ? "终场" : g.rally ? g.rally + " 拍" : "抢 3 分";
+      for (const [i, value] of [
+        [1, String(g.you)],
+        [2, middle],
+        [3, String(g.rival)],
+      ]) {
+        if (scoreboard.children[i].textContent !== value)
+          scoreboard.children[i].textContent = value;
+      }
+    }
     const gauge = $("lineGauge");
     gauge.hidden = sport?.phase !== "fight";
     if (!gauge.hidden) {
@@ -598,7 +658,7 @@ export function walkControls({
       tension.value = sport.tension;
       gauge.classList.toggle("warning", sport.tension >= 0.73);
     }
-    if (sport?.type === "fishing") p.yaw = Math.max(0.8, Math.min(2.34, p.yaw));
+
     if (sport?.type === "pool")
       p.pitch = Math.max(-0.64, Math.min(0.48, p.pitch));
     if (!third && visit.bed >= 0) {
@@ -608,6 +668,9 @@ export function walkControls({
     }
     audio.shore(p);
     body.render(p, visit, third, ms / 1000, dt, reduce.matches);
+    pet.show(p, social.menu, canPet(), third, dt);
+    $("spike").hidden = sport?.game?.phase !== "return";
+    $("spike").classList.toggle("ready", !!sport?.game?.canSpike());
     tour.classList.toggle("resting", visit.bed >= 0);
     tour.classList.toggle("playing", !!sport || !!carry.active?.flight);
     $("perspective").hidden = !!sport?.game || !!carry.active;
@@ -615,12 +678,14 @@ export function walkControls({
     $("sportStatus").hidden = !status || (player.navigating && !carry.active);
     if ($("sportStatus").textContent !== status)
       $("sportStatus").textContent = status;
-    const a = carry.active
-      ? {
-          f: !carry.active.flight && nearestPool(p) ? "抛进泳池" : null,
-          r: carry.active.flight ? "结束" : "放下",
-        }
-      : visit.commands(p);
+    const a = pet.held
+      ? { r: "放下动物" }
+      : carry.active
+        ? {
+            f: !carry.active.flight && nearestPool(p) ? "抛进泳池" : null,
+            r: carry.active.flight ? "结束" : "放下",
+          }
+        : visit.commands(p);
     for (const [id, label, key] of [
       ["use", nearby(p)?.[1] ?? a.e, "E"],
       ["drink", a.f, "F"],
@@ -629,6 +694,7 @@ export function walkControls({
       const b = $(id);
       b.hidden =
         !label ||
+        (pet.nearby && !pet.held) ||
         (!(carry.active && key === "R") &&
           (player.navigating || player.airborne));
       if (label && b.textContent !== label + "　" + key)
@@ -660,6 +726,7 @@ export function walkControls({
   }
   return {
     leave,
+    petMenu,
     forTalk() {
       cancelPress();
       if (!player) return;
@@ -678,7 +745,7 @@ export function walkControls({
         visit.bed >= 0
       )
         return;
-      release();
+      pause();
       carry.grab(v);
       player.position.pitch = -0.11;
       perspective(true);
@@ -698,6 +765,7 @@ export function walkControls({
     get canGreet() {
       return (
         player &&
+        !pet.nearby &&
         !$("talk").open &&
         !third &&
         !goal &&
@@ -728,7 +796,10 @@ export function walkControls({
         (changed ||
           (!notices.open &&
             !$("mix").open &&
-            (visit.sipping || visit.sports.moving || carry.active)) ||
+            (pet.active ||
+              visit.sipping ||
+              visit.sports.moving ||
+              carry.active)) ||
           social.moving ||
           keys.size ||
           player.navigating ||

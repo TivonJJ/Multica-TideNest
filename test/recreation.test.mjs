@@ -339,3 +339,68 @@ test("游泳时水下的手向后推水，另一只手同时向前回臂", () =>
   assert.ok(after[0].z > before[0].z);
   assert.ok(after[1].z < before[1].z);
 });
+
+test("球场两侧均可进入，提前扣球无效，抓准空档扣球得分，退出复原", () => {
+  for (const side of [-1, 1]) {
+    const start = {
+      x: side * (court.depth + 0.2),
+      z: court.z,
+      yaw: 0.75,
+      pitch: -0.4,
+    };
+    const p = { ...start };
+    const s = recreation(() => {});
+    assert.match(s.choices(p).e, /挑战 AI/);
+    assert.ok(s.use("e", p));
+    const g = s.activity.game;
+    s.use("spike", p);
+    assert.equal(g.phase, "serve");
+    s.use("f", p);
+    for (let n = 0; n < 180 && !g.canSpike(); n++) {
+      const keys =
+        g.phase === "return" && Math.abs(g.landing - g.player.x) > 0.1
+          ? new Set([g.landing < g.player.x ? "KeyA" : "KeyD"])
+          : idle;
+      s.advance(p, 0.033, keys);
+    }
+    assert.equal(g.canSpike(), true);
+    s.use("spike", p);
+    assert.match(s.status(p), /精准扣球/);
+    for (let n = 0; n < 40; n++) s.advance(p, 0.033, idle);
+    assert.equal(g.you, 1);
+    assert.equal(g.best, 3);
+    assert.ok(s.use("r", p));
+    assert.deepEqual(p, start);
+  }
+});
+
+test("精准提竿与反向控竿加快收线并降低张力，鱼会掉头", () => {
+  function hook(delay) {
+    const s = recreation(
+      () => {},
+      () => 0,
+    );
+    const p = { ...stops.fishing };
+    s.use("e", p);
+    s.use("f", p);
+    s.advance(p, 2.1 + delay, idle);
+    s.use("f", p);
+    return { s, p, a: s.activity };
+  }
+  const early = hook(0.3),
+    late = hook(0.97),
+    wrong = hook(0.3);
+  assert.ok(early.a.progress > late.a.progress);
+  const pull = (f, k) => f.s.advance(f.p, 0.1, new Set(["KeyF", k]));
+  for (let i = 0; i < 7; i++) {
+    pull(early, "KeyA");
+    pull(wrong, "KeyD");
+  }
+  assert.ok(early.a.tension < wrong.a.tension);
+  assert.ok(early.a.progress > wrong.a.progress);
+  assert.equal(early.a.side, 1);
+  for (let i = 0; i < 10; i++) pull(early, "KeyA");
+  assert.equal(early.a.side, -1);
+  pull(early, "KeyD");
+  assert.equal(early.a.steer, 1);
+});

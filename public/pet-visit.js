@@ -1,0 +1,182 @@
+import * as T from "three";
+import { ground, relative } from "./bay.js";
+import { shapes } from "./island.js";
+
+const names = { cat: "橘猫", dog: "小狗", lizard: "蜥蜴" };
+const hint = () => document.getElementById("animalHint");
+export function petVisit(scene, plan, camera, play) {
+  let animals,
+    near,
+    pet,
+    action,
+    age = 0,
+    held = false;
+  const pos = new T.Vector3();
+  const treat = shapes.group(scene, 0, 0, 0);
+  treat.visible = false;
+  shapes.oval(treat, 0xffbc68, 0, 0, 0, 0.12, 0.08, 0.08);
+  for (const side of [-1, 1])
+    shapes.oval(treat, 0xffde99, side * 0.065, 0, 0, 0.05, 0.105, 0.088);
+  function release() {
+    if (pet) {
+      delete pet.userData.handled;
+      pet.rotation.x = pet.rotation.z = 0;
+    }
+    pet = action = null;
+    held = treat.visible = false;
+  }
+  function touchable(o, p) {
+    if (!o.visible || o.scale.x < 0.42) return false;
+    const dx = o.position.x - p.x,
+      dz = o.position.z - p.z,
+      d = Math.hypot(dx, dz);
+    return (
+      d < 1.96 &&
+      (d < 0.7 || -dx * Math.sin(p.yaw) - dz * Math.cos(p.yaw) > d * 0.32) &&
+      plan.clear(p, o.position)
+    );
+  }
+  function show(p, menu, can, third, dt) {
+    animals ??= Object.keys(names)
+      .map((key) => scene.getObjectByName(key))
+      .filter(Boolean);
+    if (action === "menu" && !menu) {
+      if (held) action = "hug";
+      else release();
+    }
+    if (action && action !== "menu") {
+      age += dt;
+      if (age > 1.65 && !held) release();
+      else if (age > 1.65) action = "hug";
+    }
+    near = can ? animals.find((o) => touchable(o, p)) : null;
+    const target = pet ?? near;
+    const button = hint();
+    button.hidden = !target || menu;
+    if (!target) return;
+    const kind = target.userData.animal;
+    const label =
+      names[kind] +
+      " · " +
+      (action === "feed"
+        ? "好吃！ ♥"
+        : action === "pet"
+          ? "好舒服 ♥"
+          : held
+            ? "抱着走　E 互动"
+            : "互动　E");
+    if (button.textContent !== label) button.textContent = label;
+    if (!pet) return;
+    if (held) {
+      if (third) {
+        pos.set(0, 0.63, -0.39);
+        carrier.localToWorld(pos);
+        pet.rotation.set(0, carrier.rotation.y + 1.28, 0);
+      } else {
+        // Anchor the pet in camera space, including pitch, so looking down
+        // doesn't push its face below the screen.
+        const lift = kind === "lizard" ? 0.405 : 0.27 + 0.46 * pet.scale.x;
+        pos
+          .set(-0.083, -lift, -1.04)
+          .applyQuaternion(camera.quaternion)
+          .add(camera.position);
+        pet.quaternion.copy(camera.quaternion);
+        pet.rotateY(2.32);
+        pet.rotateX(0.21);
+      }
+      pet.position.lerp(pos, 1 - Math.exp(-dt * 14));
+      pet.rotateZ(0.046 * Math.sin(age * 4));
+    } else
+      pet.rotation.y = Math.atan2(pet.position.x - p.x, pet.position.z - p.z);
+    treat.visible = action === "feed" && age < 1.22;
+    if (treat.visible) {
+      pos.set(0, kind === "lizard" ? 0.135 : 0.43, -0.52);
+      pet.localToWorld(pos);
+      treat.position.copy(pos);
+      treat.position.y += 0.33 * Math.max(0, 1 - age * 2);
+    }
+  }
+  function drop(p) {
+    if (!held) return;
+    const q =
+      [-0.86, -0.48, 0]
+        .map((d) => relative(p, 0, d))
+        .find((q) => plan.clear(p, q)) ?? p;
+    pet.position.set(q.x, ground(q.z, q.x), q.z);
+    pet.userData.restUntil = performance.now() + 2500;
+    release();
+  }
+  function options(p, selected = pet ?? near) {
+    if (
+      !selected ||
+      !names[selected.userData.animal] ||
+      (held && selected !== pet) ||
+      (!held && !touchable(selected, p))
+    )
+      return;
+    if (pet && selected !== pet) release();
+    pet = selected;
+    pet.userData.handled = true;
+    action = "menu";
+    const button = (id, textContent) => ({
+      id,
+      textContent,
+      click() {
+        if (!pet) return;
+        play(pet.userData.animal);
+        if (id === "drop") return drop(p);
+        if (id === "lift") held = true;
+        action = id;
+        age = 0;
+        pet.userData.fedUntil = performance.now() + 1550;
+      },
+    });
+    return {
+      name: names[pet.userData.animal],
+      buttons: [
+        button("pet", "抚摸"),
+        held ? button("drop", "放下") : button("lift", "抱起"),
+        button("feed", "喂食"),
+      ],
+    };
+  }
+  let carrier;
+  function pose(v) {
+    carrier = v.body;
+    if (!pet || (!held && action === "menu")) return;
+    const stroke = action === "pet" ? Math.sin(age * 10) * 0.16 : 0;
+    if (!held) {
+      const bend = Math.sin(Math.PI * Math.min(1, age / 1.65)) ** 0.6;
+      v.spine.rotation.x = -0.77 * bend;
+      v.head.rotation.x = -0.22 * bend;
+      v.body.position.y -= 0.24 * bend;
+      for (const leg of v.limbs) {
+        leg.hip.rotation.x = 0.88 * bend;
+        leg.knee.rotation.x = -1.6 * bend;
+        leg.ankle.rotation.x = 0.72 * bend;
+      }
+    }
+    for (const [i, arm] of v.limbs.entries()) {
+      if (!held && !i) continue;
+      arm.shoulder.rotation.x = held ? 0.61 : 0.95;
+      arm.shoulder.rotation.z = (i ? -1 : 1) * 0.14;
+      arm.elbow.rotation.x = (held ? 0.89 : 0.42) + (i ? stroke : 0);
+    }
+  }
+  return {
+    show,
+    pose,
+    drop,
+    release,
+    options,
+    get held() {
+      return held;
+    },
+    get active() {
+      return !!pet;
+    },
+    get nearby() {
+      return !!(near || pet);
+    },
+  };
+}

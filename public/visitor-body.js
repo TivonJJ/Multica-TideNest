@@ -50,7 +50,7 @@ export function visitorBody(scene, house, camera, play, castPool) {
   let rack;
   const root = group(scene, 0, 0, 0);
   root.visible = false;
-  const activities = activityModels(root, castPool);
+  const activities = activityModels(root);
   const carry = carryRig(root, play, castPool);
   let regular, water, signature, wardrobe;
   function dress(style) {
@@ -159,6 +159,10 @@ export function visitorBody(scene, house, camera, play, castPool) {
         Math.atan2(Math.sin(delta), Math.cos(delta)) *
         (reduce ? 1 : 1 - Math.exp(-dt * 17));
     }
+    // Locked cameras (especially the court) can move sideways or backwards.
+    // Project the actual displacement into the avatar's facing direction.
+    const dx = walking ? (base.x - lastX) / d : 0;
+    const dz = walking ? (base.z - lastZ) / d : 0;
     lastX = base.x;
     lastZ = base.z;
     const jog = walking && dt > 0 && d / dt > 2.15;
@@ -170,6 +174,8 @@ export function visitorBody(scene, house, camera, play, castPool) {
     Object.assign(v.motion, {
       ...base,
       yaw: facing,
+      forward: walking ? -dx * Math.sin(facing) - dz * Math.cos(facing) : 1,
+      sideways: dx * Math.cos(facing) - dz * Math.sin(facing),
       phase: walking ? "walk" : "stand",
       stride,
       jog,
@@ -219,6 +225,8 @@ export function visitorBody(scene, house, camera, play, castPool) {
       }
     }
     const adult = !!castPool?.();
+    v.busyArms = !!(carry.active || a?.game || visit.pet?.held);
+    v.cupHeld = visit.cup === "hand";
     cup.scale.setScalar(adult ? 0.73 : 1);
     cup.visible = visit.cup !== "bag";
     if (previousCup === "bag" || !cup.visible) transfer = 0;
@@ -255,6 +263,7 @@ export function visitorBody(scene, house, camera, play, castPool) {
     const sample = () => castPool?.()?.present(v, t);
     activities(visit.sports, v, dt, sample);
     carry.render(v, p, reduce);
+    visit.pet?.pose(v);
     if (a?.type !== "fishing") sample();
     if (v.cast && visit.cup === "hand") {
       v.cast.hands[1].getWorldPosition(cup.position);
@@ -275,11 +284,11 @@ export function visitorBody(scene, house, camera, play, castPool) {
     if (a?.game) {
       v.head.visible = true;
       camera.position.set(
-        3.35,
-        5.25,
-        court.z + Math.max(7.6, 7.1 / camera.aspect),
+        Math.max(6.85, 3.45 + 4.6 / camera.aspect),
+        4.35,
+        court.z + 0.58,
       );
-      camera.lookAt(0, 0.82, court.z);
+      camera.lookAt(0, 0.72, court.z);
       return;
     }
     const eye = new T.Vector3(
