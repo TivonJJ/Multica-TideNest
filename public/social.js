@@ -1,3 +1,4 @@
+import { encounters, rememberGesture } from "./personality.js";
 import { tr } from "./i18n.js";
 import { responseText } from "./voice.js";
 import { actionSound } from "./reaction-audio.js";
@@ -201,6 +202,7 @@ export function socialControls({
     action,
     changed = false;
   const eyes = new T.Vector3();
+  const greet = encounters();
   function target() {
     if (!enabled()) return null;
     const p = thirdView();
@@ -319,6 +321,7 @@ export function socialControls({
           sound: actionSound(kind, v.agent, play),
         };
         if (kind !== "duel") {
+          if (!v.agent.trial) rememberGesture(v.agent.id, kind);
           action.line = responseText(v.agent,kind);
           reply.textContent = v.agent.name + "　" + action.line;
           reply.hidden = false;
@@ -375,16 +378,17 @@ export function socialControls({
         (t < 1.3 ? tr("诶？等一下！") : t < 2.18 ? tr("哇啊——！") : action.line);
       if (reply.textContent !== message) reply.textContent = message;
     }
+    const greeting = greet(current, dt, !reduce.matches && !action && !openId && chat.hidden);
     hint.hidden = !current || !chat.hidden || !!action;
     if (!hint.hidden) {
       const label =
-        current.agent.name + " · " + labels[current.motion.phase] + tr("　E 互动");
+        current.agent.name + " · " + (greeting?.line ?? labels[current.motion.phase]) + tr("　E 互动");
       if (hint.textContent !== label) hint.textContent = label;
     }
     for (const v of getActors()) {
       v.rise = undefined;
       v.attentive = current === v;
-      const reaction = v === current ? action : null;
+      const reaction = v === current ? action ?? greeting : null;
       const mood =
         v.notice === "done"
           ? "joy"
@@ -404,7 +408,7 @@ export function socialControls({
           v === current,
           thirdView(),
         );
-        v.gesturing = v === current && !!action;
+        v.gesturing = !!reaction;
         if (!v.gesturing && Math.abs(v.turn) < 0.001) v.turn = 0;
       }
     }

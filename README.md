@@ -147,10 +147,17 @@ Walk over in first or third person. Hold **E**, point to an action and release. 
 
 The cat, dog and lizard have their own wheel. Choose **Feed**, **Pet** or **Carry**. With the cat in your arms, walk to a free sofa, sit down with **E**, then press **F** to stroke it. These interactions stay local and leave the team’s work untouched.
 
+### From a morning brief to a decision
+
+Open **Messages** for a daily brief. Pick a blocker, call the team together or export a report. The brief uses the current snapshot and highlights changes since your last visit. In the meeting room or Idea Lab, pick two to four teammates for a workshop. Capture notes locally, or review each turn before sending it in a chat-enabled sandbox. Edit the decision and pick an owner to draft a task.
+
+Notification portraits blink and react in both styles. Encourage a teammate and they may greet you next time. Try a desk mascot, save three chibi looks per person or switch graphics presets in Settings. Review photos before sharing them, as the office screens can show work details.
+
 ## Controls
 
 | Action | Keyboard or mouse |
 | --- | --- |
+| Preview a scene photo without the HUD | **P** |
 | Orbit, pan, zoom | Left drag, right drag, wheel |
 | Walk mode / switch first and third person | **I** / **V** |
 | Move, run, jump | **WASD**, **Shift**, **Space** |

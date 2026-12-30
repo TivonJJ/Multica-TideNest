@@ -13,6 +13,7 @@
     <link rel="icon" href="/brand/tidenest.svg" />
     <link rel="stylesheet" href="/villa.css" />
     <link rel="stylesheet" href="/coastal.css" />
+    <link rel="stylesheet" href="/tide-features.css" />
     <script type="importmap">
       {
         "imports": {
@@ -284,12 +285,22 @@
             <select id="memberSpeaker"><option value="auto">跟随角色</option></select>
             <button type="button" id="previewSpeaker">试听</button>
           </div>
+          <label class="row" id="deskRow">桌面摆件
+            <select id="deskDecor"><option value="plain">简约</option><option value="books">书与手账</option><option value="fox">小狐狸</option><option value="award">金星奖杯</option></select>
+          </label>
           <small id="identityHint" role="status"></small>
         </section>
         <form id="editor" hidden>
           <fieldset>
             <legend>套用造型</legend>
             <div id="presets"></div>
+          </fieldset>
+          <fieldset>
+            <legend>我的衣柜</legend>
+            <div class="row"><select id="lookSlot" aria-label="衣柜位置"><option value="work">上班</option><option value="weekend">周末</option><option value="party">派对</option></select>
+            <button type="button" id="keepLook">存入</button>
+            <button type="button" id="wearLook">试穿</button></div>
+            <small id="wardrobeHint" role="status"></small>
           </fieldset>
           <div id="options"></div>
           <footer>
@@ -302,6 +313,12 @@
         </form>
       </aside>
     </main>
+    <dialog id="photoPreview" class="sheet tideSheet" aria-label="照片预览">
+      <form method="dialog"><button class="tideClose" aria-label="关闭">×</button></form>
+      <h2>照片预览</h2>
+      <img id="photoImage" alt="">
+      <a id="photoFile" download>保存照片</a>
+    </dialog>
     <dialog class="sheet" id="actionItem" aria-label="跟进待办">
       <button class="shut" id="closeTask">关闭 ×</button>
       <h2>跟进待办</h2>
@@ -342,6 +359,7 @@
       <div id="guestChips" aria-label="已选成员"></div>
       <button class="primary" id="begin">召集到会议桌</button>
       <small>本地排练 · 最多 6 人，会后恢复原有安排。</small>
+      <button id="meetingLab">多人研讨</button>
       <pre id="lastMinutes" hidden></pre>
     </dialog>
     <dialog id="roundtable" aria-label="海景会议">
@@ -400,6 +418,7 @@
           placeholder="写下一个想法，或说说你还没想清楚的地方…"
           rows="5"
         ></textarea>
+        <button id="openWorkshop">多人研讨</button>
         <button id="discuss" class="primary">带入对话草稿</button>
       </section>
     </dialog>
@@ -428,10 +447,52 @@
         <label
           ><input id="visits" type="checkbox" checked />允许漫游时来访</label
         >
-        <small>当前快照 · 已读仅本页有效</small>
+        <button id="openDigest" type="button">每日简报</button>
       </div>
       <h3>本页已记录的待办</h3>
       <div id="actionLog"></div>
+    </dialog>
+    <dialog id="workshop" class="sheet tideSheet" aria-labelledby="workTitle">
+      <form method="dialog"><button class="tideClose" aria-label="关闭">×</button></form>
+      <h2 id="workTitle">多人研讨</h2>
+      <section id="workSetup">
+        <label for="workTopic">会议议题</label>
+        <textarea id="workTopic" maxlength="450" rows="3"></textarea>
+        <small>填写议题，选择两到四人</small>
+        <div id="workMembers"></div>
+        <button id="workStart" class="primary">开始讨论</button>
+      </section>
+      <strong id="workSubject"></strong>
+      <div id="workNotes"></div>
+      <section id="workFloor" hidden>
+        <label id="workName" for="workTurn"></label>
+        <small id="workGuide"></small>
+        <textarea id="workTurn" rows="5" maxlength="2000"></textarea>
+        <button id="workNext" class="primary"></button>
+      </section>
+      <small id="workStatus" role="status"></small>
+      <section id="workFinish" hidden>
+        <label for="workSummary">结论与下一步</label>
+        <textarea id="workSummary" rows="2" maxlength="160"></textarea>
+        <label for="workOwner">负责人</label>
+        <select id="workOwner"></select>
+        <div class="tideActions">
+          <button id="workExport">导出讨论</button>
+          <button id="workTask">拟定待办</button>
+        </div>
+      </section>
+      <button id="workReset" hidden>新议题</button>
+    </dialog>
+    <dialog id="digest" class="sheet tideSheet" aria-labelledby="digestTitle">
+      <form method="dialog"><button class="tideClose" aria-label="关闭">×</button></form>
+      <h2 id="digestTitle"></h2>
+      <small id="digestDate"></small>
+      <div id="digestNumbers"></div>
+      <div id="digestItems"></div>
+      <div class="tideActions">
+        <button id="digestMeet">发起晨会</button>
+        <button id="digestExport">导出日报</button>
+      </div>
     </dialog>
     <dialog id="talk" aria-label="面对面对话">
       <div class="talkBar">

@@ -2183,6 +2183,7 @@ body:has(#talk[open]) {
   min-height: 70px;
 }
 .noticeFace {
+  pointer-events: none;
   position: absolute;
   left: 12px;
   top: 50%;

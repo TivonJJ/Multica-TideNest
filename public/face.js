@@ -309,7 +309,7 @@ const drop = enamel(`
  if(length(vec2(p.x*(1.15+max(0.,p.y)*2.),p.y))>.94)discard;
  col=mix(vec3(.25,.71,.99),vec3(.92,.99,1.),dotMask(p-vec2(.22,-.32),.19));`);
 
-function expressionGroup({ profile, hair, accessory, mouthY }, kind) {
+function expressionGroup({ profile, hair, accessory, mouthY }, kind, blink) {
   const mask = new T.Group();
   mask.name = "reaction-" + kind;
   const ink = 0x452129;
@@ -330,7 +330,9 @@ function expressionGroup({ profile, hair, accessory, mouthY }, kind) {
         width,
         color,
       );
-    if (kind === "hurt") {
+    if (blink) {
+      trace([[-0.064, 0], [0, -0.014], [0.064, 0.004]], 0.01);
+    } else if (kind === "hurt") {
       trace(
         [
           [0.062, 0.044],
@@ -422,19 +424,20 @@ function expressionGroup({ profile, hair, accessory, mouthY }, kind) {
   return mask;
 }
 
-export function reactFace(head, kind = null) {
+export function reactFace(head, kind = null, blink = false) {
   head.userData.mood = kind;
   const state = masks.get(head);
-  if (!state || state.kind === kind) return;
+  const key = blink && kind ? kind + "-blink" : kind;
+  if (!state || state.kind === key) return;
   if (state.current) state.current.visible = false;
-  state.kind = kind;
+  state.kind = key;
   for (const item of state.original) item.visible = !kind;
   if (!kind) return;
-  if (!state.variants.has(kind)) {
-    const variant = expressionGroup(state, kind);
+  if (!state.variants.has(key)) {
+    const variant = expressionGroup(state, kind, blink);
     head.add(variant);
-    state.variants.set(kind, variant);
+    state.variants.set(key, variant);
   }
-  state.current = state.variants.get(kind);
+  state.current = state.variants.get(key);
   state.current.visible = true;
 }

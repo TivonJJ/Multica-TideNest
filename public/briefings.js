@@ -2,6 +2,7 @@ import { tr, locale } from "./i18n.js";
 import { glyph } from "./coastal-ui.js";
 import { inbox, kinds, messageKey } from "./inbox.js";
 import { bayMonitor } from "./bay-notices.js";
+import { dailyBrief } from "./daily-brief.js";
 import { faceAngle } from "./villa-life.js";
 
 // Reserve a reachable standing spot. Measure from the saved dry approach
@@ -46,7 +47,7 @@ export function briefings({
     read = bayMonitor();
   $("closeReports").innerHTML = glyph("close");
   $("markAll").insertAdjacentHTML("afterbegin", glyph("check"));
-  const messages = inbox(),
+  const messages = inbox(() => localStorage),
     toast = $("teamPing");
   let filter = "all",
     hideTimer,
@@ -59,6 +60,7 @@ export function briefings({
     last = -Infinity,
     nextCheck = 0;
   const visited = new Set();
+  const digest = dailyBrief(messages, available, visit);
   function simulate(item) {
     queue = queue.filter((i) => !i.demo);
     queue.unshift({
@@ -229,6 +231,7 @@ export function briefings({
     if (Number.isFinite(stamp)) last = stamp;
     const changes = read(data, reset);
     const fresh = messages.sync(data, changes, reset);
+    digest(data);
     items = data.stale
       ? []
       : messages.list().filter((i) => ["blocked", "done"].includes(i.status));

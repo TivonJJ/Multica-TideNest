@@ -152,9 +152,9 @@ export function createCast(compile) {
   }
   // Reuse an in-flight parse when the user changes lenses or returns to a
   // model. A late completion may populate the cache, never the live scene.
-  function load(id) {
+  function load(id, sources) {
     if (pending.has(id)) return pending.get(id);
-    const work = (id === "sport" ? loadCast("lan", true) : loadCast(id))
+    const work = loadCast(id === "sport" ? "lan" : id, id === "sport", sources)
       .then(async (template) => {
         // Keep materials alive until Three finishes checking the programs,
         // even if the user switches back to Q while compilation is pending.
@@ -174,9 +174,10 @@ export function createCast(compile) {
   function prepare(ids = names, current = () => true) {
     const queue = [...new Set(ids)].filter((id) => !templates.has(id));
     if (!queue.length) return null;
+    const sources = new Map();
     async function next() {
       while (queue.length && current() && !disposed) {
-        await load(queue.shift());
+        await load(queue.shift(), sources);
         if (queue.length)
           await new Promise((resolve) => setTimeout(resolve, 0));
       }

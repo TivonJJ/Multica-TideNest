@@ -72,6 +72,9 @@ const weatherFields = `<fieldset class="climateOptions">
 function preferences() {
   const fields = {
     characterMode: "characters",
+    graphicsQuality: "quality",
+    carpetColor: "carpet",
+    animateNotices: "noticeAnimation",
     dayTime: "time",
     weather: "weather",
     musicVolume: "music",
@@ -89,7 +92,12 @@ function preferences() {
     const el = $(id);
     if (!el) continue;
     const key = "atm.coast." + name;
+    const toggle = el.type === "checkbox";
     function apply(value) {
+      if (toggle) {
+        if (value === "off" || value === "on") el.checked = value === "on";
+        return;
+      }
       if (value == null || el.value === value) return;
       if (
         el.options
@@ -111,7 +119,7 @@ function preferences() {
     });
     el.addEventListener(el.options ? "change" : "input", () => {
       try {
-        localStorage.setItem(key, el.value);
+        localStorage.setItem(key, toggle ? (el.checked ? "on" : "off") : el.value);
       } catch {}
     });
     window.addEventListener("storage", (e) => {
@@ -140,7 +148,23 @@ export function settings(villa) {
   const tabs = document.createElement("div");
   tabs.className = "settingTabs";
   const sky = document.createElement("section");
-  sky.innerHTML = weatherFields;
+  sky.innerHTML = weatherFields + `<fieldset>
+    <legend>${tr("3D 画面")}</legend>
+    <label>${tr("画质")}<select id="graphicsQuality">
+      <option value="eco">${tr("节能")}</option>
+      <option value="balanced">${tr("均衡")}</option>
+      <option value="high" selected>${tr("高清")}</option>
+      <option value="ultra">${tr("极致")}</option>
+    </select></label>
+    <small>${tr("节能和均衡关闭接触阴影。节能还会降低全景刷新率。")}</small>
+    <label>${tr("走廊地毯")}<select id="carpetColor">
+      <option value="sand">${tr("暖沙")}</option>
+      <option value="mint">${tr("薄荷绿")}</option>
+      <option value="rose">${tr("珊瑚粉")}</option>
+      <option value="blue">${tr("海盐蓝")}</option>
+    </select></label>
+    ${villa ? `<button type="button" id="scenePhoto">${tr("拍摄场景 · P")}</button><small>${tr("保存无界面的照片，画面可能包含任务大屏。")}</small>` : ""}
+  </fieldset>`;
   const radio = $("radio"),
     audio = document.createElement("section");
   audio.className = "audioControls";
@@ -156,6 +180,7 @@ export function settings(villa) {
       <option value="vrm">${tr("成人比例 · 二次元")}</option>
     </select></label>
     <label><input id="showNames" type="checkbox" checked>${tr("显示头顶姓名")}</label>
+    <label><input id="animateNotices" type="checkbox" checked>${tr("动态消息头像")}</label>
     <p id="characterStatus" role="status"></p>
     <p>${tr("八位角色各有 Q 版和二次元造型，按成员固定在本机。漫游、对话和新通知跟随画风。Q 版自定义装扮会保留。")}</p>
     <a href="/villa.html?view=team&amp;try=rui">${tr("在形象工作室看合影 ↗")}</a>

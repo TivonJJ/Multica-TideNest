@@ -40,11 +40,20 @@ function shareSkins(root) {
 }
 
 // These VRM 0.x assets face -Z in their original bind pose.
-export async function loadCast(id, sport = false) {
+export async function loadCast(id, sport = false, sources = new Map()) {
   if (!Object.hasOwn(models, id)) throw Error("Unknown cast");
-  const { userData } = await loader.loadAsync(
-    "/models/cast/" + (models[id].source ?? id) + ".vrm",
-  );
+  const file = "/models/cast/" + (models[id].source ?? id) + ".vrm";
+  // Variants sculpt their own meshes and materials. Share only immutable GLB
+  // bytes while a group loads, never a mutable VRM or its expression manager.
+  let data = sources.get(file);
+  if (!data) {
+    data = fetch(file).then((response) => {
+      if (!response.ok) throw Error("Avatar unavailable");
+      return response.arrayBuffer();
+    });
+    sources.set(file, data);
+  }
+  const { userData } = await loader.parseAsync(await data, "/models/cast/");
   const vrm = userData.vrm;
   refineFace(vrm, id);
   if (sport) sportswear(vrm);

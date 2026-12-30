@@ -1,5 +1,8 @@
+import { carpet, decorate, personalize, photos } from "./lifestyle.js";
+import { renderQuality } from "./render-quality.js";
 import { localizeDemo } from "./demo-language.js";
 import { language, tr } from "./i18n.js";
+import { workshop } from "./workshop.js";
 import { voiceProfile, setTone, setSpeaker, availableSpeech, speakLine, stopLine } from "./voice.js";
 import { speakers } from "./voice-lines.js";
 import { workspaceStatus, preferenceKey, reloadWorkspace } from "./workspace.js";
@@ -164,7 +167,8 @@ function initRenderer() {
   }
 }
 const renderer = initRenderer();
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let quality = renderQuality($("graphicsQuality").value);
+renderer.setPixelRatio(Math.min(devicePixelRatio, quality.pixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const canvas = renderer.domElement;
@@ -179,6 +183,7 @@ let villa, playback;
 function ensureVilla() {
   if (villa) return;
   villa = coast(scene, house, plan);
+  carpet(house);
   if (playback) villa.play(...playback);
 }
 if (homeView) ensureVilla();
@@ -291,7 +296,7 @@ function renderView(world) {
     return;
   }
   renderer.render(world, camera);
-  if (!ao || walk.active) return;
+  if (!ao || !quality.aoWidth || walk.active) return;
   const skip = [];
   world.traverseVisible((obj) => {
     if (obj.material?.transparent) {
@@ -389,6 +394,7 @@ const assign = followUp({
   record: (...args) => meeting.created(...args),
 });
 let memberSnapshot = {};
+workshop(() => memberSnapshot, available, assign);
 const talk = conversation({
   snapshot: () => memberSnapshot,
   assign,
@@ -628,7 +634,28 @@ async function refreshCast() {
   }
 }
 characterMode.addEventListener("change", refreshCast);
+const syncPersonal = personalize({
+  selected: () => active,
+  look: () => draft,
+  tryOn: (style) => { draft = style; edit(); },
+  refresh: () => {
+    if (inVilla() || mode === "desk") for (const v of actors) decorate(v, v.agent);
+    renderer.shadowMap.needsUpdate = invalidate = true;
+  },
+});
+const capturePhoto = photos(() => {
+  if (walk.playingDarts || social.stage || closeUp.active || meeting.session || host.dataset.characters === "loading") return false;
+  $("mix").close();
+  if (walk.active) walk.forTalk();
+  invalidate = true;
+  return true;
+});
+$("carpetColor").addEventListener("change", () => {
+  carpet(house);
+  invalidate = true;
+});
 bindPreferences();
+quality = renderQuality($("graphicsQuality").value);
 // A review link previews this tab only. User selections still persist.
 if (
   homeView &&
@@ -660,17 +687,26 @@ const picking = villaPicking({
   talk: (id, side) => reports.speak(id, undefined, side),
   redraw: () => (invalidate = true),
 });
-function size() {
+$("graphicsQuality").addEventListener("change", () => {
+  quality = renderQuality($("graphicsQuality").value);
+  size(true);
+  renderer.shadowMap.needsUpdate = true;
+  invalidate = true;
+});
+function size(qualityChanged = false) {
   const w = host.clientWidth,
     h = host.clientHeight;
+  const ratio = Math.min(devicePixelRatio, quality.pixelRatio);
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   // Changing lenses must not clear or reallocate an unchanged drawing buffer.
   const resized =
     canvas.width !== Math.floor(w * renderer.getPixelRatio()) ||
     canvas.height !== Math.floor(h * renderer.getPixelRatio());
   if (resized) renderer.setSize(w, h);
   if (ao) {
-    const scale = Math.min(renderer.getPixelRatio(), 1600 / Math.max(w, h));
-    if (resized) ao.setSize(Math.round(w * scale), Math.round(h * scale));
+    const scale = Math.min(ratio, quality.aoWidth / Math.max(w, h));
+    if (resized || qualityChanged)
+      ao.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
     ao.updateGtaoMaterial(
       mode === "house"
         ? { radius: 1.24, thickness: 1.29 }
@@ -850,6 +886,7 @@ function rebuild() {
         stride: 0,
       };
     }
+    if (inVilla() || mode === "desk") decorate(v, a);
     v.studioMode = inVilla() ? null : mode;
     v.style = style;
     v.agent = a;
@@ -930,6 +967,7 @@ renderer.setAnimationLoop((ms) => {
   }
   const previewing = !inVilla() && !closeUp.active;
   const still = previewing ? room.paused : reduce.matches;
+  const overview = !previewing && !walk.active && !closeUp.active && !meeting.session && !social.stage && !social.menu;
   if (
     document.hidden ||
     host.dataset.characters === "loading" ||
@@ -937,7 +975,7 @@ renderer.setAnimationLoop((ms) => {
       ((still &&
         !walk.moving &&
         !(inVilla() && actors.some((v) => v.motion.returning))) ||
-        ms - last < 32))
+        ms - last < (overview ? quality.idleInterval : 32)))
   )
     return;
   const dt = Math.min(0.12, (ms - last) / 1000);
@@ -970,7 +1008,7 @@ renderer.setAnimationLoop((ms) => {
       walk.active ? walk.position : null,
       actors.filter((v) => v.motion.phase === "walk").map((v) => v.motion),
     );
-  if (inVilla() && !reduce.matches && ms - lastShadow >= 200) {
+  if (inVilla() && !reduce.matches && ms - lastShadow >= quality.shadowInterval) {
     renderer.shadowMap.needsUpdate = true;
     lastShadow = ms;
   }
@@ -1021,6 +1059,7 @@ renderer.setAnimationLoop((ms) => {
     if (actor) actor.body.visible = false;
     try {
       renderView(inVilla() ? scene : studio);
+      capturePhoto(canvas);
     } finally {
       if (actor) actor.body.visible = visible;
     }
@@ -1079,6 +1118,7 @@ founders.forEach(([name], portrait) => {
   );
 });
 function syncIdentity() {
+  syncPersonal();
   room?.sync(
     active,
     characterMode.value === "vrm",
@@ -1171,6 +1211,7 @@ function controls() {
     });
   }
   for (const b of $("presets").children) b.disabled = busy;
+  $("wearLook").disabled = $("keepLook").disabled = busy || !!active.trial;
   $("save").disabled = busy || !dirty;
   $("reset").disabled = busy;
   const profile = characterProfile(active);

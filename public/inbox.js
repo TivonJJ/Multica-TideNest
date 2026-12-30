@@ -10,9 +10,41 @@ export const kinds = {
 export const messageKey = (item) =>
   JSON.stringify([item.agentId, item.status, item.id]);
 
-// Read state is local to this page. A reassignment or change of status is a
+// Only event identities and a timestamp survive a reload. A status change is a
 // different message. Never imply that a successful run closed its issue.
-export function inbox() {
+export function inbox(storage) {
+  let key, saved, awaySince;
+  function restore(data) {
+    const scope = data.demo ? "demo" : data.binding?.scope;
+    if (!scope || !storage) return;
+    key = "tidenest.inbox.v1." + scope;
+    try {
+      const row = JSON.parse(storage().getItem(key));
+      if (
+        !row ||
+        !Number.isFinite(row.at) ||
+        !Array.isArray(row.unread) ||
+        !Array.isArray(row.known) ||
+        row.at > Date.parse(data.updatedAt)
+      )
+        return;
+      previous = new Set(row.known);
+      unread = new Set(row.unread);
+      awaySince = row.at;
+    } catch {}
+  }
+  function save() {
+    if (!key || !Number.isFinite(last)) return;
+    try {
+      const state = JSON.stringify({
+        at: last,
+        known: [...previous].slice(-512),
+        unread: [...unread].slice(-512),
+      });
+      if (saved !== state) storage().setItem(key, state);
+      saved = state;
+    } catch {}
+  }
   let previous = new Set(),
     unread = new Set(),
     records = [],
@@ -20,6 +52,8 @@ export function inbox() {
   function sync(data, changes, reset) {
     const stamp = Date.parse(data.updatedAt);
     if (stamp < last || data.stale) return [];
+    const first = last === undefined;
+    if (first) restore(data);
     const silent =
       reset ||
       !Number.isFinite(stamp) ||
@@ -60,7 +94,9 @@ export function inbox() {
         issueId: r.issueId,
         status,
         at: r.completedAt,
-        title: current?.title ?? (r.kind === "chat" ? tr("会话执行") : tr("任务执行")),
+        title:
+          current?.title ??
+          (r.kind === "chat" ? tr("会话执行") : tr("任务执行")),
         identifier: current?.identifier,
       };
       if (
@@ -77,7 +113,14 @@ export function inbox() {
       const key = messageKey(item);
       if (next.has(key)) continue;
       next.set(key, { ...item, name: members.get(item.agentId) });
-      if (silent || previous.has(key)) continue;
+      if (previous.has(key)) continue;
+      if (silent) {
+        // Recover recent items quietly. Never replay sounds or schedule visits.
+        const changedAt = Date.parse(item.at);
+        if (first && changedAt > awaySince && changedAt <= stamp)
+          unread.add(key);
+        continue;
+      }
       const changed = item.runId
         ? events.has(item.runId)
         : item.status === "in_review" ||
@@ -97,18 +140,23 @@ export function inbox() {
     records = [...next.values()].sort(
       (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0),
     );
+    save();
     return fresh;
   }
   const isNew = (i) => unread.has(messageKey(i));
   return {
     sync,
     isNew,
+    get awaySince() {
+      return awaySince;
+    },
     get count() {
       return unread.size;
     },
     mark(item) {
       if (item) unread.delete(messageKey(item));
       else unread.clear();
+      save();
     },
     list(filter = "all") {
       return records

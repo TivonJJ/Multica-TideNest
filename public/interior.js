@@ -522,7 +522,9 @@ export function interiors(p) {
   studio(p);
   runner(p);
   lounge(p);
-  soft(p, 0xffdfab, 0, 0.013, 0.5, 2.12, 0.019, 14.9);
+  const carpet = soft(p, 0xffdfab, 0, 0.013, 0.5, 2.12, 0.019, 14.9);
+  carpet.name = "villa-carpet";
+  carpet.material = carpet.material.clone();
   for (const s of [-1, 1]) {
     box(p, oak, s * 0.965, 0.024, 0.5, 0.017, 0.004, 13.53);
 

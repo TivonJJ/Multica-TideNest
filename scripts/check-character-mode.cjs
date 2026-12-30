@@ -173,7 +173,8 @@ const path = require("node:path");
     await p.waitForFunction(() => window.remoteStyle());
     await shot("switch-remote");
     await p.click("#talkClose");
-    await p.click("#panelToggle");
+    await p.click("#settingsButton");
+    await p.click("button[data-section=characters]");
     await p.selectOption("#capacity", "20");
     await p.waitForSelector('#viewport[data-count="20"]');
     await p.keyboard.press("Escape");
@@ -296,7 +297,7 @@ const path = require("node:path");
     await shot("studio-jin");
     assert.deepEqual(errors, []);
     // A failed download must leave the entire Q cast available.
-    await p.route("**/models/cast/yuki.vrm", (route) => route.abort());
+    await p.route("**/models/cast/*.vrm", (route) => route.abort());
     await p.reload();
     await p.waitForFunction(() =>
       document.getElementById("characterStatus").textContent.includes("失败"),
