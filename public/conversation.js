@@ -21,8 +21,8 @@ export function conversation({
     status = $("talkStatus"),
     log = $("transcript"),
     fresh = $("freshChat");
-  const voice = cues(view.reply);
-  let report, agenda, latest, receipt;
+  const voice = cues(view.reply, (id) => roster().find(a=>a.id===id));
+  let report, agenda, latest, receipt, spokenReceipt;
   let live = false,
     busy = false,
     timer,
@@ -142,7 +142,10 @@ export function conversation({
       if (key !== lastLog) {
         const last = messages.at(-1);
         latest = matched && last?.role === "assistant" ? last.content : null;
-        if (lastLog && latest) voice.say(to.value, "reply");
+        if(lastLog && latest && spokenReceipt!==replyTo){
+          spokenReceipt=replyTo;
+          voice.say(to.value,"reply",{content:latest,receipt:replyTo});
+        }
         controls();
         lastLog = key;
         log.replaceChildren(
@@ -456,7 +459,7 @@ export function conversation({
       panel.showModal();
       needsCleanup = true;
       load();
-      if (report) voice.say(id, report.status);
+      if (report) voice.say(id, report.status,report);
       if (agenda && !draft.value)
         insert(
           "关于会议「" + agenda + "」，请简要说明进展、风险和建议。先只回复。",

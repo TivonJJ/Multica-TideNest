@@ -57,6 +57,7 @@ function setup(create) {
     },
     create,
   );
+  fixture.speechReply = service.speechReply;
   fixture.post = async (data = {}, headers = {}) => {
     const req = Readable.from([JSON.stringify({ agentId: "a", ...data })]);
     req.socket = { localPort: 9000 };
@@ -228,8 +229,12 @@ test("会议引用须匹配最新发送回执，不把旧回复、失败或错�
     content: "提问",
   });
   assert.equal((await history()).replyTo, receipt);
+  assert.equal(f.speechReply("a", receipt), "请查看 [链接]");
+  assert.equal(f.speechReply("a", "earlier"), undefined);
+  assert.equal(f.speechReply("b", receipt), undefined);
   f.history.at(-1).failure_reason = "failed";
   assert.equal((await history()).replyTo, null);
+  assert.ok(!f.speechReply("a", receipt));
   f.history.at(-1).chat_session_id = "s2";
   assert.equal((await f.post({ op: "history" })).code, 502);
 });

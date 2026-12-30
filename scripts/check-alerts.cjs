@@ -43,12 +43,11 @@ async function check() {
       await page.waitForSelector(".need");
       assert.equal(
         await page.getAttribute("#audio-toggle", "aria-pressed"),
-        "false",
+        "true",
       );
       assert.equal(await page.locator("#event-note").innerText(), "");
       await page.focus("#audio-settings");
       await page.keyboard.press("Enter");
-      await page.click("#audio-toggle");
       await page.waitForSelector('#audio-toggle[aria-pressed="true"]');
       await page.keyboard.press("Escape");
       assert.equal(
@@ -100,12 +99,11 @@ async function check() {
     });
     await send();
     assert.deepEqual(await tones(), [640, 165]);
-    for (const page of pages) {
-      await page.bringToFront();
-      await page.click("#audio-settings");
-      await page.click("#audio-toggle");
-      await page.keyboard.press("Escape");
-    }
+    await b.bringToFront();
+    await b.click("#audio-settings");
+    await b.click("#audio-toggle");
+    await b.keyboard.press("Escape");
+    await a.waitForSelector('#audio-toggle[aria-pressed="false"]', {state:"attached"});
     snapshot.issues.push({ id: "test", status: "blocked", agentId: person.id });
     await send();
     for (const p of pages)
@@ -113,7 +111,7 @@ async function check() {
     assert.deepEqual(await tones(), [640, 165]);
     assert.deepEqual(errors, []);
     console.log(
-      "通过：首屏静音、键盘弹窗、双标签单次发声、重复去重、失败优先、静音文字提示",
+      "通过：首次交互解锁声音、键盘弹窗、双标签单次发声、重复去重、失败优先、静音文字提示",
     );
   } finally {
     await browser.close();

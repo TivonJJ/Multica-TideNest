@@ -1,4 +1,4 @@
-import { affection } from "./affection.js";
+import { responseText } from "./voice.js";
 import { actionSound } from "./reaction-audio.js";
 import { actionWheel } from "./action-wheel.js";
 import { reactFace } from "./face.js";
@@ -10,15 +10,6 @@ import { shapes } from "./island.js";
 import { aimedAt, faceAngle, angleDelta, labels } from "./villa-life.js";
 
 const { group, oval } = shapes;
-const responses = {
-  stroke: "嘿嘿，有点痒！",
-  wave: "嗨，见到你真好！",
-  shake: "合作愉快！",
-  cheer: "谢谢鼓励，继续加油！",
-  slap: "✦　哎哟！",
-  scold: "＃？！　听到啦…",
-  slam: "晕乎乎……让我缓一缓！",
-};
 const mix = T.MathUtils.lerp,
   step = T.MathUtils.smoothstep;
 
@@ -34,8 +25,17 @@ export function expressionFor(action) {
           ? "hurt"
           : "worried";
   if (kind === "scold") return age < 0.52 ? "shock" : "worried";
-  if (kind === "wave") return age < 1.24 ? "wink" : "smile";
-  if (kind === "cheer") return "joy";
+  const role = action.source?.agent.characterId;
+  if (kind === "wave") {
+    if (role === "jin" || role === "heng") return "smile";
+    if (role === "mei" || role === "cha") return age < 1.24 ? "joy" : "wink";
+    return age < 1.24 ? "wink" : "smile";
+  }
+  if (kind === "cheer") {
+    if (role === "yuki") return age < 0.72 ? "shock" : "wink";
+    if (role === "jin" || role === "aki") return age < 0.4 ? null : "smile";
+    return "joy";
+  }
   if (kind === "shake") return "smile";
   return null;
 }
@@ -318,12 +318,8 @@ export function socialControls({
           sound: actionSound(kind, v.agent, play),
         };
         if (kind !== "duel") {
-          reply.textContent =
-            v.agent.name +
-            "　" +
-            (kind === "kiss"
-              ? affection(v.agent.characterId).kiss
-              : responses[kind]);
+          action.line = responseText(v.agent,kind);
+          reply.textContent = v.agent.name + "　" + action.line;
           reply.hidden = false;
         }
       }
@@ -375,7 +371,7 @@ export function socialControls({
       const message =
         current.agent.name +
         "　" +
-        (t < 1.3 ? "诶？等一下！" : t < 2.7 ? "哇啊——！" : responses.slam);
+        (t < 1.3 ? "诶？等一下！" : t < 2.18 ? "哇啊——！" : action.line);
       if (reply.textContent !== message) reply.textContent = message;
     }
     hint.hidden = !current || !chat.hidden || !!action;

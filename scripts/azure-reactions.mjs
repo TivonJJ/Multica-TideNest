@@ -1,64 +1,48 @@
-// Explicit, local build only. The runtime never sees credentials or talks to Azure.
+// Only fixed, reviewed lines may be written to the public pack.
 import { existsSync } from "node:fs";
 import { mkdir, writeFile, rename } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-import { phrases, voices } from "../public/reaction-audio.js";
+import { lines, speakers, packFile } from "../public/voice-lines.js";
 
-export async function renderLine(id, kind, env = process.env, send = fetch) {
-  if (!Object.hasOwn(voices, id) || !Object.hasOwn(phrases, kind))
-    throw Error("只支持预设角色及固定短句");
-  const { AZURE_SPEECH_KEY: key, AZURE_SPEECH_REGION: region } = env;
-  if (!key || !/^[a-z][a-z0-9]{1,35}$/.test(region ?? ""))
-    throw Error("需要 AZURE_SPEECH_KEY 和 AZURE_SPEECH_REGION");
-  const res = await send(
-    "https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1",
-    {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(15000),
-      headers: {
-        "Ocp-Apim-Subscription-Key": key,
-        "User-Agent": "TideNest",
-        "Content-Type": "application/ssml+xml",
-        "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3",
-      },
-      body:
-        '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN"><voice name="zh-CN-' +
-        voices[id] +
-        'Neural">' +
-        phrases[kind] +
-        "</voice></speak>",
-    },
-  );
-  if (!res.ok || !res.headers.get("content-type")?.startsWith("audio/"))
-    throw Error("Azure 合成失败，HTTP " + res.status);
-  const audio = Buffer.from(await res.arrayBuffer());
-  if (
-    audio.length < 256 ||
-    !(
-      audio.toString("ascii", 0, 3) === "ID3" ||
-      (audio[0] === 255 && (audio[1] & 224) === 224)
-    )
-  )
-    throw Error("Azure 返回的音频无效");
-  return audio;
-}
+import { ssml, renderLine, speechConfig } from "../azure-speech.mjs";
+export { ssml, renderLine };
+
 async function build() {
   const out = new URL("../public/audio/azure/", import.meta.url);
-  const ids =
-    process.argv.length > 2 ? process.argv.slice(2) : Object.keys(voices);
-  if (!ids.every((id) => Object.hasOwn(voices, id))) throw Error("角色不存在");
-  for (const id of ids)
-    for (const kind of Object.keys(phrases)) {
-      const file = new URL(id + "-" + kind + ".mp3", out);
-      if (existsSync(file)) continue;
-      const audio = await renderLine(id, kind);
+  const args = process.argv.slice(2);
+  const lang = args.includes("--en") ? "en" : "zh";
+  const dry = args.includes("--dry-run");
+  const force = args.includes("--refresh");
+  const ids = args.filter(
+    (s) => !["--en", "--sample", "--dry-run", "--refresh"].includes(s),
+  );
+  if (!ids.length) ids.push(...Object.keys(speakers));
+  if (!ids.every((id) => Object.hasOwn(speakers, id)))
+    throw Error("角色或选项不存在");
+  const env = dry ? null : await speechConfig();
+  if (!dry && !env)
+    throw Error("请检查 .env.azure 的 Speech Key、区域和终结点");
+  const kinds = args.includes("--sample")
+    ? ["wave", "slap"]
+    : Object.keys(lines);
+  let count = 0;
+  for (const id of new Set(ids))
+    for (const kind of kinds) {
+      const file = new URL(packFile(id, kind, lang), out);
+      if (!force && existsSync(file)) continue;
+      count++;
+      if (dry) {
+        ssml(id, kind, lang);
+        continue;
+      }
+      const audio = await renderLine(id, kind, env, fetch, lang);
       await mkdir(out, { recursive: true });
       const temp = new URL(file.href + "." + process.pid + ".tmp");
       await writeFile(temp, audio, { flag: "wx" });
       await rename(temp, file);
       console.log(id, kind, audio.length);
     }
+  console.log(lang, dry ? "预计生成" : "已生成", count, "条");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
   build().catch((err) => {

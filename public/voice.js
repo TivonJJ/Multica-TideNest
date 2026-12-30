@@ -1,8 +1,10 @@
-import { hash } from "./characters.js";
+import { speechText } from "./speech-text.js";
+import { hash, characters } from "./characters.js";
+import { lineFor, speakers, packFile, lines } from "./voice-lines.js";
+import { preferenceKey } from "./workspace.js";
 
-// This local profile can be reused by a future provider. Never key audio by
-// seat or preset, since several agents can wear the same outfit.
-const storageKey = (id) => "atm.voice.v1." + id;
+const storageKey = (id) => preferenceKey("atm.voice.v1.", id);
+const speakerKey = (id) => preferenceKey("atm.speaker.v1.", id);
 const tones = {
   soft: [1.09, 0.93],
   bright: [1.18, 1.07],
@@ -11,82 +13,295 @@ const tones = {
 };
 export function voiceProfile(id, storage = () => localStorage) {
   const seed = hash(id);
-  let tone = "auto";
+  let tone = "auto",
+    speaker = "auto";
   try {
     const value = storage().getItem(storageKey(id));
     if (Object.hasOwn(tones, value)) tone = value;
+    const saved = storage().getItem(speakerKey(id));
+    if (Object.hasOwn(speakers, saved)) speaker = saved;
   } catch {}
   const [pitch, rate] = tones[tone] ?? [
-    0.94 + (seed % 5) * 0.045,
-    0.94 + (seed % 4) * 0.035,
+    0.97 + (seed % 5) * 0.015,
+    0.97 + (seed % 4) * 0.02,
   ];
-  return { voiceKey: id, tone, seed, pitch, rate };
+  return { voiceKey: id, tone, speaker, seed, pitch, rate };
 }
 export function setTone(id, tone, storage = () => localStorage) {
   if (tone === "auto") storage().removeItem(storageKey(id));
   else if (Object.hasOwn(tones, tone)) storage().setItem(storageKey(id), tone);
   else throw new RangeError("Unknown voice tone");
 }
-// A local voice may read fixed cues only. Never speak workspace text.
-export function cues(reply) {
-  const button = document.getElementById("voice");
-  const synth = window.speechSynthesis;
-  let enabled = false,
-    utterance;
-  function stop() {
-    if (utterance) {
-      utterance = null;
-      synth.cancel();
-      reply(0);
+export function setSpeaker(id, speaker, storage = () => localStorage) {
+  if (speaker === "auto") storage().removeItem(speakerKey(id));
+  else if (Object.hasOwn(speakers, speaker))
+    storage().setItem(speakerKey(id), speaker);
+  else throw new RangeError("Unknown speaker");
+}
+export function delivery(agent, kind, lang = "zh", storage) {
+  const profile = voiceProfile(agent.id, storage);
+  const role = Object.hasOwn(speakers, agent.characterId)
+    ? agent.characterId
+    : "aki";
+  const id = profile.speaker === "auto" ? role : profile.speaker;
+  const cue = lineFor(id, kind, lang);
+  const [, , label, hint, pitch, rate] = speakers[id];
+  return {
+    ...cue,
+    id,
+    label,
+    hint,
+    gender: characters[id].gender,
+    pitch: pitch * profile.pitch * cue.pitch,
+    rate: rate * profile.rate * cue.rate,
+    speed: Math.max(
+      0.77,
+      Math.min(
+        1.38,
+        pitch * profile.pitch * cue.pitch * 0.76 +
+          rate * profile.rate * cue.rate * 0.24,
+      ),
+    ),
+    packRate: profile.rate * profile.pitch ** 0.45,
+    file: packFile(id, kind, lang),
+  };
+}
+export function localVoice(voices, cue) {
+  const options = voices
+    .filter(
+      (v) =>
+        v.localService &&
+        v.lang?.toLowerCase().split(/[-_]/)[0] === cue.locale.slice(0, 2),
+    )
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+  const preferred = options.find((v) => v.name?.startsWith(cue.hint));
+  if (preferred) return preferred;
+  const names =
+    cue.gender === "male"
+      ? /Eddy|Reed|Rocko|Daniel|David|Alex|Mark|Kangkang|Yunxi|男/i
+      : /Flo|Sandy|Shelley|Meijia|Tingting|Samantha|Zira|Huihui|Yaoyao|晓|女/i;
+  const matching = options.filter((v) => names.test(v.name));
+  const pool = matching.length ? matching : options;
+  return pool[Object.keys(speakers).indexOf(cue.id) % pool.length];
+}
+const $ = (id) => globalThis.document?.getElementById?.(id);
+export const speechLanguage = () =>
+  $("speechLanguage")?.value === "en" ? "en" : "zh";
+let pack = new Set();
+let online = false;
+export function availableSpeech(files, enabled) {
+  pack = new Set(files ?? []);
+  online = enabled === true;
+  const badge = $("speechReady");
+  if (badge) {
+    const label =
+      (pack.size ? "固定语音 " + pack.size + " 条 · " : "") +
+      (online
+        ? "Azure 已配置，自动模式将任务标题和新回复摘要发送至 Azure 合成。"
+        : "实时合成未启用，动态内容使用本机语音。");
+    if (badge.textContent !== label) badge.textContent = label;
+  }
+}
+export function responseText(agent, kind) {
+  return delivery(agent, kind, speechLanguage()).text;
+}
+
+// Keep one speaking channel across previews, gestures and conversation.
+// A slow load or error from a previous line must not interrupt a newer one.
+let current;
+export function stopLine(owner) {
+  if (!current || (owner && current.owner !== owner)) return;
+  const old = current;
+  current = undefined;
+  old.abort?.abort();
+  old.clip?.pause();
+  if (old.url) URL.revokeObjectURL(old.url);
+  if (old.line) window.speechSynthesis?.cancel();
+  old.end?.();
+}
+export function setSpeechVolume(level) {
+  if (current?.clip) current.clip.volume = level;
+  if (!level) stopLine();
+}
+export async function speakLine(
+  owner,
+  agent,
+  kind,
+  { fallback, start, end, detail, preview = false } = {},
+) {
+  stopLine();
+  if (!Object.hasOwn(lines, kind)) return;
+  const volume = Number($("reactionVolume")?.value ?? 100) / 100;
+  if (!volume) return;
+  const cue = delivery(agent, kind, speechLanguage());
+  const dynamic = detail && ["reply", "blocked", "done"].includes(kind);
+  if (dynamic) {
+    cue.text = speechText(
+      kind,
+      kind === "reply" ? detail.content : detail.title,
+      speechLanguage(),
+    );
+    if (!cue.text) return;
+  }
+  const mode = $("reactionSource")?.value ?? "auto";
+  const status = $("voiceStatus");
+  const job = (current = { owner, end });
+  const finish = () => {
+    if (current !== job) return;
+    current = undefined;
+    if (job.url) URL.revokeObjectURL(job.url);
+    end?.();
+  };
+  function note(source) {
+    if (!status || current !== job) return;
+    status.textContent =
+      characters[cue.id].name +
+      " · " +
+      source +
+      (preview ? "　" + cue.text : "");
+  }
+  async function audio(url, speed, source) {
+    const clip = (job.clip = new Audio(url));
+    clip.volume = volume;
+    clip.preservesPitch = false;
+    clip.playbackRate = speed;
+    clip.onended = finish;
+    try {
+      await clip.play();
+      if (current === job) {
+        note(source);
+        start?.();
+      }
+      return true;
+    } catch {
+      if (current !== job) return true;
+      job.clip = null;
+      return false;
     }
   }
-  function say(id, kind) {
+  if (
+    !dynamic &&
+    (mode === "azure" || (mode === "auto" && pack.has(cue.file)))
+  ) {
+    if (
+      await audio(
+        "/audio/azure/" + cue.file,
+        cue.packRate,
+        "Azure · " + cue.voice,
+      )
+    )
+      return;
+    if (current !== job) return;
+    if ($("soundStatus"))
+      $("soundStatus").textContent = "Azure 语音包缺少这句，已切回本机。";
+  }
+  if (mode === "auto" && online && !detail?.demo) {
+    const request = { speaker: cue.id, kind, lang: speechLanguage() };
+    if (dynamic) {
+      request.agentId = agent.id;
+      if (kind === "reply") request.receipt = detail.receipt;
+      else request.issueId = detail.id;
+    }
+    job.abort = new AbortController();
+    const timer = setTimeout(() => job.abort.abort(), 7500);
+    try {
+      const response = await fetch("/api/speech", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+        signal: job.abort.signal,
+      });
+      if (
+        response.ok &&
+        response.headers.get("content-type")?.startsWith("audio/")
+      ) {
+        const blob = await response.blob();
+        if (current !== job) return;
+        job.url = URL.createObjectURL(blob);
+        if (await audio(job.url, cue.packRate, "Azure 实时 · " + cue.voice))
+          return;
+      }
+    } catch {
+    } finally {
+      clearTimeout(timer);
+    }
+    if (current !== job) return;
+    if ($("soundStatus"))
+      $("soundStatus").textContent = "实时合成暂不可用，已切回本机。";
+  }
+  async function sample() {
+    if (current !== job) return;
+    if (fallback && (await audio(fallback, cue.speed, "内置音效"))) return;
+    if (
+      dynamic &&
+      pack.has(cue.file) &&
+      mode !== "system" &&
+      (await audio("/audio/azure/" + cue.file, cue.packRate, "固定提示"))
+    )
+      return;
+    note("暂无可用语音");
+    finish();
+  }
+  if (mode === "local" && fallback) return sample();
+  const synth = window.speechSynthesis;
+  const voice = localVoice(synth?.getVoices() ?? [], cue);
+  if (!voice) return sample();
+  const line = (job.line = new SpeechSynthesisUtterance(cue.text));
+  Object.assign(line, {
+    voice,
+    lang: voice.lang,
+    pitch: cue.pitch,
+    rate: cue.rate,
+    volume,
+  });
+  line.onstart = () => {
+    if (current === job) start?.();
+  };
+  line.onend = finish;
+  line.onerror = () => {
+    job.line = null;
+    void sample();
+  };
+  note("本机 · " + (voice.name ?? voice.lang));
+  try {
+    synth.speak(line);
+  } catch {
+    return sample();
+  }
+}
+
+export function cues(reply, lookup = (id) => ({ id })) {
+  const button = $("voice"),
+    toggle = $("dialogVoice");
+  const owner = {};
+  function stop() {
+    stopLine(owner);
+  }
+  function say(id, kind, detail) {
     stop();
     reply(1600, kind);
-    if (!enabled) return;
-    const voices = synth
-      .getVoices()
-      .filter((v) => v.localService && /^zh/i.test(v.lang));
-    if (!voices.length) {
-      enabled = false;
-      button.setAttribute("aria-pressed", "false");
-      document.getElementById("talkStatus").textContent = "暂无本机中文语音";
-      button.title = "重试开启语音";
-      button.setAttribute("aria-label", button.title);
-      return;
-    }
-    const { seed, pitch, rate } = voiceProfile(id);
-    const phrases = {
-      test: ["语音已开启。", "你好，语音已开启。"],
-      blocked: ["有件事想跟你确认。", "这里需要你的决定。"],
-      done: ["任务已经完成了。", "来看看这次的成果吧。"],
-      reply: ["我有新的回复。", "请看一下我的回复。"],
-    };
-    const line = new SpeechSynthesisUtterance(phrases[kind][seed % 2]);
-    line.voice = voices[seed % voices.length];
-    line.lang = line.voice.lang;
-    line.pitch = pitch;
-    line.rate = rate;
-    line.onstart = () => {
-      if (enabled && utterance === line) reply(3200, kind);
-    };
-    utterance = line;
-    line.onend = line.onerror = () => {
-      if (utterance === line) {
-        utterance = null;
-        reply(0);
-      }
-    };
-    synth.speak(line);
+    if (toggle?.checked === false) return;
+    return speakLine(owner, lookup(id) ?? { id }, kind, {
+      detail,
+      start: () => reply(3200, kind),
+      end: () => reply(0),
+    });
   }
-  button.hidden = !synth;
-  button.onclick = () => {
-    stop();
-    enabled = !enabled;
+  function sync() {
+    const enabled = toggle?.checked !== false;
+    if (!enabled) stop();
     button.setAttribute("aria-pressed", String(enabled));
     button.title = enabled ? "关闭语音" : "开启语音";
     button.setAttribute("aria-label", button.title);
-    if (enabled) say(document.getElementById("recipient").value, "test");
+  }
+  if (toggle) toggle.onchange = sync;
+  sync();
+  button.onclick = () => {
+    if (toggle) {
+      toggle.checked = !toggle.checked;
+      toggle.dispatchEvent(new Event("change"));
+    }
+    if (toggle?.checked !== false) say($("recipient").value, "test");
   };
   window.addEventListener("pagehide", stop);
   return { say, stop };

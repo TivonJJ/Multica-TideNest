@@ -1,3 +1,4 @@
+import { preferenceKey } from "./workspace.js";
 export function hash(text) {
   let n = 2166136261;
   for (const c of text) n = Math.imul(n ^ c.codePointAt(0), 16777619);
@@ -168,11 +169,11 @@ export function characterProfile(agent) {
 // Keep a session copy for browsers where local storage is unavailable.
 export function characterRegistry(storage = () => localStorage) {
   const assigned = new Map();
-  const key = (a) => "atm.character.v1." + a.id;
+  const key = (a) => preferenceKey("atm.character.v1.",a.id);
   function assign(a, id, save = true) {
     if (!Object.hasOwn(characters, id))
       throw new RangeError("Unknown character");
-    assigned.set(a.id, id);
+    assigned.set(key(a), id);
     a.characterId = id;
     if (save && !a.trial)
       try {
@@ -184,17 +185,17 @@ export function characterRegistry(storage = () => localStorage) {
   function bind(roster) {
     const usage = new Map(ids.map((id) => [id, 0]));
     for (const a of roster) {
-      if (!assigned.has(a.id) && !a.trial) {
+      if (!assigned.has(key(a)) && !a.trial) {
         try {
           const saved = storage().getItem(key(a));
-          if (usage.has(saved)) assigned.set(a.id, saved);
+          if (usage.has(saved)) assigned.set(key(a), saved);
         } catch {}
       }
-      const id = assigned.get(a.id);
+      const id = assigned.get(key(a));
       if (id) usage.set(id, usage.get(id) + 1);
     }
     for (const a of roster) {
-      if (!assigned.has(a.id)) {
+      if (!assigned.has(key(a))) {
         const min = Math.min(...usage.values());
         // Prefer the same starting slot as the previous six-model roster.
         let i = hash(a.id) % 6;
@@ -203,7 +204,7 @@ export function characterRegistry(storage = () => localStorage) {
         assign(a, selected);
         usage.set(selected, min + 1);
       }
-      a.characterId = assigned.get(a.id);
+      a.characterId = assigned.get(key(a));
     }
   }
   bind.assign = assign;

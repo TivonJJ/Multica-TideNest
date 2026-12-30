@@ -277,10 +277,10 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.click("#audio-settings");
     await tab("radio");
     assert.equal(await p.inputValue("#station"), "cove");
-    assert.equal(await p.getAttribute("#listen", "aria-pressed"), "false");
+    assert.equal(await p.getAttribute("#listen", "aria-pressed"), "true");
     assert.deepEqual(errors, []);
     console.log(
-      "看板、日程图表筛选、设置跨页、放大、I / M、默认静音、手机布局和只读检查通过",
+      "看板、日程图表筛选、设置跨页、放大、I / M、默认开启声音、手机布局和只读检查通过",
     );
   } finally {
     await browser.close();

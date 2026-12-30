@@ -1,3 +1,4 @@
+import { soundOn, saveSound, onAudioGesture } from "./audio-settings.js";
 import { radio, tone } from "./radio.js";
 import { monitor, names, quiet } from "./events.js";
 const $ = (id) => document.getElementById(id);
@@ -6,7 +7,7 @@ export function alerts() {
     read = monitor(),
     muted = new Set();
   let audio,
-    enabled = false,
+    enabled = soundOn("chimes"),
     groupUntil = 0,
     successUntil = 0,
     hide,
@@ -26,14 +27,21 @@ export function alerts() {
     toggle.textContent = "开启提示音";
     toggle.setAttribute("aria-pressed", "false");
   }
+  function showEnabled() {
+    button.dataset.sound = "on";
+    toggle.textContent = "关闭提示音";
+    toggle.setAttribute("aria-pressed", "true");
+  }
+  if (enabled) showEnabled();
+  else disable();
+  onAudioGesture(() => { if (enabled) enable(); });
   async function enable() {
+    enabled = true;
+    showEnabled();
     try {
       audio ??= new AudioContext();
       await audio.resume();
-      enabled = true;
-      button.dataset.sound = "on";
-      toggle.textContent = "关闭提示音";
-      toggle.setAttribute("aria-pressed", "true");
+      if (!enabled) return;
       $("audio-message").textContent = "已启用，切换窗口后仍可接收提示音。";
     } catch {
       disable();
@@ -41,7 +49,7 @@ export function alerts() {
     }
   }
   function play(kind) {
-    if (!enabled || audio.state !== "running") return;
+    if (!enabled || audio?.state !== "running") return;
     const level = Number($("volume").value) / 100;
     if (!level) return;
     stop();
@@ -49,7 +57,13 @@ export function alerts() {
     tone(audio, kind, level, playing);
   }
 
+  window.addEventListener("storage", e => {
+    if (e.key !== "atm.sound.chimes" && e.key !== null) return;
+    if (!soundOn("chimes")) disable();
+    else if (!enabled) enable();
+  });
   toggle.onclick = async () => {
+    saveSound("chimes", !enabled);
     if (enabled) {
       disable();
       $("audio-message").textContent = "已静音，文字提示保持开启。";

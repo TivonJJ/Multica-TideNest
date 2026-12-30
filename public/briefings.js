@@ -217,6 +217,7 @@ export function briefings({
         : item.status === "failure"
           ? "failure"
           : "success",
+      item,
     );
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => (toast.hidden = true), 6500);

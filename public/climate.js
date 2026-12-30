@@ -177,10 +177,11 @@ export function climate({ scene, sky, sea, sun, fill, hemi, palms }) {
 }
 
 // Filtered noise, entirely local. No audio context until the user opts in.
+import { onAudioGesture } from "./audio-settings.js";
 function rainSound() {
   let ctx, gain, filter;
   return (on, storm, enable = false) => {
-    if (enable && !ctx) {
+    if (enable && on && !ctx && window.AudioContext) {
       ctx = new AudioContext();
       gain = ctx.createGain();
       gain.gain.value = 0;
@@ -210,8 +211,9 @@ export function skyControls(getModel, redraw) {
     weather = $("weather"),
     sound = $("rainSound"),
     sync = rainSound();
-  let active = false;
-  function update(event) {
+  let active = false, unlocked = false;
+  onAudioGesture(() => { unlocked = true; update(); });
+  function update() {
     const day =
       time.value === "auto" ? period(new Date().getHours()) : time.value;
     const model = getModel();
@@ -223,7 +225,7 @@ export function skyControls(getModel, redraw) {
     sync(
       active && sound.checked && weather.value !== "clear",
       model?.storm,
-      event?.target === sound && sound.checked,
+      unlocked && sound.checked,
     );
     redraw();
   }

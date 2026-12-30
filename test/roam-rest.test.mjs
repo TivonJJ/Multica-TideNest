@@ -221,15 +221,20 @@ test("失焦和隐藏标签页保留语音与回应，离开页面时再停止",
     player = reactionPlayer($);
   doc.hasFocus = () => true;
   nodes.voice.onclick();
+  win.dispatchEvent(new Event("blur"));
+  doc.hidden = true;
+  doc.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(canceled, 0);
+  // A new reaction takes over the shared voice channel.
   await player("surprise", { id: "a", characterId: "lan" }, "hug");
   doc.hasFocus = () => false;
   doc.hidden = true;
   win.dispatchEvent(new Event("blur"));
   doc.dispatchEvent(new Event("visibilitychange"));
-  assert.deepEqual([said, played, canceled, paused], [1, 1, 0, 0]);
+  assert.deepEqual([said, played, canceled, paused], [1, 1, 1, 0]);
   voice.say("a", "blocked");
   await player("happy", { id: "a", characterId: "lan" }, "cheer");
-  assert.deepEqual([said, played, canceled, paused], [2, 2, 1, 1]);
+  assert.deepEqual([said, played, canceled, paused], [2, 2, 2, 1]);
   win.dispatchEvent(new Event("pagehide"));
   assert.deepEqual([canceled, paused], [2, 2]);
 });

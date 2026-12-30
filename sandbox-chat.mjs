@@ -287,6 +287,9 @@ export function conversationService(workspace, api, read, create) {
           : receipt.message &&
             rows.findLast((row) => row.role === "user")?.id ===
               receipt.message);
+      if (receipt) {
+        receipt.excerpt = matches ? messages.at(-1).content.slice(0,600) : null;
+      }
       return {
         active: true,
         messages,
@@ -348,6 +351,7 @@ export function conversationService(workspace, api, read, create) {
       receipts.set(id, {
         sid,
         key,
+        expires: Date.now() + 15 * 60000,
         task: result.task_id,
         message: result.message_id,
       });
@@ -356,7 +360,7 @@ export function conversationService(workspace, api, read, create) {
       sending.delete(id);
     }
   }
-  return async (req, res, snapshot) => {
+  const handler = async (req, res, snapshot) => {
     const send = (code, data = {}) =>
       res
         .writeHead(code, {
@@ -392,4 +396,10 @@ export function conversationService(workspace, api, read, create) {
       return send(502);
     }
   };
+  handler.speechReply = (id, key) => {
+    const receipt = receipts.get(id);
+    if (receipt && receipt.key === key && receipt.sid === sessions.get(id) && receipt.expires > Date.now())
+      return receipt.excerpt;
+  };
+  return handler;
 }

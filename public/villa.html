@@ -270,7 +270,7 @@
             <select id="characterPreset"></select>
           </div>
           <div class="row" id="toneRow">
-            <label for="memberTone">本机语气</label>
+            <label for="memberTone">语气</label>
             <select id="memberTone">
               <option value="auto">随成员分配</option>
               <option value="soft">轻柔</option>
@@ -278,6 +278,11 @@
               <option value="calm">从容</option>
               <option value="low">低沉</option>
             </select>
+          </div>
+          <div class="row" id="speakerRow">
+            <label for="memberSpeaker">音色</label>
+            <select id="memberSpeaker"><option value="auto">跟随角色</option></select>
+            <button type="button" id="previewSpeaker">试听</button>
           </div>
           <small id="identityHint" role="status"></small>
         </section>
@@ -451,9 +456,9 @@
         </button>
         <button
           id="voice"
-          aria-pressed="false"
-          aria-label="开启语音"
-          title="开启语音"
+          aria-pressed="true"
+          aria-label="关闭语音"
+          title="关闭语音"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6M19 6q6 6 0 12" />
@@ -596,6 +601,15 @@
             </select>
             <button type="button" id="tryFx">试听动作</button>
           </div>
+          <label
+            ><input id="chimes" type="checkbox" />提示音<input
+              aria-label="提示音量" id="ringVolume" type="range" value="35"
+          /></label>
+        </fieldset>
+        <fieldset>
+          <legend>角色声音</legend>
+          <label><input id="dialogVoice" type="checkbox" />对话朗读</label>
+          <label><input id="taskVoice" type="checkbox" />任务阻塞与完成播报</label>
           <label><input id="reactions" type="checkbox" />角色回应<input
               aria-label="角色回应音量"
               id="reactionVolume"
@@ -604,18 +618,24 @@
           /></label>
           <div>
             <select id="reactionSource" aria-label="角色回应来源">
-              <option value="local">内置回应</option>
-              <option value="azure">Azure 本地语音包</option>
+              <option value="auto">自动 · 语音包与实时合成</option>
+              <option value="local">内置音效</option>
+              <option value="system">本机语音</option>
+              <option value="azure">仅语音包与本机</option>
             </select>
             <button type="button" id="tryReaction">试听回应</button>
           </div>
-          <label
-            ><input id="chimes" type="checkbox" />提示音<input
-              aria-label="提示音量"
-              id="ringVolume"
-              type="range"
-              value="35"
-          /></label>
+          <label>语音语言<select id="speechLanguage">
+            <option value="zh">普通话</option><option value="en">English</option>
+          </select></label>
+          <label>试听情境<select id="reactionKind">
+            <option value="hug">抱起 · 惊讶</option><option value="wave">招手 · 问候</option>
+            <option value="cheer">鼓励 · 开心</option><option value="stroke">抚摸 · 害羞</option>
+            <option value="slap">受伤 · 难过</option><option value="blocked">阻塞 · 求助</option>
+            <option value="done">完成 · 报喜</option>
+          </select></label>
+          <small id="speechReady"></small>
+          <small id="voiceStatus" role="status"></small>
         </fieldset>
         <small id="soundStatus" role="status"
           >提示音与消息同步，播报时音乐会短暂降低。</small

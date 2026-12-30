@@ -104,6 +104,7 @@ const path = require("node:path");
     await p.click("button[data-view=house]");
     await p.click("#walk");
     await p.evaluate(() => {
+      document.querySelector("#reactionSource").value = "local";
       document.querySelector("#effects").checked = true;
       document.querySelector("#reactions").checked = true;
     });
@@ -143,7 +144,7 @@ const path = require("node:path");
     await p.keyboard.press("ArrowRight");
     await p.keyboard.up("e");
     await p.waitForSelector("#reply:visible");
-    assert.match(await p.innerText("#reply"), /林.*嗨/);
+    assert.match(await p.innerText("#reply"), vrm ? /林.*脚步声/ : /林.*嗨/);
     await p.waitForSelector("#greet:visible");
     await p.keyboard.press("Tab");
     await p.waitForFunction(() => !document.pointerLockElement);
@@ -212,7 +213,8 @@ const path = require("node:path");
     await p.hover("[data-gesture=cheer]");
     await shot("wheel");
     await p.keyboard.up("e");
-    await p.waitForSelector('#reply:text("谢谢鼓励")');
+    await p.waitForSelector("#reply:visible");
+    assert.match(await p.innerText("#reply"),vrm ? /尾巴/ : /继续往前/);
     await p.waitForSelector("#reply", { state: "hidden" });
     for (const kind of ["wave", "shake", "cheer", "slap", "scold", "slam"]) {
       await p.click("#greet");

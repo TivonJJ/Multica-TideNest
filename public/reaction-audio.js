@@ -1,24 +1,8 @@
-import { voiceProfile } from "./voice.js";
-import { characters } from "./characters.js";
-
-// Only these fixed, non-workspace lines are eligible for offline synthesis.
-export const phrases = Object.freeze({
-  hug: "呀！",
-  carry: "哇！",
-  cheer: "谢谢你！",
-  wave: "嗨！",
-  shake: "你好呀！",
-});
-export const voices = Object.freeze({
-  rui: "Xiaoyi",
-  mei: "Xiaomeng",
-  lan: "Yunxi",
-  cha: "Xiaozhen",
-  yuki: "Xiaohan",
-  aki: "Xiaoxiao",
-  jin: "Xiaorui",
-  heng: "Yunjian",
-});
+import { delivery, speakLine, stopLine, setSpeechVolume } from "./voice.js";
+import { speakers } from "./voice-lines.js";
+export const voices = Object.fromEntries(
+  Object.entries(speakers).map(([id, [voice]]) => [id, voice]),
+);
 
 // Use animation time so interrupted actions can't leave delayed cues behind.
 const cues = {
@@ -39,7 +23,8 @@ const cues = {
   shake: [[0.55, "happy"]],
   cheer: [[0.4, "happy"]],
   slap: [[0.47, "surprise"]],
-  slam: [[0.62, "surprise"]],
+  scold: [[0.45, "surprise"]],
+  slam: [[2.18, "surprise"]],
 };
 export function actionSound(kind, agent, play) {
   const track = cues[kind] ?? [];
@@ -54,57 +39,28 @@ export function actionSound(kind, agent, play) {
 }
 
 export function reactionClip(name, agent, kind) {
-  const id = Object.hasOwn(voices, agent.characterId)
-    ? agent.characterId
-    : "aki";
-  const male = characters[id].gender === "male";
-  const profile = voiceProfile(agent.id);
+  const cue = delivery(agent, kind);
+  const male = cue.gender === "male";
   const sample = name === "shy" && male ? "happy" : name;
   return {
     local: "/audio/reactions/" + sample + (male ? "-m" : "-f") + ".mp3",
-    azure: Object.hasOwn(phrases, kind)
-      ? "/audio/azure/" + id + "-" + kind + ".mp3"
-      : null,
-    speed: Math.min(
-      1.2,
-      Math.max(0.84, profile.pitch * 0.72 + profile.rate * 0.28),
-    ),
+    azure: "/audio/azure/" + cue.file,
+    speed: cue.speed,
   };
 }
 
 export function reactionPlayer($) {
-  let active;
-  const volume = () => Number($("reactionVolume").value) / 100;
-  function stop() {
-    active?.pause();
-    active = undefined;
-  }
-  async function play(name, agent, kind, preview = false) {
+  const owner = {};
+  function play(name, agent, kind, preview = false) {
     if (!preview && !$("reactions").checked) return;
-    if (!volume()) return;
-    stop();
-    const { local, azure, speed } = reactionClip(name, agent, kind);
-    const usePack = $("reactionSource").value === "azure" && azure;
-    const clip = (active = new Audio(usePack || local));
-    clip.volume = volume();
-    clip.preservesPitch = false;
-    clip.playbackRate = speed;
-    try {
-      await clip.play();
-    } catch {
-      if (active !== clip || !usePack) return;
-      $("soundStatus").textContent =
-        "未找到 Azure 本地语音包，已使用内置回应。";
-      clip.src = local;
-      clip.playbackRate = speed;
-      await clip.play().catch(() => {});
-    }
+    const { local } = reactionClip(name, agent, kind);
+    return speakLine(owner, agent, kind, { fallback: local, preview });
   }
-  $("reactions").onchange = stop;
-  $("reactionSource").onchange = stop;
-  $("reactionVolume").oninput = () => {
-    if (active) active.volume = volume();
-  };
-  window.addEventListener("pagehide", stop);
+  $("reactions").onchange = () => stopLine(owner);
+  $("reactionSource").onchange = () => stopLine();
+  if ($("speechLanguage")) $("speechLanguage").onchange = () => stopLine();
+  $("reactionVolume").oninput = () =>
+    setSpeechVolume(Number($("reactionVolume").value) / 100);
+  window.addEventListener("pagehide", () => stopLine(owner));
   return play;
 }

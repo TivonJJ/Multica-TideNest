@@ -33,7 +33,7 @@ const path = require("node:path");
       HTMLMediaElement.prototype.play = async function () {
         await play.call(this);
         window.played.push(this.src.split("/").pop());
-        if (this.loop) window.song = this;
+        if (this.loop && /\/(latte|cove)\.mp3$/.test(this.src)) window.song = this;
       };
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function (...a) {
@@ -103,16 +103,17 @@ const path = require("node:path");
     };
     await p.keyboard.press("m");
     await p.waitForSelector("#mix[open]");
-    await p.click("#listen");
+    assert.equal(await p.getAttribute("#listen", "aria-pressed"), "true");
     await p.waitForFunction(() => window.played.includes("latte.mp3"));
     await p.click("[data-record=cove]");
     await p.waitForFunction(() => window.played.includes("cove.mp3"));
     await p.click('button[data-section="audio"]');
+    await p.selectOption("#reactionSource","local");
     await p.click("#tryReaction");
     await p.waitForFunction(() =>
       window.played.some((name) => /^surprise-[fm]\.mp3$/.test(name)),
     );
-    assert.equal(await p.isChecked("#reactions"), false);
+    assert.equal(await p.isChecked("#reactions"), true);
     await p.check("#reactions");
     for (const id of ["swim", "reel", "peck"]) {
       await p.selectOption("#audition", id);

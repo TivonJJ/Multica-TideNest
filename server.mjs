@@ -7,11 +7,14 @@
 // atual de cada agente. Histórico e ações ficam em actions.mjs, atrás de
 // login. Instruções, env, MCP e skills nunca saem do servidor.
 
+import { speechService } from "./speech-service.mjs";
 import { sandboxChat } from "./sandbox-chat.mjs";
 import { sandboxCast, wardrobeStore, savePortrait } from "./sandbox-cast.mjs";
 import { sandboxId, reader, records, issuePages, taskPages, redact } from "./readonly.mjs";
 import { createServer } from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { speakers, lines, packFile } from "./public/voice-lines.js";
+import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createActions, hashPassword } from "./actions.mjs";
@@ -45,6 +48,18 @@ if (sandbox) {
     throw Error("沙盒工作区不匹配");
 }
 const PUBLIC_DIR = fileURLToPath(new URL("./public/", import.meta.url));
+// Only expose a non-secret display alias and a preference namespace, never CLI settings.
+const workspaceId = process.env.MULTICA_WORKSPACE_ID;
+const binding = DEMO ? null : {
+  label: sandbox ? "atm-sandbox" : process.env.ATM_WORKSPACE_LABEL?.slice(0, 64) || (workspaceId ? "已绑定工作区" : "Multica 默认工作区"),
+  scope: createHash("sha256").update(JSON.stringify([process.env.MULTICA_PROFILE || "", workspaceId || "default"])).digest("hex").slice(0, 20),
+};
+const knownFiles = new Set(Object.keys(speakers).flatMap(id =>
+  Object.keys(lines).flatMap(kind => ["zh","en"].map(lang => packFile(id,kind,lang)))));
+async function speechPack() {
+  const files = await readdir(join(PUBLIC_DIR,"audio/azure")).catch(() => []);
+  return files.filter(file => knownFiles.has(file)).sort();
+}
 // Marca configurável: cada instalação define nome e logo (BRAND_NAME, BRAND_LOGO).
 const BRAND_NAME = process.env.BRAND_NAME ?? "";
 const BRAND_LOGO = process.env.BRAND_LOGO ?? "";
@@ -109,6 +124,7 @@ const acks = {
 const multica = demoCli ?? (sandbox ? reader() : reader({ ...process.env, MULTICA_BIN: process.env.MULTICA_BIN || "multica" }));
 
 const conversations = sandbox && process.env.ATM_CHAT === "1" ? await sandboxChat(process.env, multica) : null;
+const speech = speechService(HOST, conversations);
 
 // "Claude (Studio-Mac)" → "Studio-Mac"
 function machineOf(runtime) {
@@ -370,6 +386,9 @@ async function buildSnapshot() {
     updatedAt: observedAt,
     demo: DEMO,
     sandbox,
+    binding,
+    voiceFiles: await speechPack(),
+    speechReady: await speech.ready(),
     meetings: meetings.active().map(m => ({ ...m, title: redact(m.title), identifier: redact(m.identifier) })),
     partial: !DEMO || [blockedRaw, reviewRaw, doneRaw].some(page => page.partial),
     todos: todoRaw?.issues.map(({id, identifier, title, agentId})=>({id, identifier, title, agentId})) ?? null,
@@ -580,6 +599,12 @@ createServer(async (req, res) => {
   // Nada deste site deve aparecer em buscadores.
   res.setHeader("X-Robots-Tag", ROBOTS);
   const session = ["/api/login", "/api/logout"].includes(url.pathname);
+  if (req.method === "POST" && url.pathname === "/api/speech") {
+    if (handleActions.enabled && !handleActions.sessionOk(req)) return res.writeHead(401).end();
+    try { await speech.handle(req, res, officeBody()); }
+    catch { if (!res.headersSent) res.writeHead(400).end(); }
+    return;
+  }
   if (conversations && req.method === "POST" && url.pathname === "/api/sandbox-chat") {
     if (!handleActions.sessionOk(req)) return res.writeHead(401).end();
     try { await conversations(req, res, officeBody()); }

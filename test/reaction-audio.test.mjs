@@ -47,7 +47,9 @@ test("Azure 只合成白名单短句，不向服务发送工作区内容", async
       "https://eastasia.tts.speech.microsoft.com/cognitiveservices/v1",
     );
     assert.equal(opts.redirect, "error");
-    assert.match(opts.body, /zh-CN-XiaohanNeural">呀！/);
+    assert.match(opts.body, /zh-CN-XiaohanNeural"/);
+    assert.match(opts.body, /style="embarrassed"/);
+    assert.match(opts.body, /小心，别压到尾巴/);
     assert.ok(!opts.body.includes(env.AZURE_SPEECH_KEY));
     return new Response("ID3" + "0".repeat(512), {
       headers: { "Content-Type": "audio/mpeg" },
@@ -94,7 +96,7 @@ test("未启用时保持安静，Azure 文件缺失时退回本地回应，音�
       this.paused = true;
     }
   }
-  const dom = { addEventListener() {}, hasFocus: () => true };
+  const dom = { getElementById:id=>fields[id], addEventListener() {}, hasFocus: () => true };
   for (const [key, value] of Object.entries({
     window: dom,
     document: dom,

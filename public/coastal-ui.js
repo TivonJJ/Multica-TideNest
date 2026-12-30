@@ -1,3 +1,4 @@
+import { bindSound } from "./audio-settings.js";
 import { nameDisplay } from "./name-display.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
@@ -69,6 +70,7 @@ function preferences() {
     fxVolume: "fx",
     reactionVolume: "reactionVolume",
     reactionSource: "reactionSource",
+    speechLanguage: "speechLanguage",
     ringVolume: "ring",
     volume: "ring",
     zone: "zone",
@@ -109,6 +111,7 @@ function preferences() {
 }
 
 export function settings(villa) {
+  if (villa) for (const id of ["effects", "ambience", "rainSound", "chimes", "reactions", "dialogVoice", "taskVoice"]) bindSound($(id));
   const links = document.querySelectorAll(".homeLinks :is(a,button)");
   const symbolsByPage = ["house", "board", "calendar", "shirt"];
   links.forEach((link, i) =>
@@ -146,6 +149,9 @@ export function settings(villa) {
     <p>八位角色各有 Q 版和二次元造型，按成员固定在本机。漫游、对话和新通知跟随画风。Q 版自定义装扮会保留。</p>
     <a href="/villa.html?view=team&amp;try=rui">在形象工作室看合影 ↗</a>
   </fieldset>`;
+  const binding = document.createElement("fieldset");
+  binding.innerHTML = '<legend>Multica 工作区</legend><strong id="workspaceStatus">正在读取绑定…</strong><p>由当前服务绑定。角色和音色偏好保存在本机。</p>';
+  characters.append(binding);
   content.append(sky, characters, audio, radio);
   form.append(tabs, content);
   const panels = { sky, characters, audio, radio };
@@ -178,7 +184,7 @@ export function settings(villa) {
   }
   const note = document.createElement("small");
   note.className = "settingNote";
-  note.textContent = "声音需手动开启，切换窗口后继续播放。";
+  note.textContent = "首次点击或按键后播放。声音开关保存在本机。";
   content.append(note);
   const open = (id) => {
     choose(id);

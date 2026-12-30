@@ -1,3 +1,4 @@
+import { workspaceStatus } from "./workspace.js";
 import { alerts } from "./alerts.js";
 import { teamCharts, planCharts } from "./team-charts.js";
 import { settings, glyph } from "./coastal-ui.js";
@@ -436,6 +437,7 @@ function indexSnapshot() {
 }
 function render(route = false, events = []) {
   if (!data) return;
+  workspaceStatus(data);
   indexSnapshot();
   const v = tab(),
     scene = v === "3d",

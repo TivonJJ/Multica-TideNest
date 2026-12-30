@@ -1,3 +1,4 @@
+import { responseText } from "./voice.js";
 import { affection } from "./affection.js";
 import { actionSound } from "./reaction-audio.js";
 import { reach, resetHands } from "./arm-contact.js";
@@ -35,6 +36,7 @@ export function carryRig(parent, play, castPool) {
         stand: v.motion.stand,
       },
       response: affection(agent.characterId),
+      line: responseText(agent,kind),
       id: agent.id,
       name: agent.name,
       guest,
@@ -360,7 +362,7 @@ export function carryRig(parent, play, castPool) {
         return (
           held.name +
           " · " +
-          (held.age < 3 ? held.response.hug : "抱着走 · R 放下") +
+          (held.age < 3 ? held.line : "抱着走 · R 放下") +
           (nearestPool(p) ? " · F 抛进泳池" : "")
         );
       if (held.flight)

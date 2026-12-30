@@ -90,7 +90,7 @@ const path = require("node:path");
     assert.equal(await p.evaluate(() => window.protected()), 3);
     await p.mouse.click(640, 430);
     await p.waitForSelector("#radio:visible", { timeout: 4000 });
-    await p.click("#listen");
+    assert.equal(await p.getAttribute("#listen", "aria-pressed"), "true");
     await p.waitForFunction(() => window.record(), null, { timeout: 6000 });
     await shot("select");
     await p.click("#closeMix");

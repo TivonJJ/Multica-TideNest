@@ -28,6 +28,7 @@ export function walkControls({
   house,
   actors,
   visitorStyle,
+  voiceAgent,
   selected,
   social,
   enter,
@@ -35,10 +36,7 @@ export function walkControls({
 }) {
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const audio = villaAudio(
-    onPlayback,
-    () => actors().find((v) => v.agent.id === selected()?.id)?.agent,
-  );
+  const audio = villaAudio(onPlayback, voiceAgent);
   const body = visitorBody(scene, house, camera, audio.effect, castPool);
   const carry = body.carry;
   let darts;

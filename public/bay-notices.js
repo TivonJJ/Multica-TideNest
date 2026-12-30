@@ -80,7 +80,7 @@ export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
       " · " +
       (item.done ? "任务完成" : names[item.kind]);
     portrait(card, item);
-    audio.notify(item.kind);
+    audio.notify(item.kind, item);
   }
   function simulate() {
     if (!demo || !panel.hidden) return;

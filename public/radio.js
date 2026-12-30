@@ -1,3 +1,5 @@
+import { soundOn, saveSound, onAudioGesture } from "./audio-settings.js";
+import { speakLine, stopLine } from "./voice.js";
 import { reactionPlayer } from "./reaction-audio.js";
 
 export function tone(audio, kind, level, playing) {
@@ -74,7 +76,8 @@ export function radio(onPlayback) {
   for (const event of ["pause", "waiting", "emptied", "error"])
     track.addEventListener(event, () => display(null));
   track.loop = true;
-  let enabled = false,
+  let enabled = soundOn("music"),
+    unlocked = false,
     ducked = false,
     timer,
     version = 0;
@@ -91,6 +94,7 @@ export function radio(onPlayback) {
     if ($("studioMix")) $("studioMix").dataset.playing = String(enabled);
     $("radioState").textContent = "";
     if (!enabled) return track.pause();
+    if (!unlocked) return;
     const url = "/audio/" + $("station").value + ".mp3";
     if (track.getAttribute("src") !== url) track.src = url;
     try {
@@ -102,8 +106,14 @@ export function radio(onPlayback) {
       $("radioState").textContent = "音乐暂时无法播放，其他声音不受影响。";
     }
   }
+  update();
+  onAudioGesture((e) => {
+    unlocked = true;
+    if (enabled && e.target !== btn) update();
+  });
   btn.onclick = () => {
     enabled = !enabled;
+    saveSound("music", enabled);
     update();
   };
   $("station").onchange = update;
@@ -175,17 +185,31 @@ function seaBreeze() {
 
 export function villaAudio(onPlayback, selected) {
   const react = reactionPlayer($);
-  $("tryReaction").onclick = () =>
+  const reports = {};
+  $("taskVoice").onchange = () => stopLine(reports);
+  window.addEventListener("pagehide", () => stopLine(reports));
+  $("tryReaction").onclick = () => {
+    const kind = $("reactionKind").value;
+    const sound =
+      kind === "stroke"
+        ? "shy"
+        : ["wave", "cheer", "done"].includes(kind)
+          ? "happy"
+          : "surprise";
     react(
-      "surprise",
+      sound,
       selected?.() ?? { id: "preview", characterId: "aki" },
-      "hug",
+      kind,
       true,
     );
+  };
   const station = radio(onPlayback),
     playing = new Set(),
     fx = new Map();
   let context;
+  onAudioGesture(() => {
+    if ($("chimes").checked) $("chimes").onchange();
+  });
   $("chimes").onchange = async () => {
     if (!$("chimes").checked) {
       for (const node of playing) node.stop();
@@ -259,15 +283,24 @@ export function villaAudio(onPlayback, selected) {
       if (agent) return react(name, agent, kind);
       if ($("effects").checked) playEffect(name);
     },
-    notify(kind) {
+    notify(kind, item) {
       const level = Number($("ringVolume").value) / 100;
-      if (!$("chimes").checked || context?.state !== "running" || !level)
-        return;
+      const status = item?.status ?? (item?.done ? "done" : item?.kind);
+      const agent = item?.agentId && selected?.(item.agentId);
+      const speak = () =>
+        agent &&
+        ["blocked", "done"].includes(status) &&
+        $("taskVoice").checked &&
+        !$("talk")?.open;
+      const ring = () =>
+        $("chimes").checked && context?.state === "running" && level;
+      if (!ring() && !speak()) return;
       const now = performance.now();
       function play() {
-        if (performance.now() - now > 500 || !$("chimes").checked) return;
+        if (performance.now() - now > 500) return;
         station.duck();
-        tone(context, kind, level, playing);
+        if (ring()) tone(context, kind, level, playing);
+        if (speak()) void speakLine(reports, agent, status, { detail: item });
       }
       if (navigator.locks)
         navigator.locks

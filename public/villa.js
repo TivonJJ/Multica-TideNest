@@ -1,4 +1,6 @@
-import { voiceProfile, setTone } from "./voice.js";
+import { voiceProfile, setTone, setSpeaker, availableSpeech, speakLine, stopLine } from "./voice.js";
+import { speakers } from "./voice-lines.js";
+import { workspaceStatus, preferenceKey } from "./workspace.js";
 import {
   characters,
   characterRegistry,
@@ -415,7 +417,7 @@ const reports = briefings({
   plan,
   open: talk.open,
   available,
-  ping: (kind) => walk.notify(kind),
+  ping: (kind, item) => walk.notify(kind, item),
   locate(item) {
     const member = agents.find((a) => a.id === item.agentId);
     if (!member || !available()) return false;
@@ -487,6 +489,7 @@ const walk = walkControls({
   house,
   actors: () => actors,
   visitorStyle,
+  voiceAgent: (id) => id ? roster().find(a => a.id === id) : active,
   social,
   selected() {
     const index = actors.findIndex((v) => v.agent === active);
@@ -1087,7 +1090,10 @@ function syncIdentity() {
   $("characterPreset").disabled = busy || dirty || active === visitorProfile;
   $("characterPreset").value = active.characterId;
   $("toneRow").hidden = active === visitorProfile || active.trial;
-  $("memberTone").value = voiceProfile(active.id).tone;
+  $("speakerRow").hidden = $("toneRow").hidden;
+  const profile = voiceProfile(active.id);
+  $("memberTone").value = profile.tone;
+  $("memberSpeaker").value = profile.speaker;
   $("identityHint").textContent =
     dirty && characterMode.value === "vrm"
       ? "Q 版装扮尚未保存，请在系统设置切回 Q 版继续编辑。"
@@ -1100,6 +1106,7 @@ function syncIdentity() {
             : "角色和语气自动保存在本机。Q 版优先使用已保存的装扮。";
 }
 for (const [id, c] of Object.entries(characters)) {
+  $("memberSpeaker").add(new Option(c.name + " · " + speakers[id][2], id));
   $("characterPreset").add(
     new Option(c.name + " · " + (c.gender === "female" ? "女" : "男"), id),
   );
@@ -1113,12 +1120,30 @@ $("characterPreset").onchange = () => {
 $("memberTone").onchange = () => {
   try {
     setTone(active.id, $("memberTone").value);
-    $("identityHint").textContent = "已保存。在对话里打开语音可听本机提示。";
+    $("identityHint").textContent = "语气已保存，点试听查看效果。";
   } catch {
     $("memberTone").value = voiceProfile(active.id).tone;
     $("identityHint").textContent = "本机存储不可用，语气未保存";
   }
 };
+$("memberSpeaker").onchange = () => {
+  if (!active || active.trial || active === visitorProfile) return;
+  stopLine();
+  try {
+    setSpeaker(active.id, $("memberSpeaker").value);
+    $("identityHint").textContent = "音色已保存，两种画风共用。";
+  } catch {
+    $("memberSpeaker").value = voiceProfile(active.id).speaker;
+    $("identityHint").textContent = "本机存储不可用，音色未保存。";
+  }
+};
+$("previewSpeaker").onclick = async () => {
+  if (!active) return;
+  $("voiceStatus").textContent = "";
+  await speakLine("preview", active, "wave", {preview:true});
+  $("identityHint").textContent = $("voiceStatus").textContent || "请检查角色音量。";
+};
+$("mix").addEventListener("close", () => stopLine("preview"));
 function controls() {
   syncIdentity();
   renderDirectory();
@@ -1282,7 +1307,7 @@ window.addEventListener("storage", (e) => {
     e.key?.startsWith("atm.character.v1.") &&
     Object.hasOwn(characters, e.newValue)
   ) {
-    const agent = roster().find((a) => "atm.character.v1." + a.id === e.key);
+    const agent = roster().find((a) => preferenceKey("atm.character.v1.",a.id) === e.key);
     if (agent) {
       bindCharacters.assign(agent, e.newValue, false);
       if (!dirty && active === agent) select(active);
@@ -1312,6 +1337,8 @@ events.onerror = () => {
 };
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
+  workspaceStatus(data);
+  availableSpeech(data.voiceFiles, data.speechReady);
   memberSnapshot = data;
   const resetReports = !connected || stale;
   meetings = data.meetings ?? [];
