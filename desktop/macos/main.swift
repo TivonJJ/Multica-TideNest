@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import UserNotifications
 import WebKit
 
 let site = Bundle.main.resourceURL!.appendingPathComponent("site")
@@ -36,15 +37,27 @@ func selfTest() throws {
   precondition(WindowMode.resolve(visible: true, mini: false) == .main)
   precondition(OfficeEvent(line: "TIDENEST_EVENT:blocked") == .blocked)
   precondition(OfficeEvent(line: "TIDENEST_EVENT:blocked:private") == nil)
+  let preview = LocalNotice.request(nil)
+  let real = LocalNotice.request(.blocked)
+  precondition(preview.identifier != real.identifier && preview.content.sound == nil)
+  precondition(
+    preview.content.body.contains("测试") && real.content.body == OfficeEvent.blocked.summary)
   for enabled in [false, true] {
     for focused in [false, true] {
       for muted in [false, true] {
         let post = OfficeEvent.failure.shouldPost(enabled: enabled, focused: focused, muted: muted)
         precondition(post == (enabled && !focused && !muted))
+        precondition(
+          LocalNotice.present(id: real.identifier, enabled: enabled, muted: muted, focused: focused)
+            == post)
+        precondition(
+          LocalNotice.present(
+            id: preview.identifier, enabled: enabled, muted: muted, focused: focused)
+            == (enabled && !muted))
       }
     }
   }
-  print("OK: window modes, notification categories, opt-in and mute policy")
+  print("OK: window modes, notification categories, silent preview, opt-in and mute policy")
   let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: tmp) }
   precondition(trusted(URL(string: address)) && !trusted(URL(string: "https://example.org")))

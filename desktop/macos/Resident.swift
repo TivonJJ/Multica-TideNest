@@ -36,6 +36,23 @@ enum OfficeEvent: String {
   }
 }
 
+enum LocalNotice {
+  static let previewID = "TideNest.notification-preview"
+
+  static func request(_ event: OfficeEvent?) -> UNNotificationRequest {
+    let content = UNMutableNotificationContent()
+    content.title = "TideNest"
+    content.body = event?.summary ?? "通知测试 · 点击打开消息中心"
+    content.sound = nil
+    return UNNotificationRequest(
+      identifier: event == nil ? previewID : UUID().uuidString, content: content, trigger: nil)
+  }
+
+  static func present(id: String, enabled: Bool, muted: Bool, focused: Bool) -> Bool {
+    enabled && !muted && (!focused || id == previewID)
+  }
+}
+
 final class Resident {
   let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   let center = UNUserNotificationCenter.current()
@@ -124,6 +141,7 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
     action("隐藏窗口", #selector(hideWindow))
     menu.addItem(.separator())
     action("后台系统通知", #selector(toggleNotifications), resident.notifications)
+    action("测试系统通知", #selector(previewNotification))
     action("暂停原生提醒和语音", #selector(toggleMute), resident.muted)
     action("全局显示或隐藏  ⌥⌘T", #selector(toggleShortcut), resident.hotKey != nil)
     let login = SMAppService.mainApp.status
@@ -175,6 +193,30 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
         if !granted {
           self?.explain("未开启系统通知", error?.localizedDescription ?? "请在系统设置的通知中允许 TideNest 发送提醒。")
         }
+      }
+    }
+  }
+
+  @objc func previewNotification() {
+    guard resident.notifications else {
+      explain("系统通知尚未开启", "请先在菜单栏开启「后台系统通知」，再进行测试。")
+      return
+    }
+    guard !resident.muted else {
+      explain("提醒已暂停", "请先取消「暂停原生提醒和语音」，再进行测试。")
+      return
+    }
+    resident.center.getNotificationSettings { [weak self] settings in
+      DispatchQueue.main.async {
+        guard let self, !self.quitting, self.resident.notifications, !self.resident.muted else {
+          return
+        }
+        guard settings.authorizationStatus == .authorized && settings.alertSetting == .enabled
+        else {
+          self.explain("系统未允许横幅", "请在系统设置 → 通知 → TideNest 中允许通知并启用横幅。")
+          return
+        }
+        self.postNotice(nil)
       }
     }
   }
@@ -284,17 +326,17 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
     if !focused { resident.showBadge(true) }
     guard event.shouldPost(enabled: resident.notifications, focused: focused, muted: resident.muted)
     else { return }
-    let content = UNMutableNotificationContent()
-    content.title = "TideNest"
-    content.body = event.summary
-    // The existing AVFoundation bridge owns audio. Never sound a second alert.
-    content.sound = nil
-    resident.center.add(
-      UNNotificationRequest(
-        identifier: UUID().uuidString,
-        content: content, trigger: nil)
-    ) { error in
-      if error != nil { NSLog("TideNest: notification delivery unavailable") }
+    postNotice(event)
+  }
+
+  private func postNotice(_ event: OfficeEvent?) {
+    resident.center.add(LocalNotice.request(event)) { [weak self] error in
+      guard let error else { return }
+      if event == nil {
+        DispatchQueue.main.async { self?.explain("通知测试失败", error.localizedDescription) }
+      } else {
+        NSLog("TideNest: notification delivery unavailable")
+      }
     }
   }
 
@@ -303,7 +345,11 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
     withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.resident.notifications, !self.resident.muted, !self.window.isKeyWindow
+      guard let self,
+        LocalNotice.present(
+          id: notification.request.identifier,
+          enabled: self.resident.notifications, muted: self.resident.muted,
+          focused: self.window.isKeyWindow && NSApp.isActive)
       else {
         done([])
         return
