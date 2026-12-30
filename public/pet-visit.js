@@ -20,9 +20,23 @@ export function petVisit(scene, plan, camera, play) {
   shapes.oval(treat, 0xffbc68, 0, 0, 0, 0.12, 0.08, 0.08);
   for (const side of [-1, 1])
     shapes.oval(treat, 0xffde99, side * 0.065, 0, 0, 0.05, 0.105, 0.088);
+  let originalScale;
+  function onLap(active) {
+    if (active && !originalScale) {
+      originalScale = pet.scale.clone();
+      // Tuck the full-size walking silhouette down into a curled lap pose.
+      pet.scale.multiplyScalar(pet.userData.animal === "lizard" ? 0.87 : 0.67);
+    } else if (!active && originalScale) {
+      pet.scale.copy(originalScale);
+      originalScale = null;
+    }
+    pet.userData.lap = active;
+  }
   function release() {
     if (pet) {
       delete pet.userData.handled;
+      onLap(false);
+      delete pet.userData.lap;
       pet.rotation.x = pet.rotation.z = 0;
       pet.userData.attentionUntil = performance.now() + 1200;
     }
@@ -67,11 +81,13 @@ export function petVisit(scene, plan, camera, play) {
         : action === "pet"
           ? "好舒服 ♥"
           : held
-            ? "抱着走　E 互动"
+            ? pet.userData.lap
+              ? "趴在腿上　长按 E 互动"
+              : "抱着走　长按 E 互动"
             : "互动　E");
     if (button.textContent !== label) button.textContent = label;
     if (!pet) return;
-    if (held) {
+    if (held && !pet.userData.lap) {
       if (third) {
         pos.set(0, 0.63, -0.39);
         carrier.localToWorld(pos);
@@ -90,7 +106,7 @@ export function petVisit(scene, plan, camera, play) {
       }
       pet.position.lerp(pos, 1 - Math.exp(-dt * 14));
       pet.rotateZ(0.046 * Math.sin(age * 4));
-    } else {
+    } else if (!held) {
       const turn =
         Math.atan2(pet.position.x - p.x, pet.position.z - p.z) - pet.rotation.y;
       pet.rotation.y +=
@@ -128,6 +144,15 @@ export function petVisit(scene, plan, camera, play) {
     pet.userData.restUntil = performance.now() + 2500;
     release();
   }
+  function stroke() {
+    if (!pet || (action === "pet" && age < 1.2)) return false;
+    play(pet.userData.animal);
+    start.copy(pet.position);
+    action = "pet";
+    age = 0;
+    pet.userData.fedUntil = performance.now() + 1550;
+    return true;
+  }
   function options(p, selected = pet ?? near) {
     if (
       !selected ||
@@ -145,6 +170,7 @@ export function petVisit(scene, plan, camera, play) {
       textContent,
       click() {
         if (!pet) return;
+        if (id === "pet") return stroke();
         play(pet.userData.animal);
         if (id === "drop") return drop(p);
         if (id === "lift") held = true;
@@ -167,6 +193,18 @@ export function petVisit(scene, plan, camera, play) {
   function pose(v) {
     carrier = v.body;
     if (!pet || (!held && action === "menu")) return;
+    onLap(held && v.resting);
+    if (pet.userData.lap) {
+      // Use the actual lap in both views. Aim the head toward the right hand.
+      pos.set(
+        0,
+        (v.cast ? 0.77 : 0.65) - 0.045 * pet.scale.x,
+        v.cast ? -0.29 : -0.31,
+      );
+      pet.position.copy(carrier.localToWorld(pos));
+      pet.rotation.set(0, carrier.rotation.y - 1.24, 0);
+      return;
+    }
     const bend = held
       ? step(age, 0, 0.32)
       : step(age, 0, 0.49) * (1 - step(age, 1.18, 1.65));
@@ -195,11 +233,19 @@ export function petVisit(scene, plan, camera, play) {
     }
   }
   function touch(v) {
-    if (!pet || action !== "pet") return;
+    if (!pet) return;
+    const lap = pet.userData.lap;
+    if (lap) {
+      const support = pet.localToWorld(new T.Vector3(0.13, 0.17, 0.29));
+      reach(v, 0, support);
+    } else if (action !== "pet") return;
     const head = pet.getObjectByName("pet-head");
     if (!head) return;
-    const weight = step(age, 0.18, 0.53) * (1 - step(age, 1.15, 1.56));
-    const stroke = Math.cos((age - 0.52) * 13);
+    const weight =
+      action === "pet"
+        ? step(age, 0.08, 0.41) * (1 - step(age, 1.23, 1.62))
+        : 0;
+    const stroke = Math.cos((age - 0.41) * 10.4);
     const crown = pet.userData.animal === "lizard" ? 0.102 : 0.196;
     const point = head.localToWorld(
       new T.Vector3(
@@ -208,12 +254,29 @@ export function petVisit(scene, plan, camera, play) {
         -0.045 + 0.1 * stroke,
       ),
     );
-    reach(v, 1, point, weight);
+    if (lap) {
+      // The VRM palm extends inward from the wrist. Keep the fingers on the crown.
+      if (v.cast)
+        point.add(
+          new T.Vector3(0.075, -0.017, 0.028).applyQuaternion(
+            carrier.quaternion,
+          ),
+        );
+      const back = pet.localToWorld(
+        new T.Vector3(
+          0.075,
+          pet.userData.animal === "lizard" ? 0.2 : 0.395,
+          -0.019,
+        ),
+      );
+      reach(v, 1, back.lerp(point, weight));
+    } else reach(v, 1, point, weight);
   }
   return {
     show,
     pose,
     touch,
+    stroke,
     drop,
     release,
     options,

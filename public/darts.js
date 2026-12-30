@@ -1,14 +1,15 @@
 import * as T from "three";
 
-// Face the west boardwalk from the sea side of the café.
-export const dartWall = { x: -11.1, z: -8.44 };
-export const dartLine = {
-  x: dartWall.x,
-  z: -11.37,
-  yaw: Math.PI,
-  pitch: 0.045,
-};
-const sectors = [
+// Negative Z face of the indoor café divider. The disk is 17 cm off the mount.
+export const dartWall = { x: -9.45, y: 1.72, z: -0.17 };
+export const dartLine = { x: dartWall.x, z: -3.56, yaw: Math.PI, pitch: 0.045 };
+export const dartCenter = new T.Vector3(
+  dartWall.x,
+  dartWall.y,
+  dartWall.z - 0.17,
+);
+export const scoringRadius = 0.844 / 1.2;
+export const sectors = [
   20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5,
 ];
 const slice = Math.PI / 10,
@@ -28,13 +29,47 @@ export function dartScore(x, y) {
   const multiplier =
     r >= 1 - band ? 2 : r >= triple - band && r <= triple ? 3 : 1;
   return {
+    sector: n,
     points: n * multiplier,
     label: multiplier === 1 ? "单倍" : multiplier === 2 ? "双倍" : "三倍",
   };
 }
-export function dartAim(x, y, ms) {
-  const phase = Math.min(1, Math.max(0, ms / 1050));
-  return { x, y: y + (0.68 - phase) * 0.72, phase };
+// Keep the throwing angle fixed for the chosen aim. Power controls speed,
+// so gravity has longer to pull a weak throw below the crosshair.
+export function dartFlight(start, aim, power) {
+  const g = 9.81;
+  const ideal = (dartCenter.z - start.z) / 6.65;
+  const toBoard = ideal / (0.57 + (0.43 * power) / 0.68);
+  const velocity = aim.clone().sub(start);
+  velocity.y += (g * ideal * ideal) / 2;
+  velocity.divideScalar(toBoard);
+  // Misses hit the wood, plaster or floor instead of sticking in empty air.
+  const y = aim.y + (g * (ideal * ideal - toBoard * toBoard)) / 2;
+  const dy = y - dartCenter.y,
+    dx = aim.x - dartCenter.x;
+  const behind =
+    Math.hypot(dx, dy) <= 0.85 ? 0 : Math.abs(dy) < 1.08 ? 0.093 : 0.22;
+  const floor = (velocity.y + Math.sqrt(velocity.y ** 2 + 2 * g * start.y)) / g;
+  const duration = Math.min(floor, toBoard + behind / velocity.z);
+  return {
+    duration,
+    sample(t, out = new T.Vector3()) {
+      out.copy(start).addScaledVector(velocity, t);
+      out.y -= (g * t * t) / 2;
+      return out;
+    },
+    tangent(t) {
+      const v = velocity.clone();
+      v.y -= g * t;
+      return v.normalize();
+    },
+  };
+}
+export function scoreImpact(hit) {
+  return dartScore(
+    (dartCenter.x - hit.x) / scoringRadius,
+    (dartCenter.y - hit.y) / scoringRadius,
+  );
 }
 function face(canvas) {
   canvas.width = canvas.height = 960;
@@ -82,7 +117,7 @@ function face(canvas) {
 export function mountDarts(house) {
   const group = new T.Group();
   group.name = "cafe-darts";
-  group.position.set(dartWall.x, 1.72, dartWall.z);
+  group.position.set(dartWall.x, dartWall.y, dartWall.z);
   group.rotation.y = Math.PI;
   house.add(group);
   const wood = new T.MeshStandardMaterial({ color: 0x7e472e });
@@ -114,6 +149,9 @@ export function mountDarts(house) {
   rim.rotation.x = Math.PI / 2;
   rim.position.z = 0.11;
   group.add(rim);
+  const line = new T.Mesh(new T.BoxGeometry(1.48, 0.008, 0.048), brass);
+  line.position.set(dartLine.x, 0.008, dartLine.z + 0.28);
+  house.add(line);
   if (typeof document === "undefined") return;
   const canvas = document.createElement("canvas");
   face(canvas);
@@ -126,182 +164,4 @@ export function mountDarts(house) {
   target.userData.station = "darts";
   target.position.z = 0.17;
   group.add(target);
-}
-export function dartGame(play) {
-  const dialog = document.createElement("dialog");
-  dialog.id = "darts";
-  dialog.setAttribute("aria-labelledby", "dartTitle");
-  dialog.innerHTML = `<header><div><small>TIDENEST　/　CAFÉ</small><h2 id="dartTitle">海风飞镖</h2></div><div>总分 <strong>0</strong></div><button aria-label="退出飞镖">×</button></header>
- <div class="dartStage"><canvas width="960" height="960" tabindex="0" aria-label="飞镖靶，移动鼠标或方向键瞄准，按住空格蓄力，松开投镖"></canvas><div class="dartHits"></div><i></i></div>
- <div class="dartMeter"><b></b></div><output aria-live="polite"></output>
- <p>移动瞄准 · 按住鼠标或空格，指针到金区时松开</p>
- <button class="dartReplay" hidden>再来一局</button>`;
-  const $ = (s) => dialog.querySelector(s);
-  const board = $("canvas"),
-    stage = $(".dartStage"),
-    mark = $("i"),
-    bar = $("b"),
-    hits = $(".dartHits"),
-    replay = $(".dartReplay");
-  let x,
-    y,
-    start,
-    frame,
-    total,
-    count,
-    pointer,
-    record = 0;
-  try {
-    record = Number(localStorage.getItem("atm.darts.best")) || 0;
-  } catch {}
-  face(board);
-  function place(node, x, y) {
-    node.style.left = 50 + (x * 100) / 2.4 + "%";
-    node.style.top = 50 + (y * 100) / 2.4 + "%";
-  }
-  function aim() {
-    const a = dartAim(x, y, performance.now() - start);
-    bar.style.left = a.phase * 100 + "%";
-    place(mark, a.x, a.y);
-    frame = requestAnimationFrame(aim);
-  }
-  function cancel() {
-    cancelAnimationFrame(frame);
-    start = pointer = null;
-    bar.style.left = "0%";
-    place(mark, x, y);
-  }
-  function begin(id) {
-    if (start != null || count >= 9) return;
-    if (count % 3 === 0) hits.replaceChildren();
-    pointer = id;
-    start = performance.now();
-    aim();
-  }
-  function shoot(id) {
-    if (start == null || id !== pointer || !dialog.open) return;
-    const a = dartAim(x, y, performance.now() - start);
-    cancel();
-    const { points, label } = dartScore(a.x, a.y);
-    total += points;
-    count++;
-    $("strong").textContent = total;
-    const pin = document.createElement("span");
-    place(pin, a.x, a.y);
-    hits.append(pin);
-    const over = count === 9;
-    if (over && total > record) {
-      record = total;
-      try {
-        localStorage.setItem("atm.darts.best", String(record));
-      } catch {}
-    }
-    $("output").textContent =
-      (over
-        ? "终局"
-        : "第 " +
-          Math.ceil(count / 3) +
-          " / 3 轮　" +
-          (((count - 1) % 3) + 1) +
-          " / 3 镖") +
-      "　·　" +
-      label +
-      " +" +
-      points;
-    if (over) {
-      mark.hidden = true;
-      replay.hidden = false;
-      $("p").textContent =
-        "本局 " + total + " 分　·　个人最佳 " + record + " 分";
-    }
-    play("dart");
-  }
-  function reset() {
-    x = 0;
-    y = 0;
-    count = total = 0;
-    cancel();
-    hits.replaceChildren();
-    mark.hidden = false;
-    replay.hidden = true;
-    $("strong").textContent = "0";
-    $("output").textContent = "每轮 3 镖 · 共 3 轮　 /　最佳 " + record;
-    $("p").textContent = "移动瞄准 · 按住鼠标或空格，指针到金区时松开";
-    board.focus({ preventScroll: true });
-  }
-  function point(e) {
-    const r = board.getBoundingClientRect();
-    x = T.MathUtils.clamp(
-      ((e.clientX - r.left) / r.width - 0.5) * 2.4,
-      -1.17,
-      1.17,
-    );
-    y = T.MathUtils.clamp(
-      ((e.clientY - r.top) / r.height - 0.5) * 2.4,
-      -1.17,
-      1.17,
-    );
-    if (start == null) place(mark, x, y);
-  }
-  board.onpointermove = (e) => {
-    if (pointer == null || pointer === e.pointerId) point(e);
-  };
-  board.onpointerdown = (e) => {
-    if (e.button !== 0 || start != null || count >= 9) return;
-    board.focus();
-    board.setPointerCapture(e.pointerId);
-    point(e);
-    begin(e.pointerId);
-  };
-  board.onpointerup = (e) => {
-    if (pointer === e.pointerId) {
-      point(e);
-      shoot(e.pointerId);
-    }
-  };
-  board.onpointercancel = board.onlostpointercapture = (e) => {
-    if (pointer === e.pointerId) cancel();
-  };
-  board.onkeydown = (e) => {
-    if (e.code === "Space") {
-      e.preventDefault();
-      if (!e.repeat) begin("space");
-      return;
-    }
-    if (!e.code.startsWith("Arrow")) return;
-    e.preventDefault();
-    const step = e.shiftKey ? 0.008 : 0.035;
-    x = T.MathUtils.clamp(
-      x + step * ((e.code === "ArrowRight") - (e.code === "ArrowLeft")),
-      -1.15,
-      1.15,
-    );
-    y = T.MathUtils.clamp(
-      y + step * ((e.code === "ArrowDown") - (e.code === "ArrowUp")),
-      -1.15,
-      1.15,
-    );
-    if (start == null) place(mark, x, y);
-  };
-  board.onkeyup = (e) => {
-    if (e.code === "Space") shoot("space");
-  };
-  dialog.addEventListener("keydown", (e) => {
-    if (e.code === "KeyR") dialog.close();
-  });
-  board.onblur = cancel;
-  window.addEventListener("blur", cancel);
-  dialog.onclose = () => {
-    if (!dialog.open) {
-      cancel();
-      dialog.remove();
-    }
-  };
-  $("button").onclick = () => dialog.close();
-  replay.onclick = reset;
-  return () => {
-    document.body.append(dialog);
-    dialog.showModal();
-    reset();
-  };
 }

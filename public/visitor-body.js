@@ -4,7 +4,7 @@ import { walkStep, jogStep } from "./motion.js";
 import { court } from "./recreation.js";
 import { activityModels } from "./activity-models.js";
 import * as T from "three";
-import { resetHands } from "./arm-contact.js";
+import { resetHands, reach } from "./arm-contact.js";
 import { figure, shapes, animate } from "./island.js";
 import { tailor } from "./sculpt.js";
 
@@ -12,7 +12,7 @@ import { counter, tables, ground } from "./bay.js";
 const { mesh, round, oval, group } = shapes;
 
 // Rotate around the pelvis, so the cushion supports both rigs at any angle.
-function restPose(v, seat, floor, adult, recline) {
+function restPose(v, seat, floor, adult, recline, time, lap) {
   const { x, z, yaw, kind, height = 0.449 } = seat;
   const lounger = !kind || kind === "deck";
   const flat = recline && (kind === "bench" || kind === "sofa");
@@ -47,12 +47,27 @@ function restPose(v, seat, floor, adult, recline) {
     floor + height + (adult ? 0.097 : 0.108) - pivot * Math.cos(lean),
     z + Math.cos(yaw) * offset,
   );
-  v.spine.rotation.x = 0;
-  v.head.rotation.x = stretched ? -lean * 0.24 : -lean * 0.55;
+  const breath = Math.sin(time * 1.82);
+  const shift = Math.sin(time * 0.78);
+  const glance = Math.sin(time * 0.49) ** 3;
+  const ease = stretched ? 0.35 : 1;
+  v.spine.rotation.set(
+    (lap ? -0.14 : 0) + 0.021 * breath + 0.032 * shift * ease,
+    lap ? -0.065 : 0.091 * glance * ease,
+    0.038 * shift * ease,
+  );
+  v.head.rotation.set(
+    (stretched ? -lean * 0.24 : -lean * 0.55) +
+      (lap ? -0.38 : 0) +
+      0.03 * breath,
+    lap ? -0.21 + 0.07 * glance : 0.26 * glance,
+    0.046 * Math.sin(time * 0.93),
+  );
   for (const [i, l] of v.limbs.entries()) {
     l.hip.rotation.x = (stretched ? 1.63 : 1.48) - lean;
-    l.knee.rotation.x = stretched ? -0.13 : -1.45;
-    l.ankle.rotation.x = stretched ? -1.24 : -0.03;
+    const forward = i ? 0.16 + 0.09 * shift : -0.08 - 0.04 * shift;
+    l.knee.rotation.x = stretched ? -0.13 : -1.45 + forward;
+    l.ankle.rotation.x = stretched ? -1.24 : -0.03 - forward * 0.8;
     l.shoulder.rotation.x = stretched ? (adult ? 0.055 : 0.18) : 0.39 - lean;
     l.shoulder.rotation.z = (i ? 1 : -1) * (stretched ? 0.11 : 0.14);
     l.elbow.rotation.x = stretched ? 0.17 : 1.03;
@@ -294,7 +309,9 @@ export function visitorBody(scene, house, camera, play, castPool) {
     }
     previousCup = visit.cup;
     v.resting = !!bed;
-    if (bed) restPose(v, bed, y, adult, visit.reclined);
+    const lap = bed && visit.pet?.held;
+    const restTime = reduce ? 0 : t;
+    if (bed) restPose(v, bed, y, adult, visit.reclined, restTime, lap);
     const arm = v.limbs[1];
     if (visit.cup === "hand") {
       const sip = reduce ? 0 : drink;
@@ -345,7 +362,33 @@ export function visitorBody(scene, house, camera, play, castPool) {
     visit.pet?.pose(v);
     if (a?.type !== "fishing") sample();
     carry.support(v);
+    if (bed && !visit.reclined && !lap) {
+      // Keep each palm on its thigh while the upper body shifts.
+      for (const side of [0, 1]) {
+        if (side && v.cupHeld) continue;
+        const slide = 0.033 * Math.sin(restTime * 0.77 + side * 2.5);
+        const wrist = new T.Vector3(
+          side ? 0.115 : -0.12,
+          adult ? 0.81 : 0.689,
+          (side ? -0.25 : -0.206) + slide,
+        );
+        reach(v, side, v.body.localToWorld(wrist));
+      }
+    }
     visit.pet?.touch(v);
+    if (v.cast && bed && !visit.reclined) {
+      for (const [i, hand] of v.cast.hands.entries()) {
+        if (i && v.cupHeld) continue;
+        const side = i ? 1 : -1;
+        const palm = new T.Quaternion().setFromEuler(
+          new T.Euler(-0.2, side * (lap ? 2.55 : 1.86), 0),
+        );
+        hand.quaternion
+          .copy(hand.parent.getWorldQuaternion(new T.Quaternion()).invert())
+          .multiply(v.body.quaternion)
+          .multiply(palm);
+      }
+    }
     if (v.cast && visit.cup === "hand") {
       v.cast.hands[1].getWorldPosition(cup.position);
       cup.position.add(
@@ -383,7 +426,13 @@ export function visitorBody(scene, house, camera, play, castPool) {
     }
     if (bed) {
       (v.cast?.head ?? v.head).getWorldPosition(eye);
-      eye.add(new T.Vector3(0, 0.12, -0.14).applyQuaternion(v.body.quaternion));
+      eye.add(
+        new T.Vector3(
+          0,
+          lap ? 0.19 : 0.12,
+          lap ? -0.093 : -0.14,
+        ).applyQuaternion(v.body.quaternion),
+      );
     }
     camera.position.copy(eye);
     camera.rotation.set(p.pitch, p.yaw, 0, "YXZ");

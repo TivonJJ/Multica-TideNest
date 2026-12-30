@@ -10,6 +10,15 @@ export function seatPosition(i) {
   const z = (i < 8 ? (i % 2 ? 1 : -1) : i < 12 ? 0 : i < 16 ? -2 : 2) * 1.88;
   return { x, z };
 }
+// The same anchor positions the cabinet, both displays and their approach points.
+export const teamScreen = { x: 5.04, z: -6.36, width: 3.93 };
+export function teamScreenSide(p) {
+  if (Math.abs(p.x - teamScreen.x) > teamScreen.width / 2) return;
+  const dz = p.z - teamScreen.z;
+  if (Math.abs(dz) < 0.41 || Math.abs(dz) > 2.8) return;
+  if (dz * Math.cos(p.yaw) <= 0) return;
+  return dz > 0 ? "whiteboard" : "activity";
+}
 export const stops = {
   ...destinations,
   darts: dartLine,
@@ -18,8 +27,20 @@ export const stops = {
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
   cafe: { x: -10.81, z: -3.78, yaw: 0, pitch: -0.11 },
   meeting: { x: 11.05, z: -1.08, yaw: 0, pitch: -0.065 },
-  activity: { x: -4.47, z: 3.91, yaw: Math.PI, pitch: 0.04 },
-  whiteboard: { x: -4.47, z: 9.06, yaw: 0, pitch: 0.04 },
+  // Stand just to the right of the shower planter on the pool side.
+  activity: {
+    x: teamScreen.x + 0.4,
+    z: teamScreen.z - 2.58,
+    yaw: Math.PI - Math.atan2(0.4, 2.58),
+    pitch: 0.04,
+  },
+  // The extended 20-seat layout leaves a clear aisle at x=4.2.
+  whiteboard: {
+    x: 4.2,
+    z: teamScreen.z + 2.66,
+    yaw: Math.atan2(4.2 - teamScreen.x, 2.66),
+    pitch: 0.04,
+  },
   office: { x: 10.98, z: 6.37, yaw: 0, pitch: -0.06 },
   beach: approach(lounges[0]),
   terrace: { x: 0, z: -9.45, yaw: 0, pitch: -0.14 },

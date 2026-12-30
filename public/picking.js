@@ -38,7 +38,7 @@ export function villaPicking({
   const names = $("names"),
     bubble = $("chirp"),
     point = new T.Vector3();
-  const visible = nameDisplay($("walkNames"), redraw, $("showNames"));
+  const visible = nameDisplay($("showNames"), redraw);
   const interactables = [],
     workDisplays = [];
   const privateView = () =>

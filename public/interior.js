@@ -2,7 +2,7 @@ import * as T from "three";
 import { turntable } from "./turntable.js";
 import { shapes } from "./island.js";
 import { flowers } from "./pavilion.js";
-import { seatPosition, villaCapacity, doors } from "./walk.js";
+import { seatPosition, villaCapacity, doors, teamScreen } from "./walk.js";
 
 const { box, soft, oval, mesh, round, group } = shapes;
 const cream = 0xfff6e3,
@@ -327,9 +327,12 @@ function displays(house) {
   const ideas = screen(house, 11.14, 2.47, 0.35, 2.86, 1.57, "ideas");
   const meeting = screen(house, 11.04, 2.142, -7.48, 4.21, 2.16);
   const tv = screen(house, -10.84, 2.04, 0.362, 2.89, 1.67, "radio");
-  const entry = [house, -4.47, 1.68, 6.49, 3.93, 1.93];
-  const board = screen(...entry, "whiteboard");
-  const updates = screen(...entry, "activity", true);
+  const { x, z, width } = teamScreen;
+  const cabinet = group(house, x, 0, z);
+  soft(cabinet, oak, 0, 0.342, 0, width + 0.05, 0.69, 0.83);
+  light(box(cabinet, cream, 0, 0.512, 0.418, 3.42, 0.043, 0.015));
+  const board = screen(cabinet, 0, 1.68, 0, width, 1.93, "whiteboard");
+  const updates = screen(cabinet, 0, 1.68, 0, width, 1.93, "activity", true);
   ideas?.paint((c, h) => {
     c.fillStyle = "#153e47";
     c.fillRect(0, 0, 1024, h);
@@ -522,26 +525,29 @@ export function interiors(p) {
   for (const s of [-1, 1]) {
     box(p, oak, s * 0.965, 0.024, 0.5, 0.017, 0.004, 13.53);
 
-    flowers(p, s * 2.51, -6.13, 1.52);
-    armchair(p, s * 4.92, -6.47, s * 0.48 + Math.PI, teal);
-    disc(p, cream, s * 3.84, 0.31, -6.5, 0.74, 0.64);
+    flowers(p, s * 2.63, 6.21, 1.23);
+    soft(p, teal, s * 4.59, 0.348, 6.54, 2.74, 0.694, 0.99);
+    for (let j = -1; j <= 1; j++)
+      soft(
+        p,
+        cream,
+        s * 4.59 + j * 0.87,
+        0.74,
+        6.54,
+        0.854,
+        0.17,
+        0.96,
+      ).userData.restSeat = {
+        kind: "bench",
+        row: s,
+        height: 0.825,
+        yaw: Math.PI,
+      };
   }
-  soft(p, oak, -4.47, 0.342, 6.48, 3.98, 0.69, 0.83);
-  light(box(p, cream, -4.47, 0.512, 6.898, 3.42, 0.043, 0.015));
-  flowers(p, -2.02, 6.18, 0.91);
-  flowers(p, 2.63, 6.21, 1.23);
-  soft(p, teal, 4.59, 0.348, 6.54, 2.74, 0.694, 0.99);
-  for (let j = -1; j <= 1; j++)
-    soft(
-      p,
-      cream,
-      4.59 + j * 0.87,
-      0.74,
-      6.54,
-      0.854,
-      0.17,
-      0.96,
-    ).userData.restSeat = { kind: "bench", height: 0.825, yaw: Math.PI };
+  flowers(p, -2.51, -6.13, 1.52);
+  armchair(p, -4.92, -6.47, Math.PI - 0.48, teal);
+  disc(p, cream, -3.84, 0.31, -6.5, 0.74, 0.64);
+  flowers(p, 2.18, teamScreen.z, 1.24);
   const flock = decor(p, 0, 0, 0);
   for (let i = 0; i < 6; i++) {
     const bird = group(

@@ -79,6 +79,12 @@ async function check() {
       );
       await b.waitForTimeout(120);
     }
+    // Both tabs have lost focus. Keep notification playback and deduplication.
+    for (const page of pages)
+      await page.evaluate(() => {
+        document.hasFocus = () => false;
+        window.dispatchEvent(new Event("blur"));
+      });
     const person = snapshot.agents[0];
     person.work.push({ id: "synthetic", status: "running" });
     await send();

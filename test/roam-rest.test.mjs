@@ -2,17 +2,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
 import { coast } from "../public/coast.js";
-import { stops } from "../public/walk.js";
+import { stops, teamScreenSide, teamScreen } from "../public/walk.js";
 import { beachVisit, eastSlope } from "../public/bay.js";
-import { dartAim, dartScore } from "../public/darts.js";
+import {
+  dartFlight,
+  dartCenter,
+  dartLine,
+  scoreImpact,
+  dartScore,
+} from "../public/darts.js";
 import { cues } from "../public/voice.js";
 import { reactionPlayer } from "../public/reaction-audio.js";
 
-test("咖啡厅背面靶位可达，淋浴和沙滩之间可直走，水池外仍有边界", () => {
+test("咖啡厅室内靶位可达，淋浴和沙滩之间可直走，水池外仍有边界", () => {
   const scene = new T.Scene();
   const { plan } = coast(scene);
   assert.ok(scene.getObjectByName("cafe-darts"));
   assert.ok(plan.route(stops.cafe, stops.darts).length);
+  assert.ok(dartLine.z > -4 && dartCenter.z < 0 && dartCenter.z > -0.5);
+  assert.ok(plan.clear(dartLine, { x: dartLine.x, z: -0.85 }));
   const x = eastSlope.x;
   const corner = { x, z: stops.shower.z };
   assert.ok(plan.clear(stops.shower, corner));
@@ -20,17 +28,88 @@ test("咖啡厅背面靶位可达，淋浴和沙滩之间可直走，水池外�
   assert.ok(!plan.free({ x: x + eastSlope.half, z: -14 }));
   assert.ok(!plan.free({ x: 0, z: -14 }));
 });
+test("双面屏朝向工位和露台，入口两张沙发独立就座和横躺", () => {
+  const { plan, furnish } = coast(new T.Scene());
+  furnish(20);
+  assert.ok(!plan.free(teamScreen));
+  for (const id of ["whiteboard", "activity"]) {
+    const target = stops[id];
+    assert.equal(teamScreenSide(target), id);
+    assert.equal(
+      teamScreenSide({ ...target, yaw: target.yaw + Math.PI }),
+      undefined,
+    );
+    assert.ok(plan.free(target));
+    assert.equal(beachVisit(() => {}, plan).actions(target).chair, -1);
+  }
+  const benches = plan.furniture.filter((q) => q.kind === "bench");
+  assert.equal(benches.length, 6);
+  for (const side of [-1, 1]) {
+    const p = { x: side * 4.59, z: 7.8, yaw: 0, pitch: -0.38 };
+    assert.equal(teamScreenSide(p), undefined);
+    const people = [{ motion: { at: benches.find((q) => q.x * side < 0) } }];
+    const visit = beachVisit(
+      () => {},
+      plan,
+      () => people,
+    );
+    assert.ok(visit.use("e", p));
+    assert.equal(visit.seat.x, p.x);
+    assert.ok(visit.use("f", p));
+    assert.ok(visit.reclined);
+    assert.equal(visit.seat.x, p.x);
+    people[0].motion.at = benches.find((q) => q.x * side > 0 && q.x !== p.x);
+    visit.checkSeat(p);
+    assert.ok(!visit.reclined);
+    assert.equal(visit.seat.x, p.x);
+  }
+});
+test("抱猫时只就座，不横躺、不拿饮品，让座和起身均保留动物", () => {
+  const q = { x: 1, z: 0, yaw: Math.PI, kind: "bench" };
+  const p = { x: 1, z: 1, yaw: 0, pitch: -0.3 };
+  const actors = [];
+  const visit = beachVisit(() => {}, { furniture: [q] }, () => actors);
+  visit.pet = { held: true };
+  assert.equal(visit.commands(p).e, "抱着坐下");
+  assert.ok(visit.use("e", p));
+  assert.equal(visit.seat, q);
+  assert.equal(visit.commands(p).f, "抚摸");
+  assert.ok(!visit.use("space", p));
+  assert.ok(!visit.use("f", p));
+  assert.ok(!visit.reclined);
+  assert.ok(visit.use("e", p));
+  assert.equal(p.yaw, 0);
+  assert.ok(visit.pet.held);
+  assert.ok(visit.use("e", p));
+  actors.push({ motion: { at: q } });
+  visit.checkSeat(p);
+  assert.equal(visit.bed, -1);
+  assert.ok(visit.pet.held);
+  assert.ok(!visit.use("e", p));
+  assert.equal(visit.cup, "counter");
+});
+
 test("飞镖内外红心、三倍、双倍、方位、脱靶和蓄力", () => {
   assert.equal(dartScore(0, 0).points, 50);
   assert.equal(dartScore(0, -0.08).points, 25);
   assert.equal(dartScore(0, -0.61).points, 60);
+  assert.equal(dartScore(0, -0.61).sector, 20);
   assert.equal(dartScore(0.98, 0).points, 12);
   assert.equal(dartScore(-0.54, 0).points, 11);
   assert.equal(dartScore(0, 0.3).points, 3);
   assert.equal(dartScore(0, 1.001).points, 0);
-  assert.ok(dartAim(0, 0, 50).y > 0);
-  assert.ok(Math.abs(dartAim(0, 0, 714).y) < 1e-6);
-  assert.ok(dartAim(0, 0, 1050).y < 0);
+  const hand = new T.Vector3(dartLine.x, 1.59, dartLine.z + 0.62);
+  const ideal = dartFlight(hand, dartCenter, 0.68);
+  assert.deepEqual(ideal.sample(0), hand);
+  assert.ok(ideal.sample(ideal.duration / 2).y > dartCenter.y);
+  assert.ok(ideal.tangent(0).y > 0 && ideal.tangent(ideal.duration).y < 0);
+  assert.equal(scoreImpact(ideal.sample(ideal.duration)).points, 50);
+  for (const power of [0.35, 1]) {
+    const f = dartFlight(hand, dartCenter, power);
+    const hit = f.sample(f.duration);
+    assert.ok(Math.abs(hit.z - dartCenter.z) < 1e-6);
+    assert.equal(hit.y < dartCenter.y, power < 0.68);
+  }
 });
 test("每个可见座位都能从可行走点就座、切换姿势并复位，切换工位布局移除旧座位", () => {
   const { furnish, plan } = coast(new T.Scene());

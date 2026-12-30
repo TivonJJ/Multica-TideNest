@@ -34,20 +34,14 @@ export function alerts() {
       button.dataset.sound = "on";
       toggle.textContent = "关闭提示音";
       toggle.setAttribute("aria-pressed", "true");
-      $("audio-message").textContent = "已启用，仅当前聚焦的页面发声。";
+      $("audio-message").textContent = "已启用，切换窗口后仍可接收提示音。";
     } catch {
       disable();
       $("audio-message").textContent = "此浏览器无法播放声音，文字提示仍可用。";
     }
   }
   function play(kind) {
-    if (
-      !enabled ||
-      document.hidden ||
-      !document.hasFocus() ||
-      audio.state !== "running"
-    )
-      return;
+    if (!enabled || audio.state !== "running") return;
     const level = Number($("volume").value) / 100;
     if (!level) return;
     stop();
@@ -61,10 +55,7 @@ export function alerts() {
       $("audio-message").textContent = "已静音，文字提示保持开启。";
     } else await enable();
   };
-  window.addEventListener("blur", stop);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
-  });
+  window.addEventListener("pagehide", stop);
   for (const [kind, label] of Object.entries(names)) {
     const row = document.createElement("label");
     const box = document.createElement("input");
@@ -117,7 +108,7 @@ export function alerts() {
     $("event-note").textContent = text;
     clearTimeout(hide);
     hide = setTimeout(() => ($("event-note").textContent = ""), 5500);
-    if (!enabled || document.hidden || !document.hasFocus()) return events;
+    if (!enabled) return events;
     const clock = new Intl.DateTimeFormat("en-GB", {
       timeZone: $("zone").value,
       hour: "2-digit",
@@ -137,7 +128,7 @@ export function alerts() {
     ) {
       groupUntil = now + 350;
       if (event.kind === "success") successUntil = now + 3000;
-      // Chromium may expose multiple focused windows. Never queue stale audio.
+      // One notification across tabs, without queuing stale audio.
       if (navigator.locks) {
         navigator.locks
           .request(

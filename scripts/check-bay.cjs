@@ -122,6 +122,24 @@ const path = require("node:path");
         id,
       );
     }
+    const time = await p.evaluate(() => {
+      window.dispatchEvent(new Event("blur"));
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: true,
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      return window.song.currentTime;
+    });
+    await p.waitForFunction(
+      (t) => !window.song.paused && window.song.currentTime > t,
+      time,
+      { timeout: 3500 },
+    );
+    await p.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
     await p.check("#chimes");
     await p.check("#effects");
     await shot("radio");

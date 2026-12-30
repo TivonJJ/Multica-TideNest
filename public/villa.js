@@ -51,8 +51,7 @@ const $ = (id) => document.getElementById(id);
 const host = $("viewport");
 const homeView = document.documentElement.classList.contains("home");
 const panel = $("officePanel");
-if (homeView) panel.popover = "auto";
-else $("seatGroups").after($("villaTools"));
+if (!homeView) $("seatGroups").after($("villaTools"));
 document
   .querySelector(homeView ? ".studioLink" : "#studioLink")
   .setAttribute("aria-current", "page");
@@ -62,29 +61,34 @@ if (homeView) {
   const prefs = document.createElement("fieldset");
   prefs.id = "memberPreferences";
   prefs.innerHTML = "<legend>成员与工位</legend>";
-  $("myLook").hidden = $("contact").hidden = true;
+  $("myLook").hidden = $("contactTools").hidden = true;
   for (const node of [
     $("memberRow"),
     $("identity"),
     $("layout"),
-    $("contactTools"),
     $("trial"),
   ]) {
     for (const b of node.querySelectorAll("button")) b.type = "button";
     prefs.append(node);
   }
   section.append(prefs);
-  panel.setAttribute("aria-label", "员工列表");
-  const directory = document.createElement("section");
-  directory.id = "directory";
-  directory.innerHTML = `<h2>员工列表 <small id="memberCount"></small></h2>
+}
+const directory = document.createElement("section");
+const memberPanel = homeView ? panel : directory;
+memberPanel.popover = "auto";
+memberPanel.setAttribute("aria-label", "员工列表");
+directory.id = "directory";
+directory.innerHTML = `<h2>员工列表 <small id="memberCount"></small></h2>
     <input id="memberSearch" type="search" autocomplete="off" placeholder="搜索成员、角色或状态" aria-label="搜索员工">
     <div id="memberList"></div>`;
-  panel.prepend(directory);
-  $("memberSearch").oninput = renderDirectory;
-}
+if (homeView) panel.prepend(directory);
+else document.body.append(directory);
+$("walkMembers").popoverTargetElement = memberPanel;
+$("memberSearch").oninput = renderDirectory;
+memberPanel.addEventListener("beforetoggle", (event) => {
+  if (event.newState === "open" && walk.active) walk.forTalk();
+});
 function renderDirectory() {
-  if (!homeView) return;
   const query = $("memberSearch").value.trim().toLowerCase();
   const rows = roster().map((a) => [
     a.id,
@@ -109,8 +113,8 @@ function renderDirectory() {
       const b = button("", () => {
         const agent = roster().find((m) => m.id === id);
         if (!agent) return;
-        panel.hidePopover();
-        select(agent);
+        memberPanel.hidePopover();
+        if (!walk.active) select(agent);
         talk.open(id, undefined, undefined, true);
       });
       b.innerHTML =
@@ -140,7 +144,7 @@ for (const args of [
   ["sceneSettings", "gear", "系统设置"],
   ["route", "route", "别墅入口 · 带路 G"],
   ["openWheel", "wheel", "系统轮盘 · X"],
-  ["walkNames", "members", "显示头顶姓名"],
+  ["walkMembers", "members", "员工列表"],
   ["perspective", "camera", "第三人称 · V"],
   ["leave", "exit", "退出漫游 · I"],
   ["walkSettings", "gear", "系统设置"],
@@ -200,7 +204,28 @@ function syncFullscreen() {
     else $("seatGroups").after($("villaTools"));
   }
 }
-document.addEventListener("fullscreenchange", syncFullscreen);
+// A short Escape belongs to the active dialog, popover or walk controls.
+// Leave the browser's emergency long press and OS shortcuts intact.
+document.addEventListener("fullscreenchange", async () => {
+  syncFullscreen();
+  if (!fullscreen()) {
+    navigator.keyboard?.unlock?.();
+    return;
+  }
+  try {
+    await navigator.keyboard.lock(["Escape"]);
+  } catch {
+    // Permission denied. Keep the game layout without competing for Escape.
+    if (!fullscreen()) return;
+    fallback = true;
+    try {
+      await document.exitFullscreen();
+    } catch {
+      fallback = !fullscreen();
+    }
+    syncFullscreen();
+  }
+});
 async function toggleFullscreen() {
   if (fallback) fallback = false;
   else if (fullscreen()) {
@@ -209,6 +234,8 @@ async function toggleFullscreen() {
     } catch {
       /* Browser already exited. */
     }
+  } else if (!navigator.keyboard?.lock) {
+    fallback = true;
   } else {
     try {
       await root.requestFullscreen();
@@ -220,16 +247,13 @@ async function toggleFullscreen() {
   syncFullscreen();
 }
 $("expand").onclick = $("walkExpand").onclick = toggleFullscreen;
+// Repeated keydowns from a held Escape must not dismiss nested panels.
 window.addEventListener("keydown", (e) => {
-  if (
-    e.key === "Escape" &&
-    !document.querySelector("dialog[open]") &&
-    !(panel.popover && panel.matches(":popover-open")) &&
-    !walk.active &&
-    (fullscreen() || fallback)
-  )
-    toggleFullscreen();
-});
+  if (e.key === "Escape" && e.repeat && (fullscreen() || fallback)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+}, true);
 const studio = photoStudio();
 const studioLights = studio.children
   .filter((o) => o.isLight)
@@ -442,6 +466,7 @@ function openRoom(id) {
   else rooms.open(id);
 }
 const walk = walkControls({
+  isFullscreen: () => fullscreen() || fallback,
   ensureVilla,
   castPool,
   portrait,
@@ -893,6 +918,11 @@ let last = 0,
   lastShadow = 0;
 const focusPoint = new T.Vector3();
 renderer.setAnimationLoop((ms) => {
+  if (walk.playingDarts) {
+    if (!document.hidden) walk.renderDarts(ms, renderer);
+    invalidate = true;
+    return;
+  }
   const previewing = !inVilla() && !closeUp.active;
   const still = previewing ? room.paused : reduce.matches;
   if (

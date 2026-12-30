@@ -1,4 +1,5 @@
-import { dartGame, dartLine } from "./darts.js";
+import { dartLine } from "./darts.js";
+import { dartGame } from "./dart-game.js";
 import { walkBack } from "./villa-life.js";
 import { lookLock } from "./look-lock.js";
 import { petVisit } from "./pet-visit.js";
@@ -7,9 +8,10 @@ import { beachVisit } from "./bay.js";
 import { visitorBody } from "./visitor-body.js";
 import { villaAudio } from "./radio.js";
 import { bayNotices } from "./bay-notices.js";
-import { visitor, room, stops } from "./walk.js";
+import { visitor, room, stops, teamScreenSide } from "./walk.js";
 
 export function walkControls({
+  isFullscreen,
   ensureVilla,
   castPool,
   portrait,
@@ -71,11 +73,14 @@ export function walkControls({
   canvas.tabIndex = -1;
   let holdTimer, holdCode;
   const pet = petVisit(scene, plan, camera, audio.effect);
+  const memberPanel = $("walkMembers").popoverTargetElement;
+  const browsingMembers = () => memberPanel.matches(":popover-open");
   const mouse = lookLock(
     canvas,
     () => !!player,
     () =>
       notices.open ||
+      browsingMembers() ||
       !$("directions").hidden ||
       !!document.querySelector("dialog[open]") ||
       !!social.stage ||
@@ -86,6 +91,7 @@ export function walkControls({
       if (social.menu) social.close();
     },
   );
+  memberPanel.addEventListener("toggle", () => mouse.resume());
   const { locked } = mouse;
   function fixedCamera() {
     const a = visit?.sports.activity;
@@ -107,7 +113,7 @@ export function walkControls({
       player &&
       !carry.active &&
       !visit.sports.activity &&
-      visit.bed < 0 &&
+      (visit.bed < 0 || pet.held) &&
       visit.cup !== "hand" &&
       !goal &&
       !player.airborne &&
@@ -139,7 +145,8 @@ export function walkControls({
       return;
     routes(false);
     if (!system) {
-      if (!social.focus && pet.nearby && petMenu(undefined, held)) return;
+      if ((pet.held || !social.focus) && pet.nearby && petMenu(undefined, held))
+        return;
       if (
         !visit.sports.activity &&
         !carry.active &&
@@ -155,7 +162,7 @@ export function walkControls({
           "route",
           "visit",
           "perspective",
-          "walkNames",
+          "walkMembers",
           "soundButton",
           "walkBriefs",
           "walkGather",
@@ -209,7 +216,8 @@ export function walkControls({
     mouse.clear();
     pet.release();
     host.classList.remove("walking");
-    document.querySelector("aside").inert = false;
+    $("officePanel").inert = false;
+    if (browsingMembers()) memberPanel.hidePopover();
     document.querySelector("header").inert = false;
     exit();
   }
@@ -226,7 +234,7 @@ export function walkControls({
     $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
 
     host.classList.add("walking");
-    document.querySelector("aside").inert = true;
+    if (!$("officePanel").popover) $("officePanel").inert = true;
     document.querySelector("header").inert = true;
     enter();
     canvas.focus({ preventScroll: true });
@@ -249,7 +257,6 @@ export function walkControls({
         return;
       routes(false);
       pause();
-      pet.drop(player.position);
       visit.sports.stop(player.position);
       if (visit.bed >= 0) visit.use("e", player.position);
       const agent = selected();
@@ -267,8 +274,13 @@ export function walkControls({
     pause();
     mouse.suspend(manual);
   }
+  function frameLap() {
+    if (pet.held && visit.bed >= 0)
+      player.position.pitch = third ? -0.29 : -1.24;
+  }
   function perspective(next) {
     third = next;
+    frameLap();
     $("perspective").setAttribute("aria-pressed", String(third));
     $("perspective").dataset.tip = third
       ? "切换第一人称 · V"
@@ -280,8 +292,8 @@ export function walkControls({
     if (pet.active || visit.sports.activity || carry.active || visit.bed >= 0)
       return;
     if (
-      Math.abs(p.x - dartLine.x) < 1.62 &&
-      Math.abs(p.z - dartLine.z) < 1.06 &&
+      Math.abs(p.x - dartLine.x) < 0.92 &&
+      Math.abs(p.z - dartLine.z) < 0.85 &&
       Math.cos(p.yaw) < -0.35
     )
       return ["darts", "玩飞镖"];
@@ -289,16 +301,18 @@ export function walkControls({
     if (Math.abs(p.x + 10.84) < 1.68 && p.z > 0.5 && p.z < 2.9)
       return ["radio", "选择唱片"];
     if (room(p) === "灵感室") return ["ideas", "讨论灵感"];
-    if (Math.abs(p.x - stops.whiteboard.x) >= 1.95) return;
-    if (p.z > 6.9 && p.z < 9.19) return ["whiteboard", "查看团队看板"];
-    if (p.z > 3.65 && p.z < 6.07) return ["activity", "查看团队动态"];
+    const side = teamScreenSide(p);
+    if (side)
+      return [side, side === "whiteboard" ? "查看团队看板" : "查看团队动态"];
   }
   function use(key) {
     if (pet.held) {
-      if (key !== "r") return false;
-      pet.drop(player.position);
-      changed = true;
-      return true;
+      if (key === "r") {
+        pet.drop(player.position);
+        changed = true;
+        return true;
+      }
+      if (key === "f" && canPet() && !social.menu) return pet.stroke();
     }
     if (carry.active && !notices.open) {
       if (key === "r") {
@@ -325,6 +339,7 @@ export function walkControls({
     }
     const before = visit.sports.activity;
     if (!visit.use(key, player.position)) return false;
+    if (key === "e") frameLap();
     const game = visit.sports.activity?.game;
     if (!before && game) {
       const choice = selected()?.id;
@@ -337,7 +352,8 @@ export function walkControls({
           style: partner.style,
         };
     }
-    if (key === "e" && visit.bed >= 0 && !visit.seat.kind) notices.arrive();
+    if (key === "e" && !pet.held && visit.bed >= 0 && !visit.seat.kind)
+      notices.arrive();
     if (before !== visit.sports.activity || key === "e") pause();
     changed = true;
     return true;
@@ -354,6 +370,7 @@ export function walkControls({
     return interact() || use("f");
   }
   function interact() {
+    if (pet.held) return use("e") || petMenu();
     if (!social.focus && pet.nearby && petMenu()) return true;
     // In third person the highlighted member takes priority over the room
     // hotspot, just as when holding E. The separate object button still works.
@@ -423,7 +440,7 @@ export function walkControls({
   );
   $("greet").onclick = () => wheel(false);
   window.addEventListener("keydown", (e) => {
-    if (document.querySelector("dialog[open]")) return;
+    if (browsingMembers() || document.querySelector("dialog[open]")) return;
     if (
       player &&
       locked() &&
@@ -472,7 +489,7 @@ export function walkControls({
     if (e.key === "Escape" && player) {
       e.preventDefault();
       if (fixedCamera() || pet.held) return use("r");
-      leave();
+      if (!isFullscreen()) leave();
       return;
     }
     if (
@@ -730,7 +747,7 @@ export function walkControls({
     if (!third && visit.bed >= 0) {
       const yaw = visit.seat.yaw;
       p.yaw = yaw + Math.max(-1.42, Math.min(1.42, p.yaw - yaw));
-      p.pitch = Math.max(-0.97, Math.min(0.65, p.pitch));
+      p.pitch = Math.max(pet.held ? -1.44 : -0.97, Math.min(0.65, p.pitch));
     }
     audio.shore(p);
     visit.gesture = third ? social.gesture : null;
@@ -745,17 +762,15 @@ export function walkControls({
     $("sportStatus").hidden = !status || (player.navigating && !carry.active);
     if ($("sportStatus").textContent !== status)
       $("sportStatus").textContent = status;
-    const a = pet.held
-      ? { r: "放下动物" }
-      : carry.active
-        ? {
-            f:
-              !carry.active.flight && !carry.active.landing && nearestPool(p)
-                ? "抛进泳池"
-                : null,
-            r: carry.active.flight || carry.active.landing ? null : "放下",
-          }
-        : visit.commands(p);
+    const a = carry.active
+      ? {
+          f:
+            !carry.active.flight && !carry.active.landing && nearestPool(p)
+              ? "抛进泳池"
+              : null,
+          r: carry.active.flight || carry.active.landing ? null : "放下",
+        }
+      : visit.commands(p);
     for (const [id, label, key] of [
       ["use", nearby(p)?.[1] ?? a.e, "E"],
       ["drink", a.f, "F"],
@@ -805,8 +820,21 @@ export function walkControls({
           return;
         release();
       }
-      darts ??= dartGame(audio.effect);
-      darts();
+      darts ??= dartGame({
+        scene,
+        canvas,
+        castPool,
+        visitorStyle,
+        play: audio.effect,
+        reduce,
+      });
+      darts.start();
+    },
+    get playingDarts() {
+      return darts?.active;
+    },
+    renderDarts(ms, renderer) {
+      darts.draw(ms, renderer, body.root, actors());
     },
     petMenu,
     forTalk() {

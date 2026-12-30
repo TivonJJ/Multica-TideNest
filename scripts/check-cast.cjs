@@ -86,6 +86,8 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await page.mouse.wheel(0, -64);
     await page.dblclick("canvas", { position: { x: 32, y: 530 } });
     await page.keyboard.press("Escape");
+    assert.ok(await page.evaluate(() => !!document.fullscreenElement));
+    await page.click("#expand");
     await page.waitForSelector('#expand[aria-pressed="false"]');
     assert.ok(await page.isVisible(".coastalHeader"));
     assert.ok(await page.isHidden("#sceneSettings"));

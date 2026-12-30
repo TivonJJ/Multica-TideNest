@@ -1,3 +1,4 @@
+import { nameDisplay } from "./name-display.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
   house: '<path d="M2 11 12 3l10 8M5 9v11h5v-6h4v6h5V9"/>',
@@ -140,6 +141,7 @@ export function settings(villa) {
       <option value="q">Q 版</option>
       <option value="vrm">成人比例 · 二次元</option>
     </select></label>
+    <label><input id="showNames" type="checkbox" checked>显示头顶姓名</label>
     <p id="characterStatus" role="status"></p>
     <p>八位角色各有 Q 版和二次元造型，按成员固定在本机。漫游、对话和新通知跟随画风。Q 版自定义装扮会保留。</p>
     <a href="/villa.html?view=team&amp;try=rui">在形象工作室看合影 ↗</a>
@@ -176,7 +178,7 @@ export function settings(villa) {
   }
   const note = document.createElement("small");
   note.className = "settingNote";
-  note.textContent = "偏好设置保存在本机。声音需手动开启。";
+  note.textContent = "声音需手动开启，切换窗口后继续播放。";
   content.append(note);
   const open = (id) => {
     choose(id);
@@ -189,6 +191,7 @@ export function settings(villa) {
     $("studioMix").onclick = () => open("radio");
     $("soundButton").onclick = () => open("radio");
   } else {
+    nameDisplay($("showNames"), () => {});
     const update = () =>
       ($("skyLabel").textContent =
         $("dayTime").selectedOptions[0].text +

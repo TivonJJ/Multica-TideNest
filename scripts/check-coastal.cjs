@@ -198,21 +198,56 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     );
     await checkFullscreen(true);
     await shot("fullscreen");
+    await p.click("#sceneSettings");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#mix", {state:"hidden"});
+    await p.click("#panelToggle");
+    await p.waitForSelector("#memberSearch");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#memberSearch", {state:"hidden"});
+    await p.keyboard.press("Escape");
+    await checkFullscreen(true);
+    assert.ok(await p.evaluate(() => !!document.fullscreenElement));
     await p.click("#walk");
     await p.keyboard.press("Tab");
     await p.waitForSelector("#walkSettings");
+    await p.click("#walkMembers");
+    await p.waitForSelector("#memberSearch");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#memberSearch", {state:"hidden"});
+    await p.keyboard.press("Escape");
+    assert.ok(await p.isVisible("#viewport.walking"));
+    assert.ok(await p.evaluate(() => !!document.fullscreenElement));
     await p.click("#leave");
     await checkFullscreen(true);
     await p.click("#expand");
     await p.waitForFunction(() => !document.fullscreenElement);
     await checkFullscreen(false);
+    // Simulate refusal after native entry. Escape must still leave the
+    // viewport layout intact and no subsequent automatic entry is allowed.
     await p.evaluate(() => {
+      navigator.keyboard.lock = async (keys) => {
+        window.lockAttempt = keys;
+        throw new DOMException("denied", "NotAllowedError");
+      };
+    });
+    await p.click("#expand");
+    await p.waitForFunction(() => window.lockAttempt && !document.fullscreenElement);
+    assert.deepEqual(await p.evaluate(() => window.lockAttempt), ["Escape"]);
+    await p.keyboard.press("Escape");
+    await checkFullscreen(true);
+    await p.click("#expand");
+    await checkFullscreen(false);
+    await p.evaluate(() => {
+      delete navigator.keyboard.lock;
       document.documentElement.requestFullscreen = () =>
         Promise.reject(new Error("unsupported"));
     });
     await p.click("#expand");
     await checkFullscreen(true);
     await p.keyboard.press("Escape");
+    await checkFullscreen(true);
+    await p.click("#expand");
     await checkFullscreen(false);
     await p.keyboard.press("5");
     assert.equal(await p.isVisible("#viewport.walking"), false);

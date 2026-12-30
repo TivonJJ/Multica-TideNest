@@ -1,24 +1,27 @@
 const key = "atm.display.names";
-export function nameDisplay(button, refresh, checkbox) {
+export function nameDisplay(control, refresh) {
+  const checkbox = control.type === "checkbox";
   let visible = true;
   try {
     visible = localStorage.getItem(key) !== "off";
   } catch {}
   function update() {
-    button.setAttribute("aria-pressed", String(visible));
-    button.title = visible ? "隐藏头顶姓名" : "显示头顶姓名";
-    if (checkbox) checkbox.checked = visible;
+    if (checkbox) control.checked = visible;
+    else {
+      control.setAttribute("aria-pressed", String(visible));
+      control.title = visible ? "隐藏头顶姓名" : "显示头顶姓名";
+    }
   }
   function toggle() {
-    visible = !visible;
+    visible = checkbox ? control.checked : !visible;
     try {
       localStorage.setItem(key, visible ? "on" : "off");
     } catch {}
     update();
     refresh();
   }
-  button.onclick = toggle;
-  if (checkbox) checkbox.onchange = toggle;
+  if (checkbox) control.onchange = toggle;
+  else control.onclick = toggle;
   window.addEventListener("storage", (e) => {
     if (e.key !== key && e.key !== null) return;
     visible = e.newValue !== "off";

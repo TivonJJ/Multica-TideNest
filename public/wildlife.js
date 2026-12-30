@@ -32,7 +32,8 @@ function animal(parent, kind) {
     oval(head, ink, 0, -0.035, -0.238, 0.069, 0.049, 0.041);
     if (!cat) oval(head, 0xff9588, 0, -0.125, -0.21, 0.075, 0.104, 0.029);
   }
-  const legs = [];
+  const legs = [],
+    eyes = [];
   for (const s of [-1, 1]) {
     if (cat) {
       mesh(
@@ -67,6 +68,7 @@ function animal(parent, kind) {
       lizard ? 0.059 : 0.007,
       lizard ? -0.095 : -0.163,
     );
+    eyes.push(eye);
     oval(eye, ink, 0, 0, 0, 0.061, 0.079, 0.052);
     oval(eye, cream, -0.009, 0.016, -0.023, 0.021, 0.021, 0.013);
     for (const end of [-1, 1]) {
@@ -106,6 +108,19 @@ function animal(parent, kind) {
     pose(t, resting) {
       const phase = t * (lizard ? 16 : 11);
       const fed = p.userData.fedUntil > performance.now();
+      const lap = p.userData.lap && !lizard;
+      for (const eye of eyes) eye.scale.y = lap && fed ? 0.16 : 1;
+      if (lap) {
+        body.position.y = 0.18 + 0.008 * Math.sin(t * 2.4);
+        head.rotation.x = fed ? 0.12 + 0.08 * Math.cos(t * 10) : 0.05;
+        head.rotation.y = 0.41 + 0.12 * Math.sin(t * 1.7);
+        tail.rotation.x = -1.09;
+        tail.rotation.y = 0.25 * Math.sin(t * 2.3);
+        tail.rotation.z = 0.18;
+        for (const leg of legs) leg.rotation.x = 1.23;
+        return;
+      }
+      tail.rotation.x = 0;
       head.rotation.x = fed ? -0.25 + 0.24 * Math.cos(t * 13) : 0;
       tail.rotation.z = fed ? 0.57 * Math.sin(t * 17) : 0;
       head.rotation.y = 0.24 * Math.sin(t * 1.7);

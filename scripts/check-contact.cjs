@@ -123,7 +123,10 @@ window.fixture = {
       });
     });
     const vrm = process.env.CHARACTERS === "vrm";
-    if (vrm) await p.addInitScript(() => localStorage.setItem("atm.coast.characters", "vrm"));
+    if (vrm)
+      await p.addInitScript(() =>
+        localStorage.setItem("atm.coast.characters", "vrm"),
+      );
     await p.goto(url + "/villa.html");
     await p.waitForFunction(() => window.feed?.onmessage);
     const agents = ["乔", "澄", "林", "夏", "宁", "周", "悠", "安", "苏"].map(
@@ -198,7 +201,13 @@ window.fixture = {
     await p.click("#talkClose");
     await p.waitForSelector("#viewport:not(.conversing)");
     assert.deepEqual(await p.evaluate(() => window.fixture.lens()), before);
-    await p.uncheck("#showNames");
+    const names = async (enabled, settings = "#settingsButton") => {
+      await p.click(settings);
+      await p.click('button[data-section="characters"]');
+      await p.setChecked("#showNames", enabled);
+      await p.click("#closeMix");
+    };
+    await names(false);
     await p.waitForSelector("#names", { state: "hidden" });
     await p.mouse.click(box.x + box.width / 2, box.y + box.height + 18);
     await p.waitForSelector("#talk.drawer[open]");
@@ -209,7 +218,7 @@ window.fixture = {
     await p.click("#talkClose");
     await p.waitForSelector("#viewport:not(.conversing)");
     assert.deepEqual(await p.evaluate(() => window.fixture.lens()), before);
-    await p.check("#showNames");
+    await names(true);
     await feed(true);
     await badge.click();
     await p.waitForSelector('#issueInfo:text("交付规格")');
@@ -301,7 +310,12 @@ window.fixture = {
     await p.mouse.dblclick(260, 610);
     await p.click("#walk");
     await p.keyboard.press("Tab");
-    await p.click("#walkNames");
+    await p.click("#walkMembers");
+    await p.waitForSelector("#memberList button");
+    await p.keyboard.press("Escape");
+    await p.waitForSelector("#directory", { state: "hidden" });
+    assert.ok(await p.isChecked("#showNames"));
+    await names(false, "#walkSettings");
     await p.waitForSelector("#names", { state: "hidden" });
     await p.click("#leave");
     await p.reload();
@@ -312,7 +326,9 @@ window.fixture = {
     await p.click("[data-view=house]");
     // The studio resolved only the selected actor. Wait for the villa cast
     // before projecting and clicking individual animals on the canvas.
-    await p.waitForSelector(`#viewport[data-view=house][data-count="8"][data-characters=${vrm ? "vrm" : "q"}]`);
+    await p.waitForSelector(
+      `#viewport[data-view=house][data-count="8"][data-characters=${vrm ? "vrm" : "q"}]`,
+    );
     await p.evaluate(
       () =>
         new Promise((r) =>

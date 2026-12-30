@@ -161,7 +161,7 @@ html:not(.home) #panelToggle,
 }
 @media (hover: hover) {
   .walkTools
-    .gameIcon:where(:not(#walkNames)):is(:hover, :focus-visible):before,
+    .gameIcon:is(:hover, :focus-visible):before,
   #villaTools .gameIcon:is(:hover, :focus-visible):before,
   .coastalHeader .gameIcon:is(:hover, :focus-visible):after {
     content: attr(data-tip);

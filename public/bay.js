@@ -61,13 +61,14 @@ export function beachVisit(play, plan, actors = () => []) {
         agent?.state !== "offline" &&
         [m?.at, m?.goal, m].some((pt) => pt && near(q, pt, 0.64)),
     );
+  const sameRow = (a, b) => a.kind === b.kind && a.row === b.row;
   const canStretch = (q) =>
-    !wide(q) || !plan.furniture.some((s) => s.kind === q.kind && occupied(s));
+    !wide(q) || !plan.furniture.some((s) => sameRow(s, q) && occupied(s));
   function rest(p, lie) {
     reclined = lie;
     pose = selected;
     if (lie && wide(selected)) {
-      const row = plan.furniture.filter((s) => s.kind === selected.kind);
+      const row = plan.furniture.filter((s) => sameRow(s, selected));
       pose = {
         ...row[Math.floor(row.length / 2)],
         yaw: selected.kind === "bench" ? -Math.PI / 2 : 0,
@@ -145,8 +146,26 @@ export function beachVisit(play, plan, actors = () => []) {
     if (lounger(selected) || wide(selected)) return "躺下";
     return selected.kind === "stool" ? "放松" : "靠躺";
   }
+  // With both hands full, only a seat can take E. Skip nearby sports,
+  // counter transfers and reclining until the animal is put down.
+  function sit(p, chair, lap) {
+    if (bed >= 0) stand(p);
+    else {
+      bed = chair;
+      previous = { yaw: p.yaw, pitch: p.pitch };
+      selected = seats()[bed];
+      rest(p, !lap && lounger(selected));
+    }
+  }
   // The keyboard and the HUD share one set of context-dependent actions.
   function commands(p) {
+    if (visit.pet?.held) {
+      return {
+        e: bed >= 0 ? "抱着起身" : actions(p).chair >= 0 ? "抱着坐下" : null,
+        f: "抚摸",
+        r: "放下动物",
+      };
+    }
     if (sports.activity) return sports.choices(p);
     const a = actions(p);
     return {
@@ -166,6 +185,13 @@ export function beachVisit(play, plan, actors = () => []) {
     };
   }
   function use(key, p) {
+    if (visit.pet?.held) {
+      if (key !== "e") return false;
+      const { chair } = actions(p);
+      if (chair < 0) return false;
+      sit(p, chair, true);
+      return true;
+    }
     if (sports.activity) return sports.use(key, p);
     if (key === "e" && bed < 0 && sports.choices(p).e) {
       if (sip || !sports.use(key, p)) return false;
@@ -186,14 +212,7 @@ export function beachVisit(play, plan, actors = () => []) {
       sip = 1.35;
       play("sip");
     } else if (key === "e" && a.chair >= 0) {
-      if (bed >= 0) {
-        stand(p);
-      } else {
-        bed = a.chair;
-        previous = { yaw: p.yaw, pitch: p.pitch };
-        selected = seats()[bed];
-        rest(p, lounger(selected));
-      }
+      sit(p, a.chair, false);
     } else if (
       !sip &&
       ((key === "r" && a.secondary) || (key === "e" && a.primary))
@@ -203,7 +222,7 @@ export function beachVisit(play, plan, actors = () => []) {
     } else return false;
     return true;
   }
-  return {
+  const visit = {
     commands,
     sports,
     actions,
@@ -237,4 +256,5 @@ export function beachVisit(play, plan, actors = () => []) {
       return Math.sin((Math.PI * sip) / 1.35);
     },
   };
+  return visit;
 }

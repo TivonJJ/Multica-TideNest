@@ -221,11 +221,7 @@ export function skyControls(getModel, redraw) {
       " · " +
       weather.selectedOptions[0].text;
     sync(
-      active &&
-        sound.checked &&
-        weather.value !== "clear" &&
-        document.hasFocus() &&
-        !document.hidden,
+      active && sound.checked && weather.value !== "clear",
       model?.storm,
       event?.target === sound && sound.checked,
     );
@@ -233,8 +229,10 @@ export function skyControls(getModel, redraw) {
   }
   for (const el of [time, weather, sound]) el.onchange = update;
 
-  for (const name of ["focus", "blur", "visibilitychange"])
-    window.addEventListener(name, update);
+  window.addEventListener("pagehide", () => sync(false));
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) update();
+  });
   setInterval(() => {
     if (time.value === "auto") update();
   }, 60000);

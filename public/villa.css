@@ -865,14 +865,6 @@ kbd {
   margin-top: 10px;
   justify-content: space-between;
 }
-#contactTools label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  font-weight: 500;
-}
-#contactTools input,
 #talk input {
   accent-color: #157466;
 }
@@ -2122,7 +2114,7 @@ body:has(#talk[open]) {
   height: 100%;
   position: relative;
 }
-.home #officePanel {
+:is(.home #officePanel, #directory[popover]) {
   position: fixed;
   inset: 70px min(86px, 4vw) auto auto;
   margin: 0;
@@ -2139,7 +2131,7 @@ body:has(#talk[open]) {
   .home main {
     height: calc(100dvh - 48px);
   }
-  .home #officePanel {
+  :is(.home #officePanel, #directory[popover]) {
     top: 53px;
   }
 }
@@ -2804,7 +2796,7 @@ html:not(.home) #viewport {
   display: none;
 }
 #officePanel:not([popover]),
-.home #officePanel {
+:is(.home #officePanel, #directory[popover]) {
   background: linear-gradient(160deg, #fffdf3, #fff8e7 67%, #ffefd1);
   border: 2px solid #fffcf0;
   border-radius: 25px;
@@ -2817,7 +2809,7 @@ html:not(.home) #viewport {
   margin: var(--hud-clear) 18px 19px 0;
   overscroll-behavior: contain;
 }
-.home #officePanel {
+:is(.home #officePanel, #directory[popover]) {
   top: var(--hud-clear);
   right: 83px;
   max-height: calc(100dvh - var(--hud-clear) - 12px);
@@ -2910,12 +2902,6 @@ html:not(.home) #viewport {
 }
 #officePanel #identity .row label {
   min-width: 4em;
-}
-#contactTools label {
-  font-size: 13px;
-}
-#officePanel #showNames {
-  margin: 0 4px 0 0;
 }
 #officePanel fieldset {
   margin-top: 17px;
@@ -3057,7 +3043,7 @@ html:not(.home) #viewport {
   #officePanel footer {
     bottom: -14px;
   }
-  .home #officePanel {
+  :is(.home #officePanel, #directory[popover]) {
     right: 10px;
   }
 }
@@ -3097,124 +3083,156 @@ html:not(.home) #viewport {
   }
 }
 
+
+body:has(#darts[open]) :is(.coastalHeader, #viewport > :not(canvas)) {
+  visibility: hidden;
+}
 #darts {
-  width: min(94vw, 560px);
-  padding: 18px 22px;
-  border: 1px solid #61958b;
-  border-radius: 25px;
-  background: radial-gradient(ellipse at 50% 35%, #23635d, #092c30);
-  box-shadow:
-    0 6px #062328,
-    0 22px 56px #001b24a6;
-  color: #fff1cf;
-  text-align: center;
-}
-#darts::backdrop {
-  background: #0c222998;
-  backdrop-filter: blur(6px);
-}
-#darts header {
-  display: flex;
-  position: static;
-  background: none;
-  border: 0;
-  height: auto;
-  padding: 0;
-  align-items: center;
-  gap: 16px;
-  color: inherit;
-}
-#darts header div:first-child {
-  text-align: left;
-  margin-right: auto;
-}
-#darts h2 {
-  font-size: 20px;
-  margin: 0;
-}
-#darts small {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: #87d7c3;
-}
-#darts strong {
-  font-size: 26px;
-  color: #ffc66a;
-}
-#darts button {
-  font-weight: 700;
-  background: #ffe9bd;
-  border: 0;
-  color: #16473e;
-  border-radius: 14px;
-  padding: 8px 14px;
-  box-shadow: 0 3px #b27b46;
-}
-#darts header button {
-  font-size: 22px;
-  line-height: 1;
-  padding: 8px 12px;
-}
-.dartStage {
-  position: relative;
-  width: min(100%, max(185px, calc(100dvh - 255px)));
-  aspect-ratio: 1;
-  margin: 12px auto;
-  overflow: hidden;
-}
-#darts canvas {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
-  outline: none;
-  cursor: crosshair;
-  touch-action: none;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+  color: #fff5d9;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
 }
-.dartStage i,
-.dartHits span {
+#darts::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+.dartField {
   position: absolute;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
+  inset: 0;
+  touch-action: none;
+  cursor: none;
+  outline: none;
+  user-select: none;
 }
-.dartStage i {
+.dartField i {
+  position: absolute;
+  width: 21px;
+  height: 21px;
   border: 2px solid white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
   box-shadow:
-    0 0 0 2px #06232891,
-    inset 0 0 0 1px #06232891;
-  width: 17px;
-  height: 17px;
+    0 0 0 2px #1237318a,
+    inset 0 0 0 1px #1237318a;
+  pointer-events: none;
 }
-.dartHits span {
-  width: 10px;
-  height: 10px;
-  background: #ffcc59;
-  border: 2px solid #062328;
-}
-.dartHits span::after {
+.dartField i::after {
   content: "";
   position: absolute;
-  bottom: 3px;
-  left: 2px;
-  width: 3px;
-  height: 25px;
-  transform: rotate(35deg);
-  transform-origin: bottom;
-  background: white;
-  box-shadow: 0 -7px 0 2px #ff9a43;
+  inset: 6px;
+  border-radius: 50%;
+  background: #ffcc56;
+  box-shadow: 0 0 0 1px #082b29;
+}
+#darts :is(.dartScore, .dartGuide) {
+  position: absolute;
+  background: linear-gradient(155deg, #174844ed, #082e30ee);
+  color: #fff8e0;
+  border: 1px solid #89c9b499;
+  border-radius: 20px;
+  box-shadow:
+    0 4px #072728bb,
+    0 9px 28px #1029203d;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+}
+#darts .dartScore {
+  top: 18px;
+  left: 18px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 5px 18px;
+  padding: 12px 18px;
+}
+.dartScore > div:first-child {
+  grid-row: span 2;
+  display: grid;
+  text-align: center;
+}
+#darts small {
+  font-size: 12px;
+  color: #bde3d7;
+}
+.dartScore strong {
+  font-size: 30px;
+  color: #ffcf72;
+  line-height: 1.15;
+}
+.dartRound {
+  font-weight: 700;
+  font-size: 13px;
+}
+#darts .dartBonus {
+  position: absolute;
+  top: 108px;
+  left: 20px;
+  font-weight: bold;
+  font-size: 13px;
+  color: #64390b;
+  background: #ffe099;
+  padding: 6px 13px;
+  border-radius: 15px;
+  pointer-events: none;
+  box-shadow: 0 2px #ac713a;
+}
+@media (max-height: 540px) {
+  #darts .dartBonus {
+    top: 78px;
+    left: 9px;
+    font-size: 11px;
+  }
+}
+.dartChips {
+  display: flex;
+  gap: 5px;
+}
+.dartChips b {
+  background: #042327a8;
+  border-radius: 8px;
+  min-width: 28px;
+  padding: 3px;
+  text-align: center;
+  font-size: 14px;
+}
+#darts .dartGuide {
+  inset: auto auto 4.5% 50%;
+  transform: translateX(-50%);
+  width: min(368px, 93vw);
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  padding: 14px 22px;
+  margin: 0;
+}
+.dartGuide output {
+  color: #fff2c7;
+  font-weight: bold;
+  font-size: 16px;
 }
 .dartMeter {
   height: 10px;
   border-radius: 8px;
   position: relative;
-  margin: 14px 8%;
+  margin: 3px;
   background: linear-gradient(
     90deg,
-    #0a2426,
-    #449a89 61%,
-    #ffbf53 61% 75%,
-    #449a89 75%,
-    #0a2426
+    #286569,
+    #40ac99 59%,
+    #ffd478 59% 77%,
+    #e99456 77%,
+    #cb5a42
   );
 }
 .dartMeter b {
@@ -3226,10 +3244,45 @@ html:not(.home) #viewport {
   border-radius: 6px;
   transform: translateX(-50%);
 }
-#darts p {
-  font-size: 13px;
-  margin: 8px 0;
-  color: #b3d5ce;
+#darts button {
+  pointer-events: auto;
+  background: #ffedc9;
+  color: #15453f;
+  border: 0;
+  font-weight: 700;
+  border-radius: 13px;
+  box-shadow: 0 3px #b18352;
+  padding: 8px 16px;
+}
+#darts .dartClose {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  line-height: 1;
+  font-size: 25px;
+  padding: 8px 13px;
+}
+#darts:has(.dartReplay:not([hidden])) .dartGuide :is(small, .dartMeter) {
+  display: none;
+}
+#darts[data-phase="hit"] output {
+  color: #ffce69;
+}
+@media (max-height: 540px) {
+  #darts .dartGuide {
+    padding: 9px;
+    gap: 5px;
+    bottom: 8px;
+  }
+  .dartGuide small {
+    display: none;
+  }
+  #darts .dartScore {
+    top: 6px;
+    left: 8px;
+    transform-origin: 0 0;
+    transform: scale(0.78);
+  }
 }
 
 #directory h2 {
@@ -3255,12 +3308,12 @@ html:not(.home) #viewport {
   display: grid;
   gap: 7px;
   margin-top: 12px;
-  max-height: min(55dvh, calc(100dvh - 300px));
+  max-height: clamp(90px, calc(100dvh - 260px), 55dvh);
   overflow: auto;
   overscroll-behavior: contain;
   padding: 2px 4px 5px 1px;
 }
-.home #officePanel #memberList button[data-member] {
+:is(#officePanel, #directory) #memberList button[data-member] {
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) auto 10px;
   align-items: center;
@@ -3274,8 +3327,7 @@ html:not(.home) #viewport {
   background: #ffffffa6;
   box-shadow: 0 2px #345e4621;
 }
-.home
-  #officePanel
+:is(#officePanel, #directory)
   #memberList
   button[data-member]:is(:hover, :focus-visible, [aria-current]) {
   background: #def2e8;
@@ -3321,9 +3373,6 @@ html:not(.home) #viewport {
   width: auto;
   flex: 1;
   min-width: 105px;
-}
-#memberPreferences #contactTools {
-  margin-top: 12px;
 }
 #memberPreferences #identityHint {
   color: #38665c;

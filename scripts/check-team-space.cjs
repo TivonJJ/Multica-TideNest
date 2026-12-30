@@ -45,6 +45,13 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
         body:
           (await response.text()) +
           `
+        window.stationCenter = id => {
+          let screen;
+          scene.traverseVisible(o=>{if(o.userData.station===id)screen=o});
+          const p=screen.getWorldPosition(new T.Vector3()).project(camera);
+          const rect=canvas.getBoundingClientRect();
+          return [rect.left+(1+p.x)*rect.width/2, rect.top+(1-p.y)*rect.height/2];
+        };
         window.inspectEntry = (x,y,z,tx,ty,tz) => {
           camera.position.set(x,y,z);
           orbit.target.set(tx,ty,tz);
@@ -52,7 +59,13 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
         };`,
       });
     });
+    if (process.env.CHARACTERS === "vrm")
+      await p.addInitScript(() =>
+        localStorage.setItem("atm.coast.characters", "vrm"),
+      );
     await p.goto(base);
+    if (process.env.CHARACTERS === "vrm")
+      await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.waitForSelector("#names button");
     assert.equal((await p.innerText(".wordmark")).trim(), "TideNest");
     assert.ok(
@@ -61,27 +74,37 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
       ),
     );
     await shot("home");
-    async function station(id, x, y) {
+    async function clickScreen(id) {
+      const [x, y] = await p.evaluate((id) => window.stationCenter(id), id);
       await p.mouse.click(x, y);
+    }
+    async function station(id) {
+      await clickScreen(id);
       await p.waitForSelector('#roomPanel[open][data-room="' + id + '"]', {
         timeout: 5000,
       });
       await shot(id);
     }
-    await station("whiteboard", 555, 615);
+    await station("whiteboard");
     assert.equal(await p.locator("#roomList> *").count(), snap.todos.length);
     await p.locator("#roomList button").first().click();
     await p.waitForSelector("#talk.drawer[open]");
     assert.equal(await p.inputValue("#recipient"), snap.todos[0].agentId);
     await p.click("#talkClose");
-    await p.mouse.click(880, 615);
-    assert.ok(!(await p.isVisible("#roomPanel")));
-    await station("whiteboard", 555, 615);
+    for (const x of [555, 880]) {
+      await p.mouse.click(x, 615);
+      assert.ok(!(await p.isVisible("#roomPanel")));
+    }
+    await station("whiteboard");
     await p.click("[data-room-view=ranking]");
     await shot("ranking");
-    assert.ok((await p.locator("#roomList i").count()) > 0);
+    const { teamSpace } = await import("../public/team-space.js");
+    const { ranking } = teamSpace(snap);
+    assert.equal(await p.locator("#roomList i").count(), ranking.length);
+    if (!ranking.length)
+      assert.match(await p.innerText("#roomList"), /今日暂无已结束的执行/);
     await p.click("#closeRoom");
-    await station("ideas", 1090, 458);
+    await station("ideas");
     await p.selectOption(
       "#ideaMember",
       snap.agents.find((a) => a.blocked.length).id,
@@ -97,7 +120,7 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.ok(await p.isDisabled("#sendMessage"));
     await p.fill("#draftMessage", "保留之前的草稿");
     await p.click("#talkClose");
-    await station("ideas", 1090, 458);
+    await station("ideas");
     await p.click("#discuss");
     assert.equal(await p.inputValue("#draftMessage"), "保留之前的草稿");
     await p.click("#talkClose");
@@ -128,7 +151,7 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(350);
     await shot("mobile");
-    await p.mouse.click(133, 497);
+    await clickScreen("whiteboard");
     await p.waitForSelector('#roomPanel[open][data-room="whiteboard"]');
     assert.ok(
       await p.evaluate(() => {
@@ -146,11 +169,11 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.waitForTimeout(350);
     await shot("runner");
     await p.evaluate(() =>
-      window.inspectEntry(-4.47, 3.9, 0.6, -4.47, 1.68, 6.4),
+      window.inspectEntry(5.04, 3.9, -12.25, 5.04, 1.68, -6.36),
     );
     await p.waitForTimeout(350);
     await shot("back");
-    await station("activity", 720, 480);
+    await station("activity");
     assert.match(
       await p.innerText("#roomStats"),
       /需协助[\s\S]*待评审[\s\S]*已完成/,

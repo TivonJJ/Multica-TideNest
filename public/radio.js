@@ -90,8 +90,7 @@ export function radio(onPlayback) {
     btn.setAttribute("aria-pressed", String(enabled));
     if ($("studioMix")) $("studioMix").dataset.playing = String(enabled);
     $("radioState").textContent = "";
-    if (!enabled || document.hidden || !document.hasFocus())
-      return track.pause();
+    if (!enabled) return track.pause();
     const url = "/audio/" + $("station").value + ".mp3";
     if (track.getAttribute("src") !== url) track.src = url;
     try {
@@ -108,12 +107,13 @@ export function radio(onPlayback) {
     update();
   };
   $("station").onchange = update;
-  window.addEventListener("blur", () => {
+  window.addEventListener("pagehide", () => {
     version++;
     track.pause();
   });
-  window.addEventListener("focus", update);
-  document.addEventListener("visibilitychange", update);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) update();
+  });
   return {
     duck() {
       ducked = true;
@@ -141,10 +141,7 @@ function seaBreeze() {
   let exposure = 0,
     started = false;
   function sync() {
-    const gain =
-      toggle.checked && document.hasFocus() && !document.hidden
-        ? (exposure * Number(level.value)) / 100
-        : 0;
+    const gain = toggle.checked ? (exposure * Number(level.value)) / 100 : 0;
     water.volume = gain;
     if (!gain) {
       water.pause();
@@ -161,12 +158,13 @@ function seaBreeze() {
     }
   }
   toggle.onchange = level.oninput = sync;
-  window.addEventListener("focus", sync);
-  window.addEventListener("blur", () => {
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) sync();
+  });
+  window.addEventListener("pagehide", () => {
     started = false;
     water.pause();
   });
-  document.addEventListener("visibilitychange", sync);
   return (p) => {
     const next = surfLevel(p);
     if (next === exposure) return;
@@ -205,14 +203,13 @@ export function villaAudio(onPlayback, selected) {
     for (const node of playing) node.stop();
     for (const clip of fx.values()) clip.pause();
   }
-  window.addEventListener("blur", silence);
+  window.addEventListener("pagehide", silence);
   $("effects").onchange = () => {
     if (!$("effects").checked) for (const clip of fx.values()) clip.pause();
   };
   const trial = $("tryFx");
   trial.onclick = () => playEffect($("audition").value);
   function playEffect(name) {
-    if (document.hidden || !document.hasFocus()) return;
     if (name === "volley" || name === "spike" || name === "dart") {
       // A short, damped impact. Keep it on the effects slider, independent
       // of notification tones and radio volume.
@@ -264,23 +261,11 @@ export function villaAudio(onPlayback, selected) {
     },
     notify(kind) {
       const level = Number($("ringVolume").value) / 100;
-      if (
-        !$("chimes").checked ||
-        context?.state !== "running" ||
-        !level ||
-        !document.hasFocus() ||
-        document.hidden
-      )
+      if (!$("chimes").checked || context?.state !== "running" || !level)
         return;
       const now = performance.now();
       function play() {
-        if (
-          performance.now() - now > 500 ||
-          !$("chimes").checked ||
-          !document.hasFocus() ||
-          document.hidden
-        )
-          return;
+        if (performance.now() - now > 500 || !$("chimes").checked) return;
         station.duck();
         tone(context, kind, level, playing);
       }

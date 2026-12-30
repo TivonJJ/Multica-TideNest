@@ -41,6 +41,11 @@ const path = require("node:path");
       invalidate=true;
     };
     window.walkReset=()=>{walk.position.pitch=-.12;invalidate=true};
+    window.seatTest=()=>{
+      Object.assign(walk.position,{x:-4.59,z:7.8,yaw:0,pitch:-.38});
+      invalidate=true;
+    };
+    window.onLap=()=>!!scene.getObjectByName("cat").userData.lap;
     window.cat=()=>scene.getObjectByName("cat").position.toArray();
    `,
       });
@@ -93,6 +98,12 @@ const path = require("node:path");
       await locked(true);
       console.log(k, "resume OK");
     }
+    await key("x");
+    await p.click("[data-tool=walkMembers]");
+    await p.waitForSelector("#memberList button");
+    await locked(false);
+    await key("Escape");
+    await locked(true);
     await key("x");
     await p.click("[data-tool=walkSettings]");
     await p.waitForSelector("#mix[open]");
@@ -160,8 +171,40 @@ const path = require("node:path");
       after[1] > 0.3 && after[2] < before[2] - 0.2,
       JSON.stringify({ before, after }),
     );
+    await p.evaluate(() => window.seatTest());
+    const action = (text) =>
+      p.waitForFunction(
+        (label) => !use.hidden && use.innerText.includes(label),
+        text,
+      );
+    await action("抱着坐下");
+    await key("e");
+    await p.waitForFunction(() => window.onLap());
+    await action("抱着起身");
+    await shot("lap");
+    await key("f");
+    await waitForText("好舒服");
+    await p.waitForTimeout(550);
+    await shot("stroke");
+    await key("v");
+    await p.waitForTimeout(260);
+    await shot("lap-first");
+    await key("v");
+    await key("e");
+    await p.waitForFunction(() => !window.onLap());
+    await action("抱着坐下");
+    await p.waitForTimeout(510);
+    assert.ok((await p.evaluate(() => window.cat()))[1] > 0.3);
+    await key("e");
+    await p.waitForFunction(() => window.onLap());
     await key("r");
     await p.waitForFunction(() => window.cat()[1] === 0);
+    await action("起身");
+    await p.emulateMedia({ reducedMotion: "no-preference" });
+    await p.waitForTimeout(360);
+    await shot("seated");
+    await key("e");
+    await p.emulateMedia({ reducedMotion: "reduce" });
     await p.evaluate(() => window.walkReset());
     await p.keyboard.down("w");
     await p.waitForTimeout(760);

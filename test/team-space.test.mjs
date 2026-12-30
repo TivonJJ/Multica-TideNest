@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { teamSpace, ideaPrompt } from "../public/team-space.js";
 
-test("入口看板不混用阻塞和待办，排行榜按成员、执行编号及看板时区去重", () => {
+test("团队看板不混用阻塞和待办，排行榜按成员、执行编号及看板时区去重", () => {
   const at = "2026-12-29T17:30:00Z";
   const run = (id, agentId, status = "completed", completedAt = at) => ({
     id,

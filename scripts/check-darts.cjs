@@ -55,24 +55,38 @@ const path = require("node:path");
         !document.querySelector("#use").hidden,
     );
     await shot("wall");
+    if (process.env.CHARACTERS === "vrm")
+      await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.keyboard.press("e");
-    const board = page.locator("#darts canvas");
+    const board = page.locator("#darts .dartField");
     await board.waitFor();
-    await board.press("Space", { delay: 705 });
-    await page.waitForSelector(".dartHits span");
+    await page.waitForTimeout(450);
+    await shot("aim");
+    await page.keyboard.down("Space");
+    await page.waitForTimeout(694);
+    await page.keyboard.up("Space");
+    assert.equal(await page.innerText("#darts strong"), "0");
+    await page.waitForTimeout(474);
+    await shot("flight");
+    await page.waitForSelector("#darts[data-phase=hit]");
     await shot("game");
-    await board.click({ delay: 640 });
-    for (let i = 0; i < 7; i++) await board.press("Space");
+    assert.ok(Number(await page.innerText("#darts strong")) > 0);
+    for (let i = 1; i < 9; i++) {
+      await page.waitForSelector("#darts[data-phase=aim]");
+      if (i === 1) await board.click({ delay: 690 });
+      else await page.keyboard.press("Space");
+    }
     await page.waitForSelector(".dartReplay:visible");
-    assert.match(await page.innerText("#darts output"), /终局/);
+    assert.match(await page.innerText("#darts output"), /本局/);
     await page.click(".dartReplay");
     assert.equal(await page.innerText("#darts strong"), "0");
     await page.keyboard.press("Escape");
     await page.waitForSelector("#darts", { state: "detached" });
     await page.locator("#viewport canvas").click();
     await page.waitForSelector("#darts[open]");
-    await page.click("#darts header button");
+    await page.click(".dartClose");
     await page.waitForSelector("#darts", { state: "detached" });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.click("#route");
     await page.click('[data-stop="beach"]');
     await page.waitForFunction(
