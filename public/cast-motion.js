@@ -48,24 +48,45 @@ export function applyMotion(bone, actor, speaking) {
   }
 }
 
-export function applyExpression(manager, mood, blink, speech, tall) {
+// Cross-fade vowel shapes instead of driving the jaw like a hinge.
+// All five weights are written even when silent, since templates are shared.
+export function articulate(manager, speech, time, rest = 0) {
+  const round = 0.5 + 0.5 * Math.sin(time * 9.1);
+  const wide = 0.5 + 0.5 * Math.cos(time * 6.7);
+  const open = 0.5 + 0.5 * Math.sin(time * 13.7);
+  const weight = 0.46 * speech;
+  manager.setValue("aa", Math.max(rest, weight * (0.36 + 0.34 * open)));
+  const remainder = weight * (0.64 - 0.34 * open);
+  manager.setValue("oh", remainder * round * open);
+  manager.setValue("ou", remainder * round * (1 - open));
+  manager.setValue("ee", remainder * (1 - round) * wide);
+  manager.setValue("ih", remainder * (1 - round) * (1 - wide));
+}
+
+export function applyExpression(manager, mood, blink, speech, tall, time = 0) {
   const smile = mood === "smile",
     joy = mood === "joy",
     hurt = mood === "hurt",
     shock = mood === "shock",
     wink = mood === "wink";
   // A template is sampled once per actor, reset every channel between samples.
-  manager.setValue("blink", hurt ? 0.82 : wink ? 0 : blink);
+  manager.setValue("blink", hurt ? 0.82 : wink || joy || shock ? 0 : blink);
   manager.setValue("blinkLeft", wink ? 1 : 0);
   manager.setValue(
     "happy",
     joy ? 0.84 : smile || wink ? (tall ? 0.22 : 0.34) : 0,
   );
   manager.setValue("sad", hurt ? 0.83 : mood === "worried" ? 0.46 : 0);
-  manager.setValue("surprised", shock ? 0.86 : 0);
+  // VRM 0.x exports this as a case-sensitive custom expression.
+  const surprise = manager.getExpression?.("Surprised")
+    ? "Surprised"
+    : "surprised";
+  manager.setValue(surprise, shock ? 0.78 : 0);
   manager.setValue("relaxed", smile ? 0.47 : !mood ? 0.29 : 0);
-  manager.setValue(
-    "aa",
-    Math.max(speech * 0.31, shock ? 0.56 : hurt ? 0.21 : joy ? 0.17 : 0),
+  articulate(
+    manager,
+    speech,
+    time,
+    shock ? 0.08 : hurt ? 0.21 : joy ? 0.17 : 0,
   );
 }

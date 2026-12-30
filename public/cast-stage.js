@@ -1,5 +1,6 @@
 import * as T from "three";
 import { models, loadCast } from "./cast-rig.js";
+import { mouthLevel } from "./speech-motion.js";
 import { coast } from "./coast.js";
 import { deskFurniture } from "./island.js";
 import { seatPosition } from "./walk.js";
@@ -210,11 +211,8 @@ function draw(dt) {
     team = mode === "team",
     full = mode === "full",
     small = portrait();
-  gaze.lerp(aim, 0.08);
-  const speech =
-    chat && t - spoken < 2.6 && !paused
-      ? Math.abs(Math.sin(11 * t)) * (0.6 + 0.4 * Math.cos(4 * t))
-      : 0;
+  gaze.lerp(aim, 1 - Math.exp(-6 * dt));
+  const speech = chat && !paused ? mouthLevel(t - spoken, 2.6) : 0;
   stage.rotation.y = desk ? -Math.PI / 2 : team ? spin : 0;
   for (const [name, actor] of actors) {
     const x = lineup[name];
@@ -324,7 +322,7 @@ canvas.onpointermove = (e) => {
   if (mode === "talk" && !paused)
     aim.set(
       (2 * e.offsetX) / canvas.clientWidth - 1,
-      1 - (2 * e.offsetY) / canvas.clientHeight,
+      (2 * e.offsetY) / canvas.clientHeight - 1,
     );
 };
 canvas.onlostpointercapture = () => {

@@ -60,7 +60,8 @@ const path = require("node:path");
               stage.duelFrame({phase:"choose",age:.6,mine:0,theirs:1,point:0},camera.aspect,false);
               stage.render(renderer);
               const veil=stage.scene.getObjectByName("SnowSleeveRight");
-              return {fold:veil.morphTargetInfluences[2],image:canvas.toDataURL()};
+              const skirt=stage.scene.getObjectByName("SnowVeil");
+              return {fold:veil.morphTargetInfluences[2],bend:skirt.morphTargetInfluences[5],image:canvas.toDataURL()};
             }finally{
               stage.clear();
               invalidate=true;
@@ -83,6 +84,16 @@ const path = require("node:path");
             guest.limbs[1].shoulder.rotation.x=1.1;
             alternative.present(guest,1.1);
             const movement=before.distanceTo(hand.getWorldPosition(new T.Vector3()));
+            guest.performer=false;
+            guest.motion.phase="meeting";
+            guest.motion.stand=0;
+            const wrist=(options)=>{
+              guest.cast.pose(1.1, options);
+              return hand.getWorldPosition(new T.Vector3());
+            };
+            const speaking=wrist({mode:"present",speech:1});
+            const pause=wrist({mode:"present",speech:0});
+            const steady=speaking.distanceTo(pause)<1e-5 && pause.distanceTo(wrist())>.05;
             alternative.present(guest,1.2,"sport");
             const sport=guest.cast.key;
             guest.cast.firstPerson(true);
@@ -91,7 +102,7 @@ const path = require("node:path");
             const visible=guest.cast.head.visible;
             alternative.sync(actors);
             guest.cast.dispose();
-            return {identity,independent,raised:movement>.25,sport,hidden,visible,
+            return {identity,independent,raised:movement>.25,steady,sport,hidden,visible,
               restored:!guest.cast&&original.every(o=>o.visible)&&source.cast===previous};
           };
           window.hairMatrices = () => actors.map(v => {
@@ -104,6 +115,7 @@ const path = require("node:path");
           });
           window.identities=()=>actors.map(v=>[v.agent.id,v.agent.characterId,v.style,characterProfile(v.agent).name,characterProfile(v.agent).gender,characterProfile(v.agent).voiceKey]);
           window.foxes=()=>actors.filter(v=>v.cast?.model==='雪');
+          window.castScene=()=>({actors,T,camera,scene,renderer});
           window.remoteStyle=()=>closeUp.remote?.cast?.model;window.memberStyles=()=>actors.map(v=>[v.agent.id,v.cast?.model??null]);`,
       });
     });
@@ -126,6 +138,7 @@ const path = require("node:path");
       identity: "雪",
       independent: true,
       raised: true,
+      steady: true,
       sport: "sport",
       hidden: true,
       visible: true,
@@ -133,6 +146,7 @@ const path = require("node:path");
     });
     const duel = await p.evaluate(() => window.previewDuel());
     assert.ok(duel.fold > 0.75, "Raised sleeves should gather above the wrist");
+    assert.ok(duel.bend > 0.95, "The fabric must clear the knees in a crouch");
     if (process.env.SHOTS)
       require("node:fs").writeFileSync(
         path.join(process.env.SHOTS, "duel.png"),
@@ -196,6 +210,12 @@ const path = require("node:path");
       "Each fox has its own tail and a skirt matching its seated pose",
     );
     await shot("switch-20");
+    const report = await p.evaluate(checkRender);
+    assert.equal(report.skins, 20);
+    assert.equal(report.distinctActors, 20);
+    assert.equal(report.changedPixels, 0);
+    assert.ok(report.culled.triangles < report.all.triangles);
+    console.log("20 人对话镜头", report);
     const resting = await p.evaluate(() => window.hairMatrices());
     await p.emulateMedia({ reducedMotion: "no-preference" });
     // Inspect local matrices rather than quaternions. VRM spring bones
@@ -273,3 +293,66 @@ const path = require("node:path");
   console.error(e);
   process.exitCode = 1;
 });
+
+// Compare the same 20-person frame with and without skinned mesh culling.
+// Use a second camera and read synchronously before the browser composites.
+function checkRender() {
+  const { actors, T, camera, scene, renderer } = window.castScene();
+  const parts = [],
+    owners = new Set();
+  for (const actor of actors) {
+    const skins = new Set();
+    actor.body.traverseVisible((o) => {
+      if (o.isSkinnedMesh) {
+        parts.push(o);
+        skins.add(o.skeleton);
+      }
+    });
+    if (skins.size === 1) owners.add([...skins][0]);
+  }
+  const hero = window.foxes()[0];
+  const lens = camera.clone();
+  const center = hero.cast.head.getWorldPosition(new T.Vector3());
+  const direction = new T.Vector3(-0.2, 0.06, -1.02);
+  direction.applyQuaternion(hero.body.getWorldQuaternion(new T.Quaternion()));
+  lens.position.copy(center).add(direction);
+  lens.fov = 40;
+  lens.near = 0.61;
+  lens.lookAt(center);
+  lens.setViewOffset(1440, 900, 285, 62, 1440, 900);
+  const gl = renderer.getContext();
+  const pixels = () => {
+    const w = gl.drawingBufferWidth,
+      h = gl.drawingBufferHeight;
+    const data = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    return new Uint32Array(data.buffer);
+  };
+  const draw = () => {
+    renderer.render(scene, lens);
+    const { calls, triangles } = renderer.info.render;
+    return { calls, triangles };
+  };
+  const shadow = renderer.shadowMap.enabled;
+  try {
+    renderer.shadowMap.enabled = false;
+    const culled = draw();
+    const a = pixels();
+    for (const mesh of parts) mesh.frustumCulled = false;
+    const all = draw();
+    const b = pixels();
+    let changedPixels = 0;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) changedPixels++;
+    return {
+      skins: new Set(parts.map((o) => o.skeleton)).size,
+      distinctActors: owners.size,
+      changedPixels,
+      all,
+      culled,
+    };
+  } finally {
+    renderer.shadowMap.enabled = shadow;
+    for (const mesh of parts) mesh.frustumCulled = true;
+    renderer.render(scene, camera);
+  }
+}

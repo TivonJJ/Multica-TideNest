@@ -552,9 +552,9 @@ export function snow(vrm) {
     tail.add(plume);
     return plume;
   });
-  return (t, sit, mode, step, actor) => {
+  return (t, sit, mode, step, actor, bend) => {
     gatherHair(sit);
-    drape(sit, step, t);
+    drape(sit, step, t, bend);
     // Fold the plumes to either side before the hips reach the seat.
     tail.position.z = 0.078 - 0.071 * sit;
     for (const [i, p] of plumes.entries()) {

@@ -1,4 +1,5 @@
 import { hairMotion } from "./cast-hair.js";
+import { Matrix4, Sphere, Vector3 } from "three";
 // Only loaded for the alternative character style. Each member keeps their
 // own skeleton, while the geometry, shader programs and texture maps are shared.
 import { clone } from "three/addons/utils/SkeletonUtils.js";
@@ -12,7 +13,12 @@ function attach(v, template, key, onDispose) {
   const root = clone(template.root);
   const bones = [],
     morphs = [],
-    skeletons = new Set();
+    skeletons = new Map();
+  // A computed SkinnedMesh sphere only covers one pose. Enclose a full
+  // stride and raised arms, in model space, independent of chair or yaw.
+  const reach = new Sphere(new Vector3(0, 0.9, 0), 1.48);
+  const toMesh = new Matrix4();
+  root.updateMatrixWorld(true);
   let head;
   function pair(source, target) {
     if (source === template.head) head = target;
@@ -32,14 +38,25 @@ function attach(v, template, key, onDispose) {
     if (source.isBone && !source.name.startsWith("Normalized"))
       bones.push([source, target]);
     if (source.isSkinnedMesh || source.morphTargetInfluences) {
-      if (source.isSkinnedMesh) skeletons.add(target.skeleton);
+      if (source.isSkinnedMesh) {
+        // SkeletonUtils creates one bone texture per primitive. Reunite
+        // only primitives that used the very same skin on this template.
+        const skin = skeletons.get(source.skeleton);
+        if (skin) target.bind(skin, target.bindMatrix);
+        else skeletons.set(source.skeleton, target.skeleton);
+        toMesh.copy(target.matrixWorld).invert().multiply(root.matrixWorld);
+        target.boundingSphere = reach.clone().applyMatrix4(toMesh);
+        target.frustumCulled = true;
+      } else {
+        // Multiple simultaneous cloth morphs can exceed any one target.
+        target.frustumCulled = false;
+      }
       if (source.morphTargetInfluences)
         morphs.push([
           source.morphTargetInfluences,
           target.morphTargetInfluences,
         ]);
       target.castShadow = true;
-      target.frustumCulled = false;
     }
     for (let i = 0; i < source.children.length; i++)
       pair(source.children[i], target.children[i]);
@@ -63,12 +80,12 @@ function attach(v, template, key, onDispose) {
     (o) => o.isMesh && Math.abs(o.position.z + 0.515) < 0.06,
   );
   for (const o of inputs) o.position.z += 0.069;
-  function pose(t, look = neutral, speech = 0, chat = false) {
+  function pose(t, { look = neutral, speech = 0, mode } = {}) {
     const time = t + (v.seed % 17);
     const mood =
       v.reaction?.kind === "success" ? 2 : v.agent.blocked?.length ? 1 : 0;
     template.pose(
-      chat ? "talk" : (v.studioMode ?? "office"),
+      mode ?? v.studioMode ?? "office",
       time,
       0,
       look,
@@ -103,7 +120,7 @@ function attach(v, template, key, onDispose) {
     root.removeFromParent();
     for (const node of original) node.visible = true;
     for (const o of inputs) o.position.z -= 0.069;
-    for (const skeleton of skeletons) skeleton.dispose();
+    for (const skeleton of skeletons.values()) skeleton.dispose();
     delete v.cast;
     onDispose(v);
   }

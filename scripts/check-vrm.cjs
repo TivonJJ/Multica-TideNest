@@ -101,6 +101,23 @@ const path = require("node:path");
       }
       assert.equal(replies.size, 3);
       await shot(id + "-happy");
+      const glance = await p.evaluate(() => {
+        const { model } = window.studioRig();
+        const eye = model.head.getObjectByName("J_Adj_L_FaceEye");
+        function sample(mode, x) {
+          model.pose(mode, 1, 0, { x, y: 0 }, 0, 0);
+          return eye.quaternion.clone();
+        }
+        const neutral = sample("face", 0);
+        const left = sample("talk", -1);
+        const right = sample("talk", 1);
+        return [left.angleTo(right), neutral.angleTo(sample("desk", 1))];
+      });
+      assert.ok(
+        glance[0] > 0.1 && glance[0] < 0.3,
+        id + " eye tracking " + glance,
+      );
+      assert.ok(glance[1] < 0.001, id + " resets eye tracking");
       // Check visible hair vertices in head space, excluding rigid head
       // movement, deleted triangles and VRM's spring integration.
       const travel = await p.evaluate(() => {

@@ -7,6 +7,7 @@ export function tailoredSkirt(vrm, pleated) {
   const base = [],
     lap = [],
     stride = [],
+    crouch = [],
     colors = [],
     indices = [];
   const n = 144;
@@ -46,6 +47,12 @@ export function tailoredSkirt(vrm, pleated) {
         0,
         -c * (pleated ? 0.293 : 0.099) * T.MathUtils.smoothstep(t, 0.38, 1),
       );
+      const flex = T.MathUtils.smoothstep(t, 0.31, 1) * front;
+      crouch.push(
+        x * 0.06 * flex,
+        0.036 * flex,
+        -(pleated ? 0.14 : 0.074) * flex,
+      );
       const shade = 0.84 + 0.16 * c + 0.23 * pleat + 0.09 * Math.sin(3 * a);
       colors.push(0.015 * shade, 0.016 * shade, 0.026 * shade);
       if (i && j) indices.push(k - n - 2, k - 1, k, k, k - n - 1, k - n - 2);
@@ -59,14 +66,16 @@ export function tailoredSkirt(vrm, pleated) {
   geometry.morphAttributes.position = [
     new T.Float32BufferAttribute(lap, 3),
     new T.Float32BufferAttribute(stride, 3),
+    new T.Float32BufferAttribute(crouch, 3),
   ];
   const skirt = new T.Mesh(
     geometry,
     new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
   );
   mount(vrm, "hips", new T.Group()).add(skirt);
-  return (sit, step) => {
+  return (sit, step, bend = 0) => {
     skirt.morphTargetInfluences[0] = sit;
     skirt.morphTargetInfluences[1] = Math.abs(step);
+    skirt.morphTargetInfluences[2] = (1 - sit) * bend;
   };
 }

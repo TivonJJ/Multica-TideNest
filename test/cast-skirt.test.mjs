@@ -28,6 +28,9 @@ for (const pleated of [true, false]) {
       assert.ok(step.z < hem.z);
       pose(0, 0.42);
       assert.deepEqual(point(last), step);
+      pose(0, 0, 1);
+      assert.ok(point(last).y > hem.y && point(last).z < hem.z);
+      assert.deepEqual(point(0), waist);
       pose(0, 0);
       assert.deepEqual(point(last), hem);
     },
@@ -62,6 +65,8 @@ test("Snow's two translucent panels share the lining seam even in motion", () =>
     [0, 0, 0],
     [0, 0.46, 1],
     [0, -0.54, 2],
+    [0, 0, 2, 1],
+    [0, 0.51, 2, 0.5],
     [0.5, 0, 3],
     [1, 0, 4],
   ]) {

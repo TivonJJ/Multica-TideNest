@@ -2,6 +2,7 @@ import * as T from "three";
 import { figure, animate } from "./island.js";
 import { currentStyle } from "./cast.js";
 import { speakingMouth, reactFace } from "./face.js";
+import { mouthLevel, replyMood } from "./speech-motion.js";
 import { labels } from "./villa-life.js";
 
 // A second lens on the same scene keeps OrbitControls and the player's
@@ -32,6 +33,9 @@ export function dialogueView({
   let id,
     remote,
     start,
+    lastFrame,
+    mood,
+    fadeTimer,
     duration = 1600,
     responseAt = -Infinity,
     original;
@@ -46,6 +50,7 @@ export function dialogueView({
       id = agent.id;
       remote = null;
       start = performance.now();
+      lastFrame = start;
       responseAt = -Infinity;
       pointer.set(0, 0);
       look.set(0, 0);
@@ -75,8 +80,10 @@ export function dialogueView({
         (2 * e.clientY) / innerHeight - 1,
       );
   });
+  panel.addEventListener("pointerleave", () => pointer.set(0, 0));
   function close() {
     if (!original) return;
+    clearTimeout(fadeTimer);
     host.classList.remove("conversing");
     const [w, h] = original;
     const hadRemote = !!remote;
@@ -91,7 +98,6 @@ export function dialogueView({
     const local = actors().find((v) => v.agent.id === id);
     const v = local ?? remote;
     if (!v) return;
-    reactFace(v.head);
     const villa = local && inVilla();
     const world = villa ? scene : studio;
     const w = host.clientWidth,
@@ -107,6 +113,10 @@ export function dialogueView({
       : 1 - Math.pow(1 - Math.min(1, Math.max(0, ms - start) / 570), 3);
     const age = (ms - responseAt) / 1000;
     const speaking = !still && age >= 0 && age < duration / 1000;
+    const speech = speaking ? mouthLevel(age, duration / 1000) : 0;
+    const expression = age >= 0 && age < duration / 1000 + 0.45 ? mood : null;
+    const originalMood = v.head.userData.mood;
+    reactFace(v.head, speaking && !v.cast ? null : expression);
     const nod = speaking ? 0.08 * Math.sin(age * 9) * Math.exp(-age * 1.7) : 0;
     const label = villa
       ? (labels[v.motion.phase] ?? "别墅")
@@ -147,7 +157,10 @@ export function dialogueView({
       for (const [light, intensity] of lights)
         light.intensity = intensity * (villa ? 0.83 : 0.58);
       world.add(fill);
-      if (!still) look.lerp(pointer, 0.09);
+      const elapsed = Math.max(0, ms - lastFrame) / 1000;
+      lastFrame = ms;
+      if (still) look.set(0, 0);
+      else look.lerp(pointer, 1 - Math.exp(-6 * elapsed));
       const angle = 0.23 + (1 - enter) * 0.19;
       v.spine.rotation.set(0.014 * Math.sin(t * 2.2), angle * 0.27, 0);
       v.head.rotation.set(
@@ -155,19 +168,14 @@ export function dialogueView({
         angle * 0.73 + look.x * 0.075,
         0.028 * Math.sin(t * 1.4),
       );
-      if (speaking)
-        speakingMouth(
-          v.head,
-          Math.abs(Math.sin(age * 15)) * (0.7 + 0.3 * Math.cos(age * 9)),
-        );
+      if (speaking && !v.cast) speakingMouth(v.head, speech);
       v.body.getWorldQuaternion(rotation);
       if (v.cast) {
-        v.cast.pose(
-          t,
-          { x: look.x * 0.48, y: look.y * 0.5 },
-          speaking ? Math.abs(Math.sin(age * 13)) : 0,
-          true,
-        );
+        v.cast.pose(t, {
+          mode: "talk",
+          look: { x: look.x * 0.58, y: look.y * 0.56, angle, nod },
+          speech,
+        });
         v.cast.head.getWorldPosition(center);
       } else v.body.localToWorld(center.set(0, 1.34, 0));
       direction
@@ -192,7 +200,8 @@ export function dialogueView({
       renderer.shadowMap.autoUpdate = !villa;
       renderer.render(world, lens);
     } finally {
-      if (speaking) speakingMouth(v.head);
+      if (speaking && !v.cast) speakingMouth(v.head);
+      reactFace(v.head, originalMood);
       v.head.rotation.copy(head);
       v.spine.rotation.copy(spine);
       hidden.forEach((o) => (o.visible = true));
@@ -206,9 +215,12 @@ export function dialogueView({
     focus,
     close,
     draw,
-    reply(length = 1600) {
+    reply(length = 1600, kind) {
       duration = length;
+      mood = replyMood(kind);
       responseAt = performance.now();
+      clearTimeout(fadeTimer);
+      if (mood && reduce.matches) fadeTimer = setTimeout(redraw, length + 470);
       redraw();
     },
     get memberId() {

@@ -42,7 +42,7 @@ export function cues(reply) {
   }
   function say(id, kind) {
     stop();
-    reply();
+    reply(1600, kind);
     if (!enabled || document.hidden || !document.hasFocus()) return;
     const voices = synth
       .getVoices()
@@ -68,7 +68,7 @@ export function cues(reply) {
     line.pitch = pitch;
     line.rate = rate;
     line.onstart = () => {
-      if (enabled && utterance === line) reply(3200);
+      if (enabled && utterance === line) reply(3200, kind);
     };
     utterance = line;
     line.onend = line.onerror = () => {

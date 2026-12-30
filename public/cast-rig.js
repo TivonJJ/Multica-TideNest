@@ -1,4 +1,4 @@
-import { applyMotion, applyExpression } from "./cast-motion.js";
+import { applyMotion, applyExpression, articulate } from "./cast-motion.js";
 import { sportswear } from "./cast-sport.js";
 import { styleHeng } from "./cast-heng.js";
 import { characters } from "./characters.js";
@@ -136,6 +136,29 @@ export const models = {
     ],
   },
 };
+// Some exporters emit identical skins for the face, hair and body.
+// A different joint order or bind pose must keep its own skin.
+function shareSkins(root) {
+  const skins = new Map();
+  root.traverse((part) => {
+    if (!part.isSkinnedMesh) return;
+    const skin = part.skeleton;
+    if (!skins.has(skin)) {
+      const match = [...skins.values()].find(
+        (other) =>
+          other.bones.length === skin.bones.length &&
+          skin.bones.every(
+            (bone, i) =>
+              bone === other.bones[i] &&
+              skin.boneInverses[i].equals(other.boneInverses[i]),
+          ),
+      );
+      skins.set(skin, match ?? skin);
+    }
+    part.skeleton = skins.get(skin);
+  });
+}
+
 // These VRM 0.x assets face -Z in their original bind pose.
 export async function loadCast(id, sport = false) {
   if (!Object.hasOwn(models, id)) throw Error("Unknown cast");
@@ -146,6 +169,7 @@ export async function loadCast(id, sport = false) {
   refineFace(vrm, id);
   if (sport) sportswear(vrm);
   const root = vrm.scene;
+  shareSkins(root);
   const spec = models[id];
   root.scale.setScalar(spec.scale);
   const bone = (name) => vrm.humanoid.getNormalizedBoneNode(name);
@@ -243,9 +267,18 @@ export async function loadCast(id, sport = false) {
     const sit = motion
       ? 1 - T.MathUtils.smoothstep(actor.rise ?? motion.stand, 0, 1)
       : Number(mode === "desk");
-    const step = motion?.phase === "walk" ? actor.limbs[0].hip.rotation.x : 0;
-    fox?.(t, sit, mode, step, actor);
-    skirt?.(sit, step);
+    // During a stunt both knees can bend together, independently of stride.
+    let step = motion?.phase === "walk" ? actor.limbs[0].hip.rotation.x : 0;
+    let bend = 0;
+    if (actor?.performer && (fox || skirt)) {
+      const [left, right] = actor.limbs;
+      const a = left.hip.rotation.x,
+        b = right.hip.rotation.x;
+      step = T.MathUtils.clamp((a - b) / 2, -0.58, 0.58);
+      bend = T.MathUtils.clamp((a + b) / 1.3, 0, 1.18);
+    }
+    fox?.(t, sit, mode, step, actor, bend);
+    skirt?.(sit, step, bend);
     const desk = sit > 0,
       talk = mode === "talk";
     const change = mode !== lastMode;
@@ -293,12 +326,19 @@ export async function loadCast(id, sport = false) {
         if (talk) yaw = Math.atan2(0.175, 1.44) - chestYaw;
       }
     }
+    // The eyes turn a little farther than the head. Clear the tracking
+    // rotation outside dialogue so another member never inherits a glance.
+    const gazeX = talk ? T.MathUtils.clamp(look.x, -1, 1) : 0;
+    const gazeY = talk ? T.MathUtils.clamp(look.y, -1, 1) : 0;
+    for (const eye of ["leftEye", "rightEye"])
+      bone(eye)?.rotation.set(-gazeY * 0.071, gazeX * 0.112, 0);
+    if (actor && talk) yaw = (look.angle ?? 0.23) - bone("chest").rotation.y;
     bone("head").rotation.set(
       (desk && !talk ? -0.12 : -0.018) +
-        -look.y * 0.081 +
+        -gazeY * 0.081 +
         0.009 * wave +
-        0.045 * speech,
-      yaw + look.x * 0.17,
+        (talk ? (look.nod ?? 0) : 0),
+      yaw + gazeX * 0.14,
       roll,
     );
     for (const [side, s] of [
@@ -372,7 +412,8 @@ export async function loadCast(id, sport = false) {
         }
       }
     }
-    if (actor && !talk) applyMotion(bone, actor, speech > 0);
+    // A speaker keeps gesturing through the gaps between syllables.
+    if (actor && !talk) applyMotion(bone, actor, mode === "present");
     for (const c of cloth)
       c.rotation.x =
         desk && !skirt && !fox
@@ -395,6 +436,7 @@ export async function loadCast(id, sport = false) {
         blink,
         speech,
         spec.tall,
+        t,
       );
       // The villa applies motion on each clone after copying this pose.
       vrm.humanoid.update();
@@ -408,7 +450,7 @@ export async function loadCast(id, sport = false) {
       "relaxed",
       cue === 2 ? (spec.tall ? 0.45 : 0.61) : cue === 0 ? 0.29 : 0,
     );
-    expressions.setValue("aa", speech * 0.31);
+    articulate(expressions, speech, t);
     hair.restore();
     if (change) {
       vrm.humanoid.update();

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { speakingMouth, reactFace } from "./face.js";
+import { mouthLevel } from "./speech-motion.js";
 import { activity } from "./motion.js";
 
 export function statusLine(agent) {
@@ -274,10 +275,11 @@ export function roundtable({
     const gesture = speaking && !reduce.matches && age < 3.8;
     if (gesture) {
       reactFace(v.head);
-      speakingMouth(v.head, Math.abs(Math.sin(age * 12)));
+      const speech = mouthLevel(age, 3.8);
+      if (!v.cast) speakingMouth(v.head, speech);
       v.head.rotation.x += 0.08 * Math.sin(age * 6);
       v.limbs[0].shoulder.rotation.x = 0.65 + 0.32 * Math.sin(age * 3) ** 2;
-      v.cast?.pose(ms / 1000, undefined, Math.abs(Math.sin(age * 12)));
+      v.cast?.pose(ms / 1000, { mode: "present", speech });
     }
     const hidden = [
       scene.getObjectByName("conferenceLights"),
@@ -289,7 +291,7 @@ export function roundtable({
       renderer.render(scene, lens);
     } finally {
       hidden.forEach((o) => (o.visible = true));
-      if (gesture) speakingMouth(v.head);
+      if (gesture && !v.cast) speakingMouth(v.head);
     }
   }
   return {

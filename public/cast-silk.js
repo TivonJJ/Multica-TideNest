@@ -17,6 +17,7 @@ function panel(anchor, name, start, end, first, last, frontPanel = false) {
     lap = [],
     step = [],
     lift = [],
+    crouch = [],
     sway = [],
     flutter = [];
   const sheer = first === join;
@@ -88,6 +89,15 @@ function panel(anchor, name, start, end, first, last, frontPanel = false) {
       const swing = Math.max(0, fall - 0.088);
       step.push(0.035 * t, 0, s * swing * 0.3);
       lift.push(0, 0.115 * t, -c * swing * 0.82);
+      // Follow the knees, then turn back toward the shins below the knee.
+      // All panels share the same displacement at the horizontal seam.
+      const kneeBend = smoothstep(fall, 0.17, 0.58);
+      const shin = smoothstep(fall, 0.65, 1);
+      crouch.push(
+        x * 0.09 * kneeBend,
+        0.128 * kneeBend,
+        -smoothstep(c, -0.56, 0.74) * (0.153 * kneeBend - 0.111 * shin),
+      );
       sway.push(
         t * t * (frontPanel ? 0.038 : 0.059),
         s * t * 0.014,
@@ -129,7 +139,7 @@ function panel(anchor, name, start, end, first, last, frontPanel = false) {
   g.setAttribute("color", new T.Float32BufferAttribute(color, 4));
   g.setIndex(indices);
   g.morphTargetsRelative = true;
-  g.morphAttributes.position = [lap, step, lift, sway, flutter].map(
+  g.morphAttributes.position = [lap, step, lift, sway, flutter, crouch].map(
     (values) => new T.Float32BufferAttribute(values, 3),
   );
   const mesh = new T.Mesh(
@@ -152,13 +162,14 @@ export function silkSkirt(anchor) {
     panel(anchor, "SnowTrain", frontColumns, columns, join, rows),
     panel(anchor, "SnowVeil", 0, frontColumns, join, rows, true),
   ];
-  return (sit, step, time) => {
+  return (sit, step, time, bend = 0) => {
     for (const weights of panels) {
       weights[0] = sit;
       weights[1] = step;
       weights[2] = Math.abs(step);
       weights[3] = (1 - sit) * Math.sin(time * 1.83 - 0.3);
       weights[4] = (1 - sit) * Math.sin(time * 2.56 + 0.25);
+      weights[5] = (1 - sit) * bend;
     }
   };
 }
