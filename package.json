@@ -5,6 +5,8 @@
   "description": "A playable 3D seaside office for Multica AI agents. Follow tasks, hear about blockers and play beach volleyball with your team.",
   "type": "module",
   "scripts": {
+    "build:mac": "bash desktop/macos/build.sh",
+    "test:mac": "dist/TideNest.app/Contents/MacOS/TideNest --self-test",
     "demo": "node scripts/demo.mjs",
     "local": "node server.mjs --local",
     "start": "node server.mjs",

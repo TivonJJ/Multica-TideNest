@@ -1,3 +1,4 @@
+import { desktopAudio, desktopVoice } from "./desktop-audio.js";
 import { tr, language } from "./i18n.js";
 import { speechText } from "./speech-text.js";
 import { hash, characters } from "./characters.js";
@@ -161,7 +162,21 @@ export async function speakLine(
       source +
       (preview ? "　" + cue.text : "");
   }
+  async function native(options, source) {
+    const clip = await desktopVoice({ level: volume, ...options }, finish);
+    if (current !== job) {
+      clip?.pause();
+      return true;
+    }
+    if (!clip) return false;
+    job.clip = clip;
+    note(source);
+    start?.();
+    return true;
+  }
   async function audio(url, speed, source) {
+    if (desktopAudio() && url.startsWith("/audio/") &&
+        await native({ file: url.slice(7), rate: speed }, source)) return true;
     const clip = (job.clip = new Audio(url));
     clip.volume = volume;
     clip.preservesPitch = false;
@@ -244,6 +259,10 @@ export async function speakLine(
     finish();
   }
   if (mode === "local" && fallback) return sample();
+  if (desktopAudio() && await native({
+    text: cue.text, lang: cue.locale, pitch: cue.pitch, rate: cue.rate,
+    gender: cue.gender, hint: cue.hint,
+  }, tr("本机 · ") + "macOS")) return;
   const synth = window.speechSynthesis;
   const voice = localVoice(synth?.getVoices() ?? [], cue);
   if (!voice) return sample();

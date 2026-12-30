@@ -1,3 +1,4 @@
+import { desktopAudio, sendAudio } from "./desktop-audio.js";
 import { tr } from "./i18n.js";
 import { soundOn, saveSound, onAudioGesture } from "./audio-settings.js";
 import { radio, tone } from "./radio.js";
@@ -18,6 +19,7 @@ export function alerts() {
   const toggle = $("audio-toggle"),
     button = $("audio-settings");
   function stop() {
+    if (desktopAudio()) void sendAudio({ action: "silence" });
     for (const node of playing) node.stop();
     playing.clear();
   }
@@ -45,12 +47,13 @@ export function alerts() {
       if (!enabled) return;
       $("audio-message").textContent = tr("已启用，切换窗口后仍可接收提示音。");
     } catch {
+      if (desktopAudio()) return;
       disable();
       $("audio-message").textContent = tr("此浏览器无法播放声音，文字提示仍可用。");
     }
   }
   function play(kind) {
-    if (!enabled || audio?.state !== "running") return;
+    if (!enabled || (!desktopAudio() && audio?.state !== "running")) return;
     const level = Number($("volume").value) / 100;
     if (!level) return;
     stop();

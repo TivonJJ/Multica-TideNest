@@ -1,3 +1,4 @@
+import { desktopAudio, sendAudio } from "./desktop-audio.js";
 import { radio } from "./tuner.js";
 export { radio };
 import { tr } from "./i18n.js";
@@ -6,6 +7,15 @@ import { speakLine, stopLine } from "./voice.js";
 import { reactionPlayer } from "./reaction-audio.js";
 
 export function tone(audio, kind, level, playing) {
+  if (desktopAudio()) {
+    void sendAudio({ action: "chime", kind, level }).then((ok) => {
+      if (!ok && audio?.state === "running") browserTone(audio, kind, level, playing);
+    });
+    return;
+  }
+  browserTone(audio, kind, level, playing);
+}
+function browserTone(audio, kind, level, playing) {
   const [frequency, duration] = {
     start: [640, 0.055],
     blocked: [340, 0.18],
@@ -108,6 +118,7 @@ export function villaAudio(onPlayback, selected) {
   });
   $("chimes").onchange = async () => {
     if (!$("chimes").checked) {
+      if (desktopAudio()) void sendAudio({ action: "silence" });
       for (const node of playing) node.stop();
       return;
     }
@@ -115,11 +126,13 @@ export function villaAudio(onPlayback, selected) {
       context ??= new AudioContext();
       await context.resume();
     } catch {
+      if (desktopAudio()) return;
       $("chimes").checked = false;
       $("soundStatus").textContent = tr("无法启用提示音，消息仍可查看。");
     }
   };
   function silence() {
+    if (desktopAudio()) void sendAudio({ action: "silence" });
     for (const node of playing) node.stop();
     for (const clip of fx.values()) clip.pause();
   }
@@ -189,7 +202,7 @@ export function villaAudio(onPlayback, selected) {
         $("taskVoice").checked &&
         !$("talk")?.open;
       const ring = () =>
-        $("chimes").checked && context?.state === "running" && level;
+        $("chimes").checked && (desktopAudio() || context?.state === "running") && level;
       if (!ring() && !speak()) return;
       const now = performance.now();
       function play() {

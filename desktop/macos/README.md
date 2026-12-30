@@ -1,0 +1,28 @@
+# TideNest for macOS · 2.0 preview
+
+Use the [Web client](../../README.md) with no Swift toolchain, or build this optional desktop host. Both load the same Three.js villa, VRM and chibi characters, work views, mini-games and local Node service. Changes made in the shared modules appear in the next Mac build.
+
+## Build and run
+
+Use a macOS 14+ Mac, Apple command line tools, a Git checkout, npm, and a standalone macOS Node.js distribution for the build machine's architecture. Use a supported Node.js release that satisfies the project requirements. The build copies the distribution's binary and license. A binary linked to external Homebrew libraries will be rejected.
+
+From the repository root, with the standalone Node binary on PATH, run
+
+```sh
+npm ci
+NODE_RUNTIME="$(command -v node)" npm run build:mac
+npm run test:mac -- --webview
+open dist/TideNest.app
+```
+
+Set `NODE_LICENSE` if the Node license is outside the parent of the binary's directory. The build produces an ad-hoc signed local app for the current architecture. It has no Developer ID signing or notarization. The app embeds Node, the two runtime JS dependencies, tracked public assets and the service code. Credentials, workspace data, repository history and development tools stay out of the bundle.
+
+The self-test reads a bundled reaction, decodes each chime, starts an isolated demo on a temporary port and checks the served resources. The optional WebKit check loads the villa and verifies communication with the host using a detached view and a temporary storage profile. Neither test plays audio. Run `npm test` for shared behavior, including native bridge fallback and cancellation.
+
+## Controls and data
+
+- **⇧⌘P** switches between the main window and a compact floating window. **⌃⌘F** toggles macOS full screen. **⌘Q** quits and stops the app's local service.
+- The host reserves `127.0.0.1:3176` and only attaches after its own child process has started. Another instance on this port prevents launch. Keep the Web server on a different port.
+- The first launch uses demo data. For read-only access, sign in to the Multica CLI separately and open Settings → Characters → Workspace. The app looks for the CLI in standard system directories, /opt/homebrew/bin, /usr/local/bin and ~/.local/bin. Binding information lives under ~/Library/Application Support/TideNest/data. The Web browser and desktop host keep separate preferences. For sandbox chat, task writes and live Azure synthesis, use the Web launch modes.
+- The native audio path handles alert tones, packaged speech clips and installed system voices. Playback can continue after focus changes. Incoming events still depend on the local server and WebKit scheduling. Radio and environmental sounds use the shared Web player. Quitting or sleeping the Mac interrupts delivery.
+- The native window uses WKWebView and WebGL. Desktop graphics performance needs measurement on the target hardware. This preview does not include a Metal renderer, Windows package, system notification delivery after quit, or a background daemon.
