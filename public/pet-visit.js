@@ -12,6 +12,7 @@ export function petVisit(scene, plan, camera, play) {
     pet,
     action,
     age = 0,
+    jumpHeight = 0,
     held = false;
   const pos = new T.Vector3();
   const start = new T.Vector3();
@@ -42,6 +43,7 @@ export function petVisit(scene, plan, camera, play) {
       pet.userData.attentionUntil = performance.now() + 1200;
     }
     pet = action = near = null;
+    jumpHeight = 0;
     held = treat.visible = false;
   }
   function touchable(o, p) {
@@ -105,6 +107,10 @@ export function petVisit(scene, plan, camera, play) {
         pet.rotateY(2.32);
         pet.rotateX(0.21);
       }
+      // Smooth the pickup and turns, never the shared vertical jump.
+      const height = p.height ?? 0;
+      pet.position.y += height - jumpHeight;
+      jumpHeight = height;
       pet.position.lerp(pos, 1 - Math.exp(-dt * 14));
       pet.rotateZ(0.046 * Math.sin(age * 4));
     } else if (!held) {
@@ -196,6 +202,7 @@ export function petVisit(scene, plan, camera, play) {
     if (!pet || (!held && action === "menu")) return;
     onLap(held && v.resting);
     if (pet.userData.lap) {
+      jumpHeight = 0;
       // Use the actual lap in both views. Aim the head toward the right hand.
       pos.set(
         0,

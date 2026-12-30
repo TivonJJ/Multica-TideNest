@@ -358,7 +358,7 @@ export function visitorBody(scene, house, camera, play, castPool) {
         (kind === "shake" ? 0.29 + 0.15 * Math.sin(age * 11) : 1.13) * w;
       v.busyArms = true;
     }
-    carry.render(v, p, reduce);
+    carry.render(v, p, reduce, y);
     visit.pet?.pose(v);
     if (a?.type !== "fishing") sample();
     carry.support(v);

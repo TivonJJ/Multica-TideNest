@@ -1,3 +1,4 @@
+import { preferenceKey } from "./workspace.js";
 import { tr } from "./i18n.js";
 import { characters, characterProfile, hash } from "./characters.js";
 // Version 1. Keep palette order stable so established members keep their looks.
@@ -234,7 +235,7 @@ export function validVisitorStyle(style) {
 }
 export function styleKey(a) {
   if (a === visitorProfile) return "atm.visitor.v1";
-  return "atm.villa.v1." + a.id;
+  return preferenceKey("atm.villa.v1.", a.id);
 }
 export function currentStyle(a) {
   const defaults = defaultStyle(a);

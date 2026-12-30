@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "demo": "node scripts/demo.mjs",
+    "local": "node server.mjs --local",
     "start": "node server.mjs",
     "voices:azure": "node scripts/azure-reactions.mjs",
     "sandbox": "node scripts/sandbox.mjs",

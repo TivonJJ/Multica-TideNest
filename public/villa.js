@@ -2,7 +2,7 @@ import { localizeDemo } from "./demo-language.js";
 import { language, tr } from "./i18n.js";
 import { voiceProfile, setTone, setSpeaker, availableSpeech, speakLine, stopLine } from "./voice.js";
 import { speakers } from "./voice-lines.js";
-import { workspaceStatus, preferenceKey } from "./workspace.js";
+import { workspaceStatus, preferenceKey, reloadWorkspace } from "./workspace.js";
 import {
   characters,
   characterRegistry,
@@ -1322,6 +1322,7 @@ window.addEventListener("storage", (e) => {
   }
 });
 const events = new EventSource("/api/events");
+events.addEventListener?.("workspace", reloadWorkspace);
 events.onerror = () => {
   connected = false;
   $("loadScene").textContent = tr("连接中断，正在重试…");
@@ -1340,7 +1341,7 @@ events.onerror = () => {
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
   localizeDemo(data);
-  workspaceStatus(data);
+  if (!workspaceStatus(data)) return;
   availableSpeech(data.voiceFiles, data.speechReady);
   memberSnapshot = data;
   const resetReports = !connected || stale;
@@ -1357,7 +1358,7 @@ events.onmessage = (e) => {
     );
   bindCharacters(roster());
   walk.snapshot(data, !connected || stale);
-  scope = data.sandbox ? "atm-sandbox" : data.demo ? tr("演示") : tr("当前工作区");
+  scope = data.sandbox ? "atm-sandbox" : data.demo ? tr("演示") : data.canBind ? data.binding.label : tr("当前工作区");
   stale = data.stale;
   connected = true;
   connection();

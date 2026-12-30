@@ -1,3 +1,4 @@
+import { showWorkspaceChoices } from "./workspace.js";
 import { tr, localizeShell, languagePicker } from "./i18n.js";
 import { followWeather } from "./local-weather.js";
 import { bindSound } from "./audio-settings.js";
@@ -181,6 +182,7 @@ export function settings(villa) {
     for (const tab of tabs.children)
       tab.setAttribute("aria-pressed", String(tab.dataset.section === id));
     dialog.dataset.section = id;
+    if (id === "characters") showWorkspaceChoices();
     content.scrollTop = 0;
   }
   for (const [key, label] of Object.entries(labels)) {

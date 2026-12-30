@@ -1,7 +1,5 @@
 // Local development only. The browser context and password live for this session.
-import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { desktopProfile } from "../desktop-profile.mjs";
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -18,29 +16,7 @@ const { chromium } = require(
   }),
 );
 const env = { ...process.env, MULTICA_WORKSPACE_ID: "" };
-// Only infer the desktop profile when the active server has a unique match.
-const home = join(homedir(), ".multica");
-const desktop = join(home, "desktop.json");
-const profiles = join(home, "profiles");
-function config(path) {
-  try {
-    return JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    throw Error("无法读取 Multica 配置，请指定 MULTICA_PROFILE");
-  }
-}
-if (!env.MULTICA_PROFILE && existsSync(desktop) && existsSync(profiles)) {
-  const server = config(desktop).apiUrl;
-  const matches = readdirSync(profiles, { withFileTypes: true }).filter((d) => {
-    const file = join(profiles, d.name, "config.json");
-    if (!server || !d.isDirectory() || !existsSync(file)) return false;
-    const c = config(file);
-    return c.server_url === server && c.workspace_id;
-  });
-  if (matches.length !== 1)
-    throw Error("请用 MULTICA_PROFILE 指定唯一的桌面配置");
-  env.MULTICA_PROFILE = matches[0].name;
-}
+env.MULTICA_PROFILE = desktopProfile(env);
 const chat = process.argv.includes("--chat");
 const check = process.argv.includes("--check");
 const workspace = sandboxId(await reader(env)(["workspace", "list"]));

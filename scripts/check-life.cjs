@@ -60,7 +60,7 @@ const path = require("node:path");
         window.residentState=()=>{
           const v=actors.find(a=>a.agent.id==="sample-2");
           return {phase:v.motion.phase,returning:v.motion.returning,held:walk.carriedId,
-            x:v.motion.x,z:v.motion.z,character:v.agent.characterId,yaw:walk.position?.yaw};
+            x:v.motion.x,z:v.motion.z,character:v.agent.characterId,height:walk.position?.height,yaw:walk.position?.yaw};
         };`,
       });
     });
@@ -171,6 +171,11 @@ const path = require("node:path");
     await p.waitForSelector("#sportStatus:visible");
     await p.waitForTimeout(700);
     await shot("hug");
+    await p.evaluate(() => document.activeElement.blur());
+    await p.keyboard.press("Space");
+    await p.waitForFunction(() => window.residentState().height > 0.2);
+    await p.waitForFunction(() => window.residentState().height === 0);
+    assert.equal((await p.evaluate(() => window.residentState())).held, "sample-2");
     const clips = await p.evaluate(() => window.clips);
     assert.equal(clips.filter((c) => c === "peck.mp3").length, 1);
     assert.ok(clips.includes("fabric.mp3"));
@@ -318,12 +323,19 @@ const path = require("node:path");
     agents[2].work = [];
     await send([agents[2].id, agents[3].id]);
     await p.waitForSelector('#drink:text("抛进泳池")');
+    await p.evaluate(() => {
+      document.querySelector("#reactionSource").value = "azure";
+      document.querySelector("#speechLanguage").value = "zh";
+      window.clips.length = 0;
+    });
     await p.keyboard.press("f");
     await p.waitForTimeout(720);
     await shot("toss");
     await p.waitForSelector('#sportStatus:text("哗啦")');
     await p.waitForTimeout(385);
     await shot("splash");
+    const poolSounds = await p.evaluate(() => window.clips.filter(c => /-toss\.mp3$|^swim\.mp3$/.test(c)));
+    assert.deepEqual(poolSounds, [vrm ? "yuki-toss.mp3" : "heng-toss.mp3", "swim.mp3"]);
     await p.waitForSelector("#sportStatus", { state: "hidden" });
     await p.waitForSelector('#use:text("下水游泳")');
     await p.click("#route");

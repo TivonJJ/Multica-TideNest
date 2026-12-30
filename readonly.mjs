@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 const run = promisify(execFile);
 const desktop =
   "/Applications/Multica.app/Contents/Resources/app.asar.unpacked/resources/bin/multica";
-const id = (value) =>
+export const validId = (value) =>
   typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value);
 const fields = "id,identifier,title,assignee_type,assignee_id,updated_at";
 
@@ -21,16 +21,16 @@ export function allowed(args) {
   )
     return rest.length === 0;
   if (area === "squad" && action === "member")
-    return rest.length === 2 && rest[0] === "list" && id(rest[1]);
+    return rest.length === 2 && rest[0] === "list" && validId(rest[1]);
   if (
     (area === "autopilot" && ["trigger-list", "runs"].includes(action)) ||
     (area === "issue" && action === "get")
   )
-    return rest.length === 1 && id(rest[0]);
+    return rest.length === 1 && validId(rest[0]);
   if (area === "agent" && action === "tasks") {
     const [agent, flag, limit, before, cursor] = rest;
     return (
-      id(agent) &&
+      validId(agent) &&
       flag === "--limit" &&
       /^(?:[1-9]\d?|1\d\d|200)$/.test(limit) &&
       (rest.length === 3 ||
@@ -81,8 +81,8 @@ export function reader(env = process.env) {
   return async (args) => {
     if (
       !allowed(args) ||
-      (workspace && !id(workspace)) ||
-      (profile && !id(profile))
+      (workspace && !validId(workspace)) ||
+      (profile && !validId(profile))
     )
       throw Error("拒绝非只读命令或无效参数");
     let stdout;
@@ -219,7 +219,7 @@ export function sandboxId(response) {
       (n) => typeof n === "string" && n.trim().toLowerCase() === "atm-sandbox",
     ),
   );
-  if (candidates.length !== 1 || !id(candidates[0].id))
+  if (candidates.length !== 1 || !validId(candidates[0].id))
     throw Error("无法唯一确认 atm-sandbox，已停止");
   return candidates[0].id;
 }

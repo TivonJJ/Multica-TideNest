@@ -13,8 +13,13 @@ async function build() {
   const lang = args.includes("--en") ? "en" : "zh";
   const dry = args.includes("--dry-run");
   const force = args.includes("--refresh");
+  const only = args.find((arg) => arg.startsWith("--only="))?.slice(7);
+  if (only !== undefined && !Object.hasOwn(lines, only))
+    throw Error("未知短句");
   const ids = args.filter(
-    (s) => !["--en", "--sample", "--dry-run", "--refresh"].includes(s),
+    (s) =>
+      !s.startsWith("--only=") &&
+      !["--en", "--sample", "--dry-run", "--refresh"].includes(s),
   );
   if (!ids.length) ids.push(...Object.keys(speakers));
   if (!ids.every((id) => Object.hasOwn(speakers, id)))
@@ -22,9 +27,11 @@ async function build() {
   const env = dry ? null : await speechConfig();
   if (!dry && !env)
     throw Error("请检查 .env.azure 的 Speech Key、区域和终结点");
-  const kinds = args.includes("--sample")
-    ? ["wave", "slap"]
-    : Object.keys(lines);
+  const kinds = only
+    ? [only]
+    : args.includes("--sample")
+      ? ["wave", "slap"]
+      : Object.keys(lines);
   let count = 0;
   for (const id of new Set(ids))
     for (const kind of kinds) {

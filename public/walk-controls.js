@@ -701,9 +701,10 @@ export function walkControls({
     if (
       !sport &&
       !carry.active?.flight &&
-      !carry.active?.landing &&
+      (!carry.active?.landing || player.airborne) &&
       !social.stage
     )
+      // putDown() stops horizontal movement, but gravity must finish the jump.
       player.advance(dt, keys);
     if (carry.active && !$("mix").open) {
       const result = carry.advance(p, dt);

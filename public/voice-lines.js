@@ -62,6 +62,17 @@ const greetings = {
     "Thanks. Let's keep going.",
   ],
 };
+// Keep these within the short flight between release and splash.
+const poolReactions = {
+  rui: ["呀！别扔！", "Wait, no!"],
+  mei: ["哇啊！", "Whoa!"],
+  lan: ["欸？等等！", "Hey, wait!"],
+  cha: ["哎呀！", "Oh no!"],
+  yuki: ["啊！尾巴！", "My tail!"],
+  aki: ["呀！好高！", "So high!"],
+  jin: ["啊！眼镜！", "My glasses!"],
+  heng: ["喂！别！", "Whoa, easy!"],
+};
 // Text, English text, emotional style, pitch and rate multipliers.
 export const lines = {
   wave: ["你好！", "Hello!", "cheerful", 1.04, 1.04],
@@ -75,6 +86,7 @@ export const lines = {
   ],
   hug: ["呀！", "Oh! Easy there!", "embarrassed", 1.12, 1.08],
   carry: ["哇！慢一点！", "Whoa! Slow down!", "fearful", 1.14, 1.11],
+  toss: ["啊！", "Whoa!", "fearful", 1.16, 1.18],
   stroke: ["嘿嘿，有点痒！", "That tickles!", "gentle", 1.06, 0.96],
   kiss: ["嗯……", "Oh, you surprised me!", "embarrassed", 1.02, 0.89],
   slap: ["呜……好疼。", "Ow... that hurt.", "sad", 0.92, 0.81],
@@ -106,6 +118,7 @@ export function lineFor(id, kind, lang = "zh") {
     throw new RangeError("只支持预设角色及固定短句");
   const [zh, en, style, pitch, rate] = lines[kind];
   let text = lang === "en" ? en : zh;
+  if (kind === "toss") text = poolReactions[id][lang === "en" ? 1 : 0];
   if (kind === "wave" || kind === "cheer")
     text = greetings[id][(lang === "en" ? 2 : 0) + Number(kind === "cheer")];
   if (lang === "zh" && (kind === "hug" || kind === "kiss"))

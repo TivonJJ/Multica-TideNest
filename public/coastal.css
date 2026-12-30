@@ -868,3 +868,35 @@ html:not(.home) #viewport.expanded nav {
   :is(#mix, #sounds) .languagePicker svg,
   :lang(en) .settingTabs button svg { display: none; }
 }
+
+:is(#mix, #sounds) .workspacePicker {
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+.workspacePicker p {
+  margin: 5px 0 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #48685f;
+}
+.workspacePicker [role=status]:empty {
+  display: none;
+}
+.workspacePicker button {
+  flex: none;
+}
+:is(#mix, #sounds) #workspaceConnect {
+  width: 100%;
+  color: white;
+  background: linear-gradient(#30ad95, #127568);
+  box-shadow: 0 3px 0 #075a55;
+}
+.workspacePicker :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.coastalHeader #connection {
+  max-width: 32vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

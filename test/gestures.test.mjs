@@ -49,13 +49,22 @@ test("五种互动使用不同表情，恢复本人眼睛、眉毛与嘴型", ()
     assert.equal(head.children.length, originals.length + 6);
   }
 });
-test("临时模型可以从露台池边两处抛出，只响一次水声，结束不改 Agent 工位或任务", () => {
+test("临时模型可以从露台池边两处抛出，惊呼先于水声且各响一次，结束不改 Agent 工位或任务", () => {
   const scene = new T.Scene(),
     sounds = [];
   const hero = figure(scene, "visitor", defaultStyle(visitorProfile));
   hero.agent = visitorProfile;
   hero.motion = { phase: "stand", stand: 1, x: 0, z: 0, yaw: 0, stride: 0 };
-  const carry = carryRig(scene, (id) => sounds.push(id));
+  const carry = carryRig(scene, (id, target, kind) => {
+    if (id === "surprise") {
+      assert.equal(target, actor.agent);
+      assert.equal(kind, "toss");
+      assert.ok(
+        carry.active.flight.time >= 0.3 && carry.active.flight.time < 1.21,
+      );
+    }
+    sounds.push(id);
+  });
   const before = JSON.stringify(actor);
   for (const dest of [stops.terrace, stops.pool]) {
     const p = { ...dest };
@@ -81,14 +90,14 @@ test("临时模型可以从露台池边两处抛出，只响一次水声，结�
     assert.equal(p.x, dest.x);
     assert.equal(p.z, dest.z);
   }
-  assert.deepEqual(sounds, ["swim", "swim"]);
+  assert.deepEqual(sounds, ["surprise", "swim", "surprise", "swim"]);
   carry.grab(actor);
   const p = { ...stops.pool };
   carry.toss(p);
   carry.release();
   carry.advance(p, 3);
   assert.equal(carry.active, null);
-  assert.equal(sounds.length, 2);
+  assert.equal(sounds.length, 4);
   assert.equal(JSON.stringify(actor), before);
 });
 test("抱摔小场景可重复播放，不持有办公模型", () => {
@@ -168,4 +177,58 @@ test("手掌可触及近处目标，远处不拉长手臂，交互结束后恢�
   reach(hero, 1, target.multiplyScalar(15));
   assert.ok(pos(wrist).distanceTo(pos(shoulder)) < 0.56);
   assert.ok(pos(wrist).distanceTo(pos(elbow)) < 0.28);
+});
+
+test("跳跃时怀抱和举起的成员与玩家同步起落", () => {
+  const scene = new T.Scene();
+  const hero = figure(scene, "visitor", defaultStyle(visitorProfile));
+  hero.agent = visitorProfile;
+  hero.motion = { phase: "stand", stand: 1, x: 0, z: 0, yaw: 0, stride: 0 };
+  const carry = carryRig(scene, () => {});
+  for (const kind of ["hug", "carry"]) {
+    const p = { ...stops.beach, height: 0 };
+    carry.grab(actor, kind);
+    carry.advance(p, 1);
+    const sample = (height) => {
+      p.height = height;
+      animate(hero, 1, 0);
+      carry.render(hero, p, false);
+      return carry.active.guest.body.getWorldPosition(new T.Vector3()).y;
+    };
+    const base = sample(0);
+    for (const h of [0.1, 0.49, 0.32, 0])
+      assert.ok(Math.abs(sample(h) - base - h) < 1e-6);
+    carry.release();
+  }
+});
+
+test("第一和第三人称下抱着宠物跳跃，宠物垂直位置不会滞后", async (t) => {
+  const { petVisit } = await import("../public/pet-visit.js");
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera();
+  const cat = new T.Group();
+  cat.name = cat.userData.animal = "cat";
+  scene.add(cat);
+  const hero = figure(scene, "visitor", defaultStyle(visitorProfile));
+  const pets = petVisit(scene, { clear: () => true }, camera, () => {});
+  const p = { x: 0, z: 0, yaw: 0, height: 0 };
+  globalThis.document = { getElementById: () => ({}) };
+  t.after(() => {
+    delete globalThis.document;
+  });
+  pets
+    .options(p, cat)
+    .buttons.find((b) => b.id === "lift")
+    .click();
+  for (const third of [true, false]) {
+    const sample = (height, dt) => {
+      p.height = hero.body.position.y = camera.position.y = height;
+      pets.pose(hero);
+      pets.show(p, false, true, third, dt);
+      return cat.position.y;
+    };
+    const base = sample(0, 2);
+    for (const h of [0.3, 0.49, 0.12, 0])
+      assert.ok(Math.abs(sample(h, 0.016) - base - h) < 1e-6);
+  }
 });

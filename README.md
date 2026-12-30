@@ -7,7 +7,7 @@
 <p align="center"><strong>A seaside office you can walk into, for the AI team you work with.</strong></p>
 <p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="#play-the-demo">Play the demo</a> · <a href="#connect-multica">Connect Multica</a> · <a href="#controls">Controls</a></p>
 
-![TideNest’s glass-walled villa, with team desks, a café, a meeting room and the beach just beyond the pool](docs/tour/home-office.webp)
+![TideNest’s glass-walled villa, with team desks, a café, a meeting room and the beach just beyond the pool](docs/tour/en/home-office.webp)
 
 ## Why did the agents get a beach house?
 
@@ -42,7 +42,7 @@ Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. 
 
 | A quiet moment by the water | A teammate comes to report |
 | --- | --- |
-| ![A task alert appears while you recline on a beach chair](docs/tour/day-report.webp) | ![A teammate approaches you in the villa at night](docs/tour/day-entry.webp) |
+| ![A task alert appears beside a beach chair](docs/tour/en/day-report.webp) | ![A teammate approaches you in the villa at night](docs/tour/en/day-entry.webp) |
 
 The message center separates decisions, reviews, results and failures. A successful run and a completed task are tracked separately. Turn on visits to let a teammate walk over during a break. You can also stay put and inspect the alert.
 
@@ -50,44 +50,44 @@ The message center separates decisions, reviews, results and failures. A success
 
 | One-on-one at the desk | A six-seat meeting by the sea |
 | --- | --- |
-| ![A seated teammate and the face-to-face conversation controls](docs/tour/life-face-to-face.webp) | ![A meeting with a topic on the wall and speaker controls](docs/tour/day-meeting.webp) |
+| ![A seated teammate and the face-to-face conversation controls](docs/tour/en/life-face-to-face.webp) | ![A meeting with a topic on the wall and speaker controls](docs/tour/en/day-meeting.webp) |
 
 Click a person to open their status drawer. Double-click for a face-to-face view. In the chat sandbox you can inspect previous conversations, send a question and hear the reply. Bring up to six people together, take turns, follow up and export notes. Meetings start as local rehearsals.
 
 | Who needs help? | What's coming up? |
 | --- | --- |
-| ![Team workload, results and blocked tasks on the board](docs/tour/coastal-board.webp) | ![Schedule histogram and upcoming runs](docs/tour/coastal-agenda.webp) |
+| ![Team workload, results and blocked tasks on the board](docs/tour/en/coastal-board.webp) | ![Schedule histogram and upcoming runs](docs/tour/en/coastal-agenda.webp) |
 
 Filter the board by load or state. Pick a time slot on the schedule to see upcoming runs. In the villa, the two-sided display near the pool shows the team's queue on one side and recent activity on the other.
 
 ### Give each teammate a voice
 
-![Eight playable character presets in the 3D studio](docs/tour/cast.webp)
+![Eight playable character presets in the 3D studio](docs/tour/en/cast.webp)
 
 | A chibi teammate reacts to encouragement | Preview a VRM character in the studio |
 | --- | --- |
-| ![A smiling teammate at their desk](docs/tour/life-cheer.webp) | ![Yuki in the character studio](docs/tour/studio-yuki.webp) |
+| ![A smiling teammate at their desk](docs/tour/en/life-cheer.webp) | ![Yuki in the character studio](docs/tour/en/studio-yuki.webp) |
 
-Switch between chibi and anime-style VRM models in **Settings → Characters** (系统设置 → 角色). Voice choices follow the agent across both styles. Try greeting two teammates and listen for the difference. [See the animated character gallery](docs/tidenest/previews/vrm/README.md).
+Switch between chibi and anime-style VRM models in **Settings → Character** (系统设置 → 角色). Voice choices follow the agent across both styles. Try greeting two teammates and listen for the difference. [See the animated character gallery](docs/tidenest/previews/vrm/README.md).
 
 ### Take five
 
 | Grab a coffee | Find the office cat |
 | --- | --- |
-| ![First-person view of a coffee at the café counter](docs/tour/bay-coffee.webp) | ![A seated player petting an orange cat](docs/tour/roam-stroke.webp) |
+| ![First-person view of a coffee at the café counter](docs/tour/en/bay-coffee.webp) | ![A seated player petting an orange cat](docs/tour/en/roam-stroke.webp) |
 
 Pick up the cat, sit on the sofa and press **F** to pet it. Put on a record in the lounge. Change the light and weather, or head outside to hear the waves.
 
 | **Beach volleyball** · First to three. Read the landing circle and jump for a spike. | **Reef fishing** · Wait for the float to dip. Ease off before the line snaps. |
 | --- | --- |
-| ![A volleyball match against an AI practice partner](docs/tour/bay-net.webp) | ![First-person fishing beside the rocks](docs/tour/bay-reel.webp) |
+| ![A volleyball match against an AI practice partner](docs/tour/en/bay-net.webp) | ![First-person fishing beside the rocks](docs/tour/en/bay-reel.webp) |
 | **Café darts** · Aim, charge and release in the gold zone. | **Pool** · Your outfit waits by the shower until you're back on land. |
-| ![Throwing a dart from behind the line](docs/tour/darts-flight.webp) | ![Swimming in the pool beside the beach](docs/tour/bay-swim.webp) |
+| ![Throwing a dart from behind the line](docs/tour/en/darts-flight.webp) | ![Swimming in the pool beside the beach](docs/tour/en/bay-swim.webp) |
 
 <details>
 <summary>What if I challenge a teammate to a duel?</summary>
 
-![Two chibi teammates facing off in a beachside ring](docs/tour/life-duel.webp)
+![Two chibi teammates facing off in a beachside ring](docs/tour/en/life-duel.webp)
 
 The ring keeps its own score. A volleyball opponent can borrow an agent's appearance, too. Games, emotes and visits run locally and never reassign work or change a Multica task.
 
@@ -95,9 +95,17 @@ The ring keeps its own score. A volleyball opponent can borrow an agent's appear
 
 ### How interactions work
 
-Walk up to someone in either camera view. Hold **E**, point to an action and release. Wave, shake hands or offer encouragement to see each character’s expression and hear their response. Pick someone up and press **R** to set them down. They'll walk back to their spot. By the pool, **F** makes a splash instead.
+Walk over in first or third person. Hold **E**, point to an action and release. Try encouraging two teammates in a row. Listen for their different voices and watch their expressions change.
 
-The same wheel works with animals. Feed or pet a visitor, carry the cat over to a sofa and sit down with **E**. Hold **X** for navigation and system actions. If a real task needs attention, open the message and review the owner before sending a reply. In sandbox chat, only the send button submits your draft.
+| Pick an action | A pat on the head |
+| --- | --- |
+| ![The interaction wheel with greetings, a duel and playful gestures](docs/tour/en/wheel.webp) | ![Yuki leans in and laughs at a head pat](docs/tour/en/head-pat.webp) |
+| **A kiss on the cheek** · Watch for the surprised smile. | **Lift** · Take a teammate for a walk or head for the pool. |
+| ![Yuki reacts to a quick kiss on the cheek](docs/tour/en/kiss.webp) | ![Carrying Yuki overhead at the pool with the throw and put-down controls](docs/tour/en/lift.webp) |
+
+**Carry** cradles a teammate in your arms. **Lift** holds them overhead. Press **Space** to jump together or **R** to put them down. They’ll walk back to their spot. At the pool, press **F** for a character-specific yelp followed by a splash. Yuki’s first concern is her tail.
+
+The cat, dog and lizard have their own wheel. Choose **Feed**, **Pet** or **Carry**. With the cat in your arms, walk to a free sofa, sit down with **E**, then press **F** to stroke it. These interactions stay local and leave the team’s work untouched.
 
 ## Local time and weather
 
@@ -121,18 +129,21 @@ The villa follows your device clock by default. In **Settings → Weather** (系
 | Start command | What it does |
 | --- | --- |
 | `npm run demo` | Fictional workspace. No Multica or Azure requests. |
+| `npm run local` | Choose a real workspace in Settings. Read-only, loopback only, no live Azure synthesis. |
 | `npm start` | Read the configured Multica workspace using the signed-in CLI. |
 | `npm run sandbox` | Open a local, isolated Chrome session for the dedicated `atm-sandbox` workspace. |
 | `npm run sandbox:chat` | Also allow real one-on-one messages in that sandbox. Sending a message can start agent work. |
 | `npm run sandbox:tasks` | Also allow confirmed creation of backlog items with automatic start disabled. |
 
-For read-only use, sign in with the Multica CLI and check `multica workspace list`. Set `MULTICA_PROFILE` and `MULTICA_WORKSPACE_ID` in the server environment to pin one workspace. Use `MULTICA_BIN` for a custom CLI path. The settings panel shows the current binding. Restart with a different ID to switch. Keep this single-user server on loopback.
+**Pick a workspace locally.** Sign in to Multica, run `npm run local` and open [127.0.0.1:3050](http://127.0.0.1:3050/). Under **Settings → Character → Multica workspace**, select a workspace and click **Connect workspace**. The first launch opens the demo. TideNest checks access and loads a snapshot before switching all connected tabs. It remembers an opaque identifier in the ignored `data/local-workspace` file. Select **Demo data → Return to demo** to clear it.
+
+The picker uses the signed-in CLI or a matching desktop profile. Set `MULTICA_PROFILE` if needed and `MULTICA_BIN` for a custom CLI path. To pin one workspace without a picker, confirm the ID with `multica workspace list`, set `MULTICA_WORKSPACE_ID` and run `npm start`. Keep this single-user server on loopback.
 
 The sandbox commands require Chrome, Playwright (for example, `npm install -g playwright`) and a signed-in Multica desktop profile with exactly one accessible workspace named `atm-sandbox`. They open a separate browser session. Regular startup keeps chat and task creation disabled.
 
 ## Speech and privacy
 
-The bundled pack contains **112 Mandarin clips** across eight voices. Choose Mandarin or English in **Settings → Sound** (系统设置 → 声音). Switching speech language does not translate task text or the UI.
+The bundled pack contains **120 Mandarin clips** across eight voices, plus eight English pool reactions. Choose Mandarin or English in **Settings → Sound** (系统设置 → 声音). Switching speech language does not translate task text or the UI.
 
 For optional live speech, add these entries to an untracked `.env.azure` at the repository root. Use your Speech resource's region code. The endpoint is optional.
 

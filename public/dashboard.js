@@ -1,6 +1,6 @@
 import { localizeDemo } from "./demo-language.js";
 import { tr, locale } from "./i18n.js";
-import { workspaceStatus } from "./workspace.js";
+import { workspaceStatus, reloadWorkspace } from "./workspace.js";
 import { alerts } from "./alerts.js";
 import { teamCharts, planCharts } from "./team-charts.js";
 import { settings, glyph } from "./coastal-ui.js";
@@ -442,7 +442,6 @@ function indexSnapshot() {
 }
 function render(route = false, events = []) {
   if (!data) return;
-  workspaceStatus(data);
   indexSnapshot();
   const v = tab(),
     scene = v === "3d",
@@ -454,7 +453,7 @@ function render(route = false, events = []) {
     data.agents.length +
     tr(" 人");
   $("scope").textContent =
-    (data.demo ? tr("演示") : data.sandbox ? tr("atm-sandbox · 实时") : tr("当前工作区")) +
+    (data.demo ? tr("演示") : data.sandbox ? tr("atm-sandbox · 实时") : data.canBind ? data.binding.label : tr("当前工作区")) +
     tr(" · 只读") +
     (data.partial ? tr(" · 部分记录") : "");
   $("board").hidden = scene;
@@ -589,6 +588,7 @@ function sync() {
         : "") + (data ? age + tr(" 秒前同步") : tr("等待数据"));
 }
 function accept(next) {
+  if (!workspaceStatus(next)) return;
   localizeDemo(next);
   if (data && next.updatedAt < data.updatedAt) return;
   const first = !data;
@@ -621,6 +621,7 @@ async function refresh() {
     accept(await res.json());
     if (!source) {
       source = new EventSource("/api/events");
+      source.addEventListener?.("workspace", reloadWorkspace);
       source.onmessage = (e) => accept(JSON.parse(e.data));
       source.onerror = () => {
         online = false;

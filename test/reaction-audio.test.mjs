@@ -124,3 +124,17 @@ test("未启用时保持安静，Azure 文件缺失时退回本地回应，音�
   fields.reactions.onchange();
   assert.ok(current.paused);
 });
+
+test("八位角色的落水惊呼均有中英文短句与离线文件", async () => {
+  const { lineFor, packFile, speakers } = await import("../public/voice-lines.js");
+  for (const lang of ["zh", "en"]) {
+    const lines = new Set();
+    for (const id of Object.keys(speakers)) {
+      const cue = lineFor(id, "toss", lang);
+      lines.add(cue.text);
+      assert.equal(cue.style, "fearful");
+      assert.ok(existsSync(new URL("../public/audio/azure/" + packFile(id, "toss", lang), import.meta.url)));
+    }
+    assert.equal(lines.size, Object.keys(speakers).length);
+  }
+});

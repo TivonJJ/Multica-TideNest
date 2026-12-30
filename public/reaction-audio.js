@@ -14,6 +14,7 @@ const cues = {
     [0.07, "fabric"],
     [0.24, "surprise"],
   ],
+  toss: [[0.3, "surprise"]],
   kiss: [
     [1.08, "peck"],
     [1.56, "shy"],

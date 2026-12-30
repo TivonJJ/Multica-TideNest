@@ -31,6 +31,8 @@ export function carryRig(parent, play, castPool) {
     held = {
       kind,
       sound: actionSound(kind, agent, play),
+      tossSound: actionSound("toss", agent, play),
+      tossLine: responseText(agent, "toss"),
       origin: v.body && {
         position: v.body.getWorldPosition(new T.Vector3()),
         rotation: v.body.getWorldQuaternion(new T.Quaternion()),
@@ -106,6 +108,7 @@ export function carryRig(parent, play, castPool) {
     const flight = held.flight;
     if (!flight) return;
     flight.time += dt;
+    if (flight.time < 1.21) held.tossSound(flight.time);
     p.yaw = flight.yaw;
     p.pitch = -0.29;
     if (flight.time >= 1.21 && !flight.splashed) {
@@ -121,7 +124,7 @@ export function carryRig(parent, play, castPool) {
       return result;
     }
   }
-  function render(v, p, reduce) {
+  function render(v, p, reduce, y = ground(p.z, p.x) + (p.height ?? 0)) {
     if (!held) return;
     root.visible = true;
     const { guest: actor, age, flight } = held;
@@ -134,7 +137,6 @@ export function carryRig(parent, play, castPool) {
     const pool = flight?.pool ?? p;
     const spin = reduce ? 0 : Math.sin(age * 9);
     const arc = 4 * u * (1 - u);
-    const y = ground(p.z, p.x);
     const height =
       lerp(y + 1.03 + 1.16 * lift, -0.24, u) + arc * 1.69 + 0.032 * spin;
     root.position.set(lerp(p.x, pool.x, u), 0, lerp(p.z, pool.z, u));
@@ -227,7 +229,7 @@ export function carryRig(parent, play, castPool) {
       actor.head.rotation.z = response.tilt * lift;
       actor.head.rotation.y = -0.54 * lift;
       actor.head.rotation.x = response.nod ? bob * 4 : -0.11;
-      reactFace(actor.head, age < response.delay ? "shock" : response.mood);
+      reactFace(actor.head, flight || age < response.delay ? "shock" : response.mood);
       for (const [i, l] of actor.limbs.entries()) {
         l.hip.rotation.x = 1.04;
         l.knee.rotation.x =
@@ -369,7 +371,7 @@ export function carryRig(parent, play, castPool) {
       if (held.flight)
         return held.flight.splashed
           ? held.name + tr(" · 哗啦！马上回来")
-          : tr("接住啦！");
+          : held.name + " · " + held.tossLine;
       return (
         tr("举着 ") +
         held.name +
