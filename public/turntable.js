@@ -109,12 +109,12 @@ export function turntable(tv, idle) {
       circle(c, 620, 114, 11, accent);
       c.fillStyle = accent;
       c.font = "bold 36px system-ui";
-      c.fillText("TideNest   FM", 650, 126);
+      c.fillText(track.live ? "TideNest   LIVE" : "TideNest   FM", 650, 126);
       c.fillStyle = "#fff6df";
       c.font = "bold 84px system-ui";
       c.fillText(track.title, 602, 250, 390);
       c.font = "bold 44px system-ui";
-      c.fillText(track.genre, 607, 322);
+      c.fillText(track.genre, 607, 322, 385);
       c.fillStyle = "#ffffff65";
       bars.forEach((bar, i) =>
         c.fillRect(609 + i * 13.4, 406 - bar / 2, 7, bar),

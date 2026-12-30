@@ -1,5 +1,7 @@
+import { radio } from "./tuner.js";
+export { radio };
 import { tr } from "./i18n.js";
-import { soundOn, saveSound, onAudioGesture } from "./audio-settings.js";
+import { onAudioGesture } from "./audio-settings.js";
 import { speakLine, stopLine } from "./voice.js";
 import { reactionPlayer } from "./reaction-audio.js";
 
@@ -31,113 +33,6 @@ export function tone(audio, kind, level, playing) {
 }
 
 const $ = (id) => document.getElementById(id);
-export function radio(onPlayback) {
-  const records = [
-    { id: "latte", title: tr("午后咖啡"), genre: tr("轻爵士") },
-    { id: "cove", title: tr("静海"), genre: tr("氛围钢琴") },
-  ];
-  $("radio").innerHTML = `
-  <legend>${tr("潮汐电台 · 本地循环")}</legend>
-  <select id="station" hidden>${records.map(({ id, title }) => `<option value="${id}">${title}</option>`).join("")}</select>
-  <div class="recordShelf" role="group" aria-label="${tr("选择唱片")}">
-    ${records.map(({ id, title, genre }) => `<button type="button" data-record="${id}"><span aria-hidden="true"></span>${title}<small>${genre}</small></button>`).join("")}
-  </div>
-  <button id="listen" type="button" aria-pressed="false">${tr("播放音乐")}</button>
-  <label>${tr("音乐音量")} <input type="range" id="musicVolume" value="45"></label>
-  <small role="status" id="radioState"></small>`;
-  const track = new Audio(),
-    btn = $("listen");
-  const selector = $("station");
-  const choices = $("radio").querySelectorAll("[data-record]");
-  function selection() {
-    for (const choice of choices)
-      choice.setAttribute(
-        "aria-pressed",
-        String(choice.dataset.record === selector.value),
-      );
-  }
-  for (const choice of choices)
-    choice.onclick = () => {
-      selector.value = choice.dataset.record;
-      selector.dispatchEvent(new Event("change"));
-    };
-  selection();
-  function display(record) {
-    $("radio").dataset.playing = record?.id ?? "";
-    onPlayback?.(record, () => track.currentTime / track.duration || 0);
-  }
-  track.addEventListener("playing", () => {
-    if (
-      enabled &&
-      !track.paused &&
-      track.currentSrc.endsWith("/" + selector.value + ".mp3")
-    )
-      display(records[selector.selectedIndex]);
-  });
-  for (const event of ["pause", "waiting", "emptied", "error"])
-    track.addEventListener(event, () => display(null));
-  track.loop = true;
-  let enabled = soundOn("music"),
-    unlocked = false,
-    ducked = false,
-    timer,
-    version = 0;
-  function volume() {
-    track.volume = (Number($("musicVolume").value) / 100) * (ducked ? 0.23 : 1);
-  }
-  $("musicVolume").oninput = volume;
-  volume();
-  async function update() {
-    selection();
-    const request = ++version;
-    btn.textContent = enabled ? tr("暂停音乐") : tr("播放音乐");
-    btn.setAttribute("aria-pressed", String(enabled));
-    if ($("studioMix")) $("studioMix").dataset.playing = String(enabled);
-    $("radioState").textContent = "";
-    if (!enabled) return track.pause();
-    if (!unlocked) return;
-    const url = "/audio/" + $("station").value + ".mp3";
-    if (track.getAttribute("src") !== url) track.src = url;
-    try {
-      await track.play();
-    } catch {
-      if (request !== version) return;
-      enabled = false;
-      update();
-      $("radioState").textContent = tr("音乐暂时无法播放，其他声音不受影响。");
-    }
-  }
-  update();
-  onAudioGesture((e) => {
-    unlocked = true;
-    if (enabled && e.target !== btn) update();
-  });
-  btn.onclick = () => {
-    enabled = !enabled;
-    saveSound("music", enabled);
-    update();
-  };
-  $("station").onchange = update;
-  window.addEventListener("pagehide", () => {
-    version++;
-    track.pause();
-  });
-  window.addEventListener("pageshow", (e) => {
-    if (e.persisted) update();
-  });
-  return {
-    duck() {
-      ducked = true;
-      volume();
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        ducked = false;
-        volume();
-      }, 850);
-    },
-  };
-}
-
 export function surfLevel(p) {
   if (!p) return 0;
   const open = Math.max(-p.z - 8.5, -p.x - 14);

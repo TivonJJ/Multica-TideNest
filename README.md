@@ -38,15 +38,23 @@ npm run demo
 
 Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. The interface follows your browser. Chinese locales use Simplified Chinese, and other locales default to English. Use the language menu next to the Settings title to override this choice. **Try this first** — press **I** to walk, **G** to pick a destination and **E** to interact. Double-click a teammate in the overview for a close-up.
 
-### A blocker finds you on the beach
+### Good news reaches the beach
 
-| A quiet moment by the water | A teammate comes to report |
+| A task wraps up while you relax | Cha brings the good news |
 | --- | --- |
-| ![A task alert appears beside a beach chair](docs/tour/en/day-report.webp) | ![A teammate approaches you in the villa at night](docs/tour/en/day-entry.webp) |
+| ![A task completion alert appears while you relax on a sunny beach](docs/tour/en/day-report.webp) | ![A smiling teammate reports back in the sunlit villa](docs/tour/en/day-entry.webp) |
 
 The message center separates decisions, reviews, results and failures. A successful run and a completed task are tracked separately. Turn on visits to let a teammate walk over during a break. You can also stay put and inspect the alert.
 
 ### Walk over and ask
+
+Jin has finished the artwork for open day, but the printer needs a size. Double-click Jin to hear what’s missing. Type your decision, then choose **Create task** to turn the draft into an assigned task.
+
+| Decide face to face | Review the owner and title |
+| --- | --- |
+| ![Jin explains why printing is blocked and the manager chooses A2](docs/tour/en/jin-conversation.webp) | ![Confirming a follow-up task for Jin from the conversation](docs/tour/en/jin-follow-up.webp) |
+
+These screenshots use simulated messages. In `npm run sandbox:tasks`, the final confirmation adds a real backlog item to `atm-sandbox` without starting it. Demo and read-only sessions keep the task on the page.
 
 | One-on-one at the desk | A six-seat meeting by the sea |
 | --- | --- |
@@ -77,6 +85,8 @@ Switch between chibi and anime-style VRM models in **Settings → Character** (�
 | ![First-person view of a coffee at the café counter](docs/tour/en/bay-coffee.webp) | ![A seated player petting an orange cat](docs/tour/en/roam-stroke.webp) |
 
 Pick up the cat, sit on the sofa and press **F** to pet it. Put on a record in the lounge. Change the light and weather, or head outside to hear the waves.
+
+Press **M** for **TideNest FM**. Spin one of two local records or listen to birds at Jasper Ridge through [Locus Sonus Vitae](https://locusonus.org/soundmap/). The four field microphones connect only when selected. Set a 15, 30 or 60 minute sleep timer, or open a [SomaFM](https://somafm.com/listen/) station in another tab. Alerts stay on when the player stops.
 
 | **Beach volleyball** · First to three. Read the landing circle and jump for a spike. | **Reef fishing** · Wait for the float to dip. Ease off before the line snaps. |
 | --- | --- |

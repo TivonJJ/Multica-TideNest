@@ -5,6 +5,8 @@ import { bindSound } from "./audio-settings.js";
 import { nameDisplay } from "./name-display.js";
 const $ = (id) => document.getElementById(id);
 const paths = {
+  previous: '<path d="M5 5v14M19 5 8 12l11 7Z" fill="currentColor"/>',
+  next: '<path d="M19 5v14M5 5l11 7-11 7Z" fill="currentColor"/>',
   house: '<path d="M2 11 12 3l10 8M5 9v11h5v-6h4v6h5V9"/>',
   board:
     '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9v6m4-6v3m4-3v5"/>',

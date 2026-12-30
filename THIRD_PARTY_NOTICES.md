@@ -17,7 +17,9 @@ The original cat, dog, gull and stylized lizard effects in `public/audio/` were 
 
 The six short nonverbal effects in `public/audio/reactions/` were generated with OpenAI Sound for TideNest, cut from one effects recording, level-adjusted and encoded as mono MP3. The original café and cove loops, shore ambience and activity effects were also generated with OpenAI Sound for this project.
 
-The Mandarin MP3s in `public/audio/azure/` are synthetic speech generated with Microsoft Azure AI Speech from TideNest’s fixed character lines. The source lines, voice names and generation tool are in `public/voice-lines.js`, `public/affection.js` and `scripts/azure-reactions.mjs`. No workspace content or live conversations are included in the pack.
+The optional outdoor audio feeds are provided by [Locus Sonus Vitae and its microphone contributors](https://locusonus.org/soundmap/) under the [sound map terms](https://locusonus.org/soundmap/policy/). The browser connects directly to the selected microphone. [SomaFM](https://somafm.com/listen/) stations open on the broadcaster’s website. No third-party broadcasts are bundled with TideNest.
+
+The Mandarin and English MP3s in `public/audio/azure/` are synthetic speech generated with Microsoft Azure AI Speech from TideNest’s fixed character lines. The source lines, voice names and generation tool are in `public/voice-lines.js`, `public/affection.js` and `scripts/azure-reactions.mjs`. No workspace content or live conversations are included in the pack.
 
 Optional local weather uses [Open-Meteo](https://open-meteo.com/) [weather data](https://open-meteo.com/en/docs) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). TideNest groups weather codes into visual conditions. See the [API service terms](https://open-meteo.com/en/terms) for free non-commercial usage and commercial plans.
 
