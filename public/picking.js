@@ -183,6 +183,7 @@ export function villaPicking({
         b.title = a.name;
       }
       b.classList.toggle("selectedMember", $("recipient").value === a.id);
+      b.classList.toggle("inReach", !!walk.thirdView && !!v.attentive);
       b.classList.toggle("calling", !!v.notice);
       b.classList.toggle("delivered", v.notice === "done");
       b.classList.toggle("blocked", !!a.blocked.length);

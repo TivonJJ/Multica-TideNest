@@ -20,6 +20,7 @@ function animal(parent, kind) {
   oval(body, coat, 0, 0, 0, 0.31, h, 0.625);
   oval(body, cream, 0, -0.026, -0.055, 0.27, h * 0.91, 0.536);
   const head = group(body, 0, lizard ? 0.052 : 0.18, -0.29);
+  head.name = "pet-head";
   oval(head, coat, 0, 0, 0, 0.448, lizard ? 0.201 : 0.392, 0.388);
   if (lizard) {
     for (let i = 0; i < 5; i++)

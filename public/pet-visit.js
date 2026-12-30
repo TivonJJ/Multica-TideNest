@@ -1,4 +1,5 @@
 import * as T from "three";
+import { reach } from "./arm-contact.js";
 import { ground, relative } from "./bay.js";
 import { shapes } from "./island.js";
 
@@ -12,6 +13,8 @@ export function petVisit(scene, plan, camera, play) {
     age = 0,
     held = false;
   const pos = new T.Vector3();
+  const start = new T.Vector3();
+  const step = T.MathUtils.smoothstep;
   const treat = shapes.group(scene, 0, 0, 0);
   treat.visible = false;
   shapes.oval(treat, 0xffbc68, 0, 0, 0, 0.12, 0.08, 0.08);
@@ -87,8 +90,26 @@ export function petVisit(scene, plan, camera, play) {
       }
       pet.position.lerp(pos, 1 - Math.exp(-dt * 14));
       pet.rotateZ(0.046 * Math.sin(age * 4));
-    } else
-      pet.rotation.y = Math.atan2(pet.position.x - p.x, pet.position.z - p.z);
+    } else {
+      const turn =
+        Math.atan2(pet.position.x - p.x, pet.position.z - p.z) - pet.rotation.y;
+      pet.rotation.y +=
+        Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 12));
+      if (action === "pet" || action === "feed") {
+        const d = Math.hypot(p.x - start.x, p.z - start.z);
+        if (d > 2.18) return release();
+        const distance = kind === "lizard" ? 0.87 : 0.99;
+        const move = 1 - distance / Math.max(d, 0.01);
+        const point = {
+          x: start.x + (p.x - start.x) * move,
+          z: start.z + (p.z - start.z) * move,
+        };
+        if (d > 0.01 && plan.clear(start, point)) {
+          pos.set(point.x, ground(point.z, point.x), point.z);
+          pet.position.lerpVectors(start, pos, step(age, 0, 0.46));
+        }
+      }
+    }
     treat.visible = action === "feed" && age < 1.22;
     if (treat.visible) {
       pos.set(0, kind === "lizard" ? 0.135 : 0.43, -0.52);
@@ -127,6 +148,7 @@ export function petVisit(scene, plan, camera, play) {
         play(pet.userData.animal);
         if (id === "drop") return drop(p);
         if (id === "lift") held = true;
+        start.copy(pet.position);
         action = id;
         age = 0;
         pet.userData.fedUntil = performance.now() + 1550;
@@ -145,28 +167,53 @@ export function petVisit(scene, plan, camera, play) {
   function pose(v) {
     carrier = v.body;
     if (!pet || (!held && action === "menu")) return;
-    const stroke = action === "pet" ? Math.sin(age * 10) * 0.16 : 0;
+    const bend = held
+      ? step(age, 0, 0.32)
+      : step(age, 0, 0.49) * (1 - step(age, 1.18, 1.65));
     if (!held) {
-      const bend = Math.sin(Math.PI * Math.min(1, age / 1.65)) ** 0.6;
-      v.spine.rotation.x = -0.77 * bend;
-      v.head.rotation.x = -0.22 * bend;
-      v.body.position.y -= 0.24 * bend;
+      const here = carrier.getWorldPosition(new T.Vector3());
+      const yaw =
+        Math.atan2(here.x - pet.position.x, here.z - pet.position.z) -
+        carrier.rotation.y;
+      carrier.rotation.y += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * bend;
+      const low = pet.userData.animal === "lizard";
+      const knee = (low ? 1.12 : 0.86) * bend;
+      v.spine.rotation.x = -(low ? 1.01 : 0.73) * bend;
+      v.head.rotation.x = -0.11 * bend;
+      v.body.position.y -= (v.cast ? 0.81 : 0.55) * (1 - Math.cos(knee));
       for (const leg of v.limbs) {
-        leg.hip.rotation.x = 0.88 * bend;
-        leg.knee.rotation.x = -1.6 * bend;
-        leg.ankle.rotation.x = 0.72 * bend;
+        leg.hip.rotation.x = knee;
+        leg.knee.rotation.x = -2 * knee;
+        leg.ankle.rotation.x = knee;
       }
     }
     for (const [i, arm] of v.limbs.entries()) {
       if (!held && !i) continue;
-      arm.shoulder.rotation.x = held ? 0.61 : 0.95;
-      arm.shoulder.rotation.z = (i ? -1 : 1) * 0.14;
-      arm.elbow.rotation.x = (held ? 0.89 : 0.42) + (i ? stroke : 0);
+      arm.shoulder.rotation.x = held ? 0.61 : 0.95 * bend;
+      arm.shoulder.rotation.z = (i ? 1 : -1) * (0.18 - 0.32 * bend);
+      arm.elbow.rotation.x = held ? 0.89 : 0.42 * bend;
     }
+  }
+  function touch(v) {
+    if (!pet || action !== "pet") return;
+    const head = pet.getObjectByName("pet-head");
+    if (!head) return;
+    const weight = step(age, 0.18, 0.53) * (1 - step(age, 1.15, 1.56));
+    const stroke = Math.cos((age - 0.52) * 13);
+    const crown = pet.userData.animal === "lizard" ? 0.102 : 0.196;
+    const point = head.localToWorld(
+      new T.Vector3(
+        -0.025,
+        crown + 0.04 + 0.014 * stroke,
+        -0.045 + 0.1 * stroke,
+      ),
+    );
+    reach(v, 1, point, weight);
   }
   return {
     show,
     pose,
+    touch,
     drop,
     release,
     options,

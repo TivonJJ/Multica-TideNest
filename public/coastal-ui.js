@@ -66,6 +66,8 @@ function preferences() {
     station: "station",
     seaVolume: "waves",
     fxVolume: "fx",
+    reactionVolume: "reactionVolume",
+    reactionSource: "reactionSource",
     ringVolume: "ring",
     volume: "ring",
     zone: "zone",

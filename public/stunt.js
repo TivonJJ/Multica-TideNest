@@ -1,4 +1,5 @@
 // Paired actions share a temporary cast. Only the duel uses the separate ring.
+import { reach, resetHands } from "./arm-contact.js";
 import { affection } from "./affection.js";
 import * as T from "three";
 import { figure, animate, shapes } from "./island.js";
@@ -234,56 +235,98 @@ export function stuntStage(castPool) {
       });
     }
   }
-  function kissFrame(t, aspect) {
+  function affectionFrame(t, aspect, pat = false) {
     const profile = affection(guest.agent.characterId);
     const adult = !!castPool?.();
-    const lean = step(t, 0.22, 1.02) - step(t, 1.38, 2.12);
-    const react = step(t, 0.87, 1.38) - step(t, 2.28, 2.84);
-    const gap = adult ? 0.51 - 0.397 * lean : 0.62 - 0.32 * lean;
+    const approach = step(t, 0.14, 0.91) - step(t, 1.69, 2.56);
+    const contact = step(t, 0.61, 1.1) - step(t, 1.26, 1.71);
+    const response = step(t, 0.92, 1.49) - step(t, 2.25, 2.84);
+    const stroke = Math.sin(10 * t) * response;
+    // Approach with a small step. The last few centimetres come from the
+    // upper body, with a separate response and recovery for the recipient.
+    const initial = adult ? 0.49 : 0.59;
+    const gap =
+      initial -
+      approach * (pat ? (adult ? 0.227 : 0.203) : adult ? 0.252 : 0.164);
     stars.visible = false;
-    body(hero, t, -gap, 0.785, 0, -1.62, 0, 0.26 + lean * 0.39);
-    body(guest, t, gap, 0.785, 0, 2.46, 0, 0.22);
-    hero.body.position.z = 0.045 * lean;
-    if (adult) {
-      hero.spine.rotation.x = -0.095 * lean;
-      for (const l of hero.limbs) {
-        l.shoulder.rotation.x -= 0.18 * lean;
-        l.elbow.rotation.x += 0.35 * lean;
-      }
-    }
-    hero.head.rotation.z = -0.09 * lean;
-    guest.head.rotation.z = profile.tilt * react;
-    guest.head.rotation.x = profile.nod
-      ? 0.16 * react * Math.sin(7 * t)
-      : 0.085 * react;
-    guest.head.rotation.y = 0.23 * react;
+    resetHands(hero);
+    body(hero, t, -gap, 0.785, 0, -1.63, 0, 0.18);
+    const bend = pat ? (adult ? 0.35 : 0.61) * approach : 0;
+    body(
+      guest,
+      t,
+      gap,
+      0.785 - (adult ? 0.81 : 0.55) * (1 - Math.cos(bend)),
+      0,
+      2.45 + approach * 0.28,
+      bend,
+      0.14,
+    );
+    hero.spine.rotation.x = -approach * (pat ? 0.047 : 0.205);
+    hero.head.rotation.z = -0.105 * contact;
+    hero.head.rotation.x = (pat ? -0.085 : 0.15) * approach;
+    guest.head.rotation.z = profile.tilt * response;
+    guest.head.rotation.y = 0.12 * response;
+    guest.head.rotation.x = pat
+      ? -0.18 * approach + stroke * 0.03
+      : (profile.nod ? 0.12 * Math.sin(7 * t) : 0.084) * response;
+    guest.spine.rotation.x = pat ? -0.16 * approach : 0.045 * response;
     const arm = guest.limbs[0];
-    arm.shoulder.rotation.x += react * (profile.nod ? 0.48 : 0.67);
-    arm.elbow.rotation.x += react * (profile.nod ? 0.82 : 1.34);
+    arm.shoulder.rotation.x += 0.54 * response;
+    arm.elbow.rotation.x += response * (profile.nod ? 0.95 : 1.38);
+    hero.limbs[1].shoulder.rotation.x += (pat ? 1.29 : -0.24) * approach;
+    hero.limbs[1].elbow.rotation.x += (pat ? 0.42 : -0.13) * approach;
     reactFace(
       guest.head,
-      t < 0.68 ? "smile" : t < 0.68 + profile.delay ? "shock" : profile.mood,
+      t < 0.58 ? "smile" : t < 0.58 + profile.delay ? "shock" : profile.mood,
     );
-    reactFace(hero.head, lean > 0.85 ? "joy" : "smile");
-    for (const v of [hero, guest]) {
-      v.shadow.position.x = v.body.position.x;
-      castPool?.()?.present(v, t);
-    }
-    const headY = (v) =>
+    reactFace(hero.head, !pat && contact > 0.51 ? "joy" : "smile");
+    for (const v of [hero, guest]) castPool?.()?.present(v, t);
+    const head = (v) =>
       rig.worldToLocal(
         (v.cast?.head ?? v.head).getWorldPosition(new T.Vector3()),
-      ).y;
-    const height = headY(guest);
-    hero.body.position.y += (height - headY(hero)) * lean;
-    const d = Math.max(adult ? 1.94 : 2.45, (adult ? 2.12 : 2.7) / aspect);
+      );
+    const a = head(hero),
+      b = head(guest);
+    if (pat) {
+      // Stroke the hair at the temple. The shorter chibi arms stay below
+      // the hat brim, with the recipient leaning into the palm.
+      const palm = b
+        .clone()
+        .add(
+          new T.Vector3(
+            (adult ? -0.126 : -0.305) + 0.026 * stroke,
+            (adult ? 0.155 : 0.009) + 0.048 * stroke,
+            adult ? 0.055 : 0.138,
+          ),
+        );
+      reach(
+        hero,
+        1,
+        rig.localToWorld(palm),
+        step(t, 0.19, 0.9) - step(t, 1.8, 2.42),
+      );
+    } else {
+      const cheek = adult ? 0.154 : 0.567;
+      hero.body.position.x += (b.x - a.x - cheek) * contact;
+      hero.body.position.y += (b.y - a.y + (adult ? 0.026 : 0.012)) * contact;
+      hero.body.position.z += (b.z - a.z + (adult ? 0.117 : 0.178)) * contact;
+    }
+    for (const v of [hero, guest]) v.shadow.position.x = v.body.position.x;
+    const height = b.y;
+    const d =
+      Math.max(adult ? 1.99 : 2.58, (adult ? 2.4 : 2.95) / aspect) +
+      0.37 * (1 - approach);
     camera.aspect = aspect;
     camera.fov = 37;
     camera.near = Math.max(0.05, d - 1.08);
     camera.updateProjectionMatrix();
     camera.position.copy(
-      rig.localToWorld(new T.Vector3(0.29, height + 0.16, d)),
+      rig.localToWorld(new T.Vector3(0.3 - approach * 0.17, height + 0.17, d)),
     );
-    camera.lookAt(rig.localToWorld(new T.Vector3(0, height - 0.13, 0)));
+    camera.lookAt(
+      rig.localToWorld(new T.Vector3(0, height - (pat ? 0.075 : 0.135), 0)),
+    );
   }
   function render(renderer, visitorRoot) {
     if (!site) return renderer.render(scene, camera);
@@ -372,5 +415,14 @@ export function stuntStage(castPool) {
     cast.clear();
     hero = guest = null;
   }
-  return { scene, camera, start, frame, kissFrame, render, duelFrame, clear };
+  return {
+    scene,
+    camera,
+    start,
+    frame,
+    affectionFrame,
+    render,
+    duelFrame,
+    clear,
+  };
 }

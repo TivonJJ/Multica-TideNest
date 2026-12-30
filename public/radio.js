@@ -1,3 +1,5 @@
+import { reactionPlayer } from "./reaction-audio.js";
+
 export function tone(audio, kind, level, playing) {
   const [frequency, duration] = {
     start: [640, 0.055],
@@ -173,7 +175,15 @@ function seaBreeze() {
   };
 }
 
-export function villaAudio(onPlayback) {
+export function villaAudio(onPlayback, selected) {
+  const react = reactionPlayer($);
+  $("tryReaction").onclick = () =>
+    react(
+      "surprise",
+      selected?.() ?? { id: "preview", characterId: "aki" },
+      "hug",
+      true,
+    );
   const station = radio(onPlayback),
     playing = new Set(),
     fx = new Map();
@@ -227,7 +237,13 @@ export function villaAudio(onPlayback) {
       }
       return;
     }
-    if (!fx.has(name)) fx.set(name, new Audio("/audio/" + name + ".mp3"));
+    if (!fx.has(name))
+      fx.set(
+        name,
+        new Audio(
+          "/audio/" + (name === "peck" ? "reactions/" : "") + name + ".mp3",
+        ),
+      );
     const sample = fx.get(name);
     sample.volume = Number($("fxVolume").value) / 100;
     sample.currentTime = 0;
@@ -237,7 +253,8 @@ export function villaAudio(onPlayback) {
   }
   return {
     shore: seaBreeze(),
-    effect(name) {
+    effect(name, agent, kind) {
+      if (agent) return react(name, agent, kind);
       if ($("effects").checked) playEffect(name);
     },
     notify(kind) {

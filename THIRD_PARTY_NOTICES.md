@@ -15,6 +15,8 @@
 
 The original cat, dog, gull and stylized lizard effects in `public/audio/` were generated with OpenAI Sound for this project.
 
+The six short nonverbal effects in `public/audio/reactions/` were generated with OpenAI Sound for TideNest, cut from one effects recording, level-adjusted and encoded as mono MP3. The optional Azure speech pack is generated locally and is excluded from version control.
+
 All other code in this repository is licensed under the MIT license (see `LICENSE`).
 
 ## VRM previews

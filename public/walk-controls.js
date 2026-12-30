@@ -32,7 +32,10 @@ export function walkControls({
 }) {
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const audio = villaAudio(onPlayback);
+  const audio = villaAudio(
+    onPlayback,
+    () => actors().find((v) => v.agent.id === selected()?.id)?.agent,
+  );
   const body = visitorBody(scene, house, camera, audio.effect, castPool);
   const carry = body.carry;
   let priorView = false;
@@ -342,7 +345,9 @@ export function walkControls({
   }
   function interact() {
     if (!social.focus && pet.nearby && petMenu()) return true;
-    if (use("e")) return true;
+    // In third person the highlighted member takes priority over the room
+    // hotspot, just as when holding E. The separate object button still works.
+    if (!(third && social.focus) && use("e")) return true;
     if (
       !player ||
       visit.sports.activity ||
@@ -353,7 +358,7 @@ export function walkControls({
     release();
     return true;
   }
-  $("use").onclick = () => interact();
+  $("use").onclick = () => use("e");
   $("table").onclick = () => use("r");
   let reeling = false;
   $("drink").onclick = (e) => {
@@ -749,8 +754,9 @@ export function walkControls({
         (pet.nearby && !pet.held) ||
         (!(carry.active && key === "R") &&
           (player.navigating || player.airborne));
-      if (label && b.textContent !== label + "　" + key)
-        b.textContent = label + "　" + key;
+      const shortcut = third && social.focus && id === "use" ? "点击" : key;
+      if (label && b.textContent !== label + "　" + shortcut)
+        b.textContent = label + "　" + shortcut;
     }
     $("drink").disabled = visit.sipping;
     $("bayActions").hidden = social.menu;

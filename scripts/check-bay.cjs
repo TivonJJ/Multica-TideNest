@@ -105,7 +105,13 @@ const path = require("node:path");
     await p.click("[data-record=cove]");
     await p.waitForFunction(() => window.played.includes("cove.mp3"));
     await p.click('button[data-section="audio"]');
-    for (const id of ["swim", "reel"]) {
+    await p.click("#tryReaction");
+    await p.waitForFunction(() =>
+      window.played.some((name) => /^surprise-[fm]\.mp3$/.test(name)),
+    );
+    assert.equal(await p.isChecked("#reactions"), false);
+    await p.check("#reactions");
+    for (const id of ["swim", "reel", "peck"]) {
       await p.selectOption("#audition", id);
       await p.click("#tryFx");
       await p.waitForFunction(

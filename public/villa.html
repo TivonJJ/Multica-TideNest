@@ -125,12 +125,13 @@
             <button data-gesture="shake">握手</button>
             <button data-gesture="cheer">鼓励</button>
             <button data-gesture="hug">抱起</button>
-            <button data-gesture="kiss">亲吻</button>
+            <button data-gesture="kiss">轻吻</button>
             <button data-gesture="carry">举起来</button>
             <button data-gesture="duel">擂台 PK</button>
             <button data-gesture="slam">抱摔</button>
             <button data-gesture="slap">扇耳光</button>
             <button data-gesture="scold">吐槽</button>
+            <button data-gesture="stroke">摸摸头</button>
             <button id="dismiss" aria-label="取消">
               <strong id="partner"></strong><b id="wheelChoice"></b
               ><small id="gestureHint"></small>
@@ -589,11 +590,25 @@
               <option value="sip">喝咖啡</option>
               <option value="cup">杯子轻碰</option>
               <option value="fabric">躺下</option>
+              <option value="peck">轻吻</option>
               <option value="swim">划水</option>
               <option value="volley">排球击球</option>
               <option value="reel">钓鱼收线</option>
             </select>
             <button type="button" id="tryFx">试听动作</button>
+          </div>
+          <label><input id="reactions" type="checkbox" />角色回应<input
+              aria-label="角色回应音量"
+              id="reactionVolume"
+              type="range"
+              value="48"
+          /></label>
+          <div>
+            <select id="reactionSource" aria-label="角色回应来源">
+              <option value="local">内置回应</option>
+              <option value="azure">Azure 本地语音包</option>
+            </select>
+            <button type="button" id="tryReaction">试听回应</button>
           </div>
           <label
             ><input id="chimes" type="checkbox" />提示音<input

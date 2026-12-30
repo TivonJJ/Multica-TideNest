@@ -359,3 +359,33 @@ test("从沙发抱走超过一次休息时长，放在沙滩后仍会逐步走�
   assert.equal(motion.at, seat);
   assert.equal(motion.stand, 0);
 });
+
+test("第三人称取玩家身边的可见成员，优先面前，隔墙、离线和远处不触发", () => {
+  const { actors } = simulation(2);
+  const [side, front] = actors;
+  const view = { third: true, x: 0, y: 1.54, z: 0, yaw: 0, pitch: -1.3 };
+  Object.assign(side.motion, { x: 1.2, z: 0 });
+  Object.assign(front.motion, { x: 0, z: -1.64 });
+  assert.equal(
+    aimedAt(actors, view, () => true),
+    front,
+  );
+  assert.equal(
+    aimedAt(actors, view, (v) => v !== front),
+    side,
+  );
+  assert.equal(
+    aimedAt(actors, view, () => false),
+    null,
+  );
+  assert.equal(
+    aimedAt(actors, { ...view, yaw: Math.PI }, () => true),
+    side,
+  );
+  side.agent.state = "offline";
+  front.motion.z = -2.35;
+  assert.equal(
+    aimedAt(actors, view, () => true),
+    null,
+  );
+});

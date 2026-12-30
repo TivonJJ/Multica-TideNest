@@ -1,4 +1,6 @@
 import { affection } from "./affection.js";
+import { actionSound } from "./reaction-audio.js";
+import { reach, resetHands } from "./arm-contact.js";
 import * as T from "three";
 import { shapes, figure, animate } from "./island.js";
 import { ground, relative } from "./bay.js";
@@ -26,6 +28,12 @@ export function carryRig(parent, play, castPool) {
     guest.performer = true;
     held = {
       kind,
+      sound: actionSound(kind, agent, play),
+      origin: v.body && {
+        position: v.body.getWorldPosition(new T.Vector3()),
+        rotation: v.body.getWorldQuaternion(new T.Quaternion()),
+        stand: v.motion.stand,
+      },
       response: affection(agent.characterId),
       id: agent.id,
       name: agent.name,
@@ -83,6 +91,7 @@ export function carryRig(parent, play, castPool) {
   function advance(p, dt) {
     if (!held) return;
     held.age += dt;
+    if (!held.flight && !held.landing) held.sound(held.age);
     if (held.landing) {
       held.landing.time += dt;
       if (held.landing.time >= 0.65) {
@@ -115,7 +124,7 @@ export function carryRig(parent, play, castPool) {
     root.visible = true;
     const { guest: actor, age, flight } = held;
     const t = flight?.time ?? 0;
-    const lift = reduce ? 1 : step(age, 0, 0.46);
+    const lift = reduce ? 1 : step(age, 0.09, 0.72);
     const u = reduce
       ? Number(t >= 1.21)
       : T.MathUtils.clamp((t - 0.36) / 0.97, 0, 1);
@@ -138,6 +147,7 @@ export function carryRig(parent, play, castPool) {
       l.shoulder.rotation.z = (i ? 1 : -1) * (0.18 + 0.29 * arm);
       l.elbow.rotation.x = lerp(l.elbow.rotation.x, 0.36, arm);
     });
+    resetHands(actor);
     animate(actor, age, 0);
     const angle = (-Math.PI / 2 + 0.075 * spin) * (1 - step(u, 0.26, 0.94));
     actor.body.rotation.set(0, Math.PI, angle, "ZXY");
@@ -160,26 +170,54 @@ export function carryRig(parent, play, castPool) {
     });
     if (held.kind === "hug") {
       const { response } = held;
-      const bob = reduce ? 0 : Math.sin(3 * age) * 0.018;
+      const adult = !!castPool?.();
+      const bob = reduce
+        ? 0
+        : Math.sin(3 * age) * 0.014 +
+          (v.motion.phase === "walk"
+            ? Math.sin(v.motion.stride * 12) * 0.023
+            : 0);
+      const settle = reduce ? 0 : Math.sin(Math.PI * step(age, 0.55, 1.04));
+      const dip =
+        (reduce ? 0 : Math.sin(Math.PI * step(age, 0, 0.68))) +
+        (held.landing
+          ? Math.sin(Math.PI * step(held.landing.time, 0, 0.65))
+          : 0);
+      v.body.position.y -= 0.1 * dip;
+      v.spine.rotation.x -= 0.17 * dip;
+      for (const leg of v.limbs) {
+        leg.hip.rotation.x += 0.46 * dip;
+        leg.knee.rotation.x -= 0.92 * dip;
+        leg.ankle.rotation.x += 0.46 * dip;
+      }
       // Support the back with one forearm and the knees with the other.
-      actor.body.rotation.set(0, -1.57, 0.61 + 0.07 * lift, "ZXY");
+      const angle = 0.72 + 0.055 * settle + 0.45 * bob;
+      actor.body.rotation.set(0, -Math.PI / 2, angle, "ZXY");
+      const pivot = adult ? 0.665 : 0.545;
+      const level = (adult ? 0.993 : 0.94) + bob + 0.036 * settle;
+      const depth = adult ? -0.343 : -0.423;
       actor.body.position.set(
-        0.05 + 0.49 * lift,
-        y + 0.37 + 0.14 * lift + bob,
-        -0.48,
+        pivot * Math.sin(angle),
+        y + level - pivot * Math.cos(angle),
+        depth,
       );
+      held.supportY = level - 0.09;
+      held.depth = depth;
       actor.spine.rotation.x = 0.04;
-      actor.head.rotation.z = response.tilt;
-      actor.head.rotation.y = -0.83;
+      actor.head.rotation.z = response.tilt * lift;
+      actor.head.rotation.y = -0.54 * lift;
       actor.head.rotation.x = response.nod ? bob * 4 : -0.11;
       reactFace(actor.head, age < response.delay ? "shock" : response.mood);
       for (const [i, l] of actor.limbs.entries()) {
         l.hip.rotation.x = 1.04;
-        l.knee.rotation.x = -1.12 + (i ? 1 : -1) * (0.11 + bob * 3);
+        l.knee.rotation.x =
+          -1.12 +
+          (i ? 1 : -1) * (0.11 + bob * 3) +
+          (reduce ? 0 : Math.sin(3.6 * age + i) * 0.085);
         l.ankle.rotation.x = -0.19;
-        l.shoulder.rotation.x = i ? 0.33 : 1.23;
+        l.shoulder.rotation.x = i ? 0.33 : 0.64;
         l.shoulder.rotation.z = i ? 0.2 : -0.68;
-        l.elbow.rotation.x = i ? 0.95 : 1.12;
+        l.elbow.rotation.x = i ? 0.95 : 0.83;
         const a = v.limbs[i];
         a.shoulder.rotation.x = 0.65 + 0.11 * lift;
         a.shoulder.rotation.z = (i ? 1 : -1) * 0.17;
@@ -189,6 +227,35 @@ export function carryRig(parent, play, castPool) {
     const down = held.landing
       ? step(held.landing.time, 0, 0.61)
       : step(t, 2.05, 2.91);
+    held.supportWeight = lift * (1 - down);
+    const origin = held.origin;
+    if (origin && lift < 1 && !flight) {
+      const turn = root
+        .getWorldQuaternion(new T.Quaternion())
+        .invert()
+        .multiply(origin.rotation);
+      actor.body.quaternion.slerp(turn, 1 - lift);
+      actor.body.position.lerp(
+        root.worldToLocal(origin.position.clone()),
+        1 - lift,
+      );
+      actor.body.position.y += 0.12 * Math.sin(Math.PI * lift);
+      actor.motion.stand = lerp(origin.stand, 1, lift);
+      for (const l of actor.limbs) {
+        l.hip.rotation.x = lerp(
+          1.46 * (1 - origin.stand),
+          l.hip.rotation.x,
+          lift,
+        );
+        l.knee.rotation.x = lerp(
+          -1.43 * (1 - origin.stand),
+          l.knee.rotation.x,
+          lift,
+        );
+        l.shoulder.rotation.x *= lift;
+        l.elbow.rotation.x *= lift;
+      }
+    } else actor.motion.stand = 1;
     if (down > 0) {
       const q = held.landing?.point ?? p;
       root.position.lerp(new T.Vector3(q.x, 0, q.z), down);
@@ -237,6 +304,29 @@ export function carryRig(parent, play, castPool) {
     release,
     advance,
     render,
+    support(v) {
+      if (held?.kind !== "hug") return;
+      for (const side of [0, 1]) {
+        const contact = root.localToWorld(
+          new T.Vector3(
+            side ? 0.23 : -0.23,
+            held.supportY + (side ? 0.028 : 0.135),
+            held.depth - 0.04,
+          ),
+        );
+        reach(v, side, contact, held.supportWeight);
+      }
+      // Hold on to the visitor's shoulder and rest the outside hand on
+      // the lap instead of leaving both hands raised throughout the walk.
+      const shoulder = v.cast?.hands[0].parent.parent ?? v.limbs[0].shoulder;
+      const anchor = shoulder.getWorldPosition(new T.Vector3());
+      anchor.y += 0.046;
+      reach(held.guest, 1, anchor, held.supportWeight);
+      const lap = root.localToWorld(
+        new T.Vector3(0.115, held.supportY + 0.255, held.depth - 0.11),
+      );
+      reach(held.guest, 0, lap, held.supportWeight);
+    },
     toss,
     lower,
     get active() {

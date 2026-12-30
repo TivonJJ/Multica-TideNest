@@ -152,3 +152,20 @@ test("各角色均可抱起和亲吻，反应随形象变化，抱起时不能�
   }
   assert.equal(lines.size, Object.keys(characters).length);
 });
+
+test("手掌可触及近处目标，远处不拉长手臂，交互结束后恢复姿势", async () => {
+  const { reach, resetHands } = await import("../public/arm-contact.js");
+  const hero = figure(new T.Scene(), "visitor", defaultStyle(visitorProfile));
+  hero.body.rotation.y = 1.32;
+  const { shoulder, elbow, wrist } = hero.limbs[1];
+  const pos = (o) => o.getWorldPosition(new T.Vector3());
+  const original = pos(wrist);
+  const target = pos(shoulder).add(new T.Vector3(-0.34, -0.19, -0.11));
+  reach(hero, 1, target);
+  assert.ok(pos(wrist).distanceTo(target) < 0.045);
+  resetHands(hero);
+  assert.ok(pos(wrist).distanceTo(original) < 1e-6);
+  reach(hero, 1, target.multiplyScalar(15));
+  assert.ok(pos(wrist).distanceTo(pos(shoulder)) < 0.56);
+  assert.ok(pos(wrist).distanceTo(pos(elbow)) < 0.28);
+});

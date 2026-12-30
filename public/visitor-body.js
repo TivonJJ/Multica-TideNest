@@ -4,6 +4,7 @@ import { walkStep, jogStep } from "./motion.js";
 import { court } from "./recreation.js";
 import { activityModels } from "./activity-models.js";
 import * as T from "three";
+import { resetHands } from "./arm-contact.js";
 import { figure, shapes, animate } from "./island.js";
 import { tailor } from "./sculpt.js";
 
@@ -143,6 +144,7 @@ export function visitorBody(scene, house, camera, play, castPool) {
     water.body.visible = swimming || a?.type === "shower" || !!a?.game || !!bed;
     regular.body.visible = !water.body.visible;
     const v = water.body.visible ? water : regular;
+    resetHands(v);
     const base = a?.position ?? bed ?? p;
     const y = bed ? beachY : ground(base.z, base.x) + p.height;
     const d = Math.hypot(base.x - lastX, base.z - lastZ);
@@ -153,6 +155,16 @@ export function visitorBody(scene, house, camera, play, castPool) {
       facing +=
         Math.atan2(Math.sin(delta), Math.cos(delta)) *
         T.MathUtils.smoothstep(time, 0, 0.42);
+    } else if (
+      carry.active?.origin &&
+      carry.active.age < 0.55 &&
+      !carry.active.flight
+    ) {
+      const origin = carry.active.origin.position;
+      const turn = Math.atan2(p.x - origin.x, p.z - origin.z) - facing;
+      facing +=
+        Math.atan2(Math.sin(turn), Math.cos(turn)) *
+        (reduce ? 1 : 1 - Math.exp(-dt * 14));
     } else if (visit.gesture) facing = visit.gesture.yaw;
     else if (carry.active?.flight) facing = p.yaw;
     else if (bed) facing = bed.yaw;
@@ -292,6 +304,8 @@ export function visitorBody(scene, house, camera, play, castPool) {
     carry.render(v, p, reduce);
     visit.pet?.pose(v);
     if (a?.type !== "fishing") sample();
+    carry.support(v);
+    visit.pet?.touch(v);
     if (v.cast && visit.cup === "hand") {
       v.cast.hands[1].getWorldPosition(cup.position);
       cup.position.add(

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
+    "voices:azure": "node scripts/azure-reactions.mjs",
     "sandbox": "node scripts/sandbox.mjs",
     "sandbox:tasks": "node scripts/sandbox.mjs --chat --tasks",
     "sandbox:chat": "node scripts/sandbox.mjs --chat",

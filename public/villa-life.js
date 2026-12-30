@@ -308,27 +308,35 @@ export function routines(plan) {
   return { update };
 }
 
-// Aim at a visible upper body. Check both horizontal and vertical angles,
-// then test the actual room geometry (including translucent partitions).
+// First person aims at the upper body. With the chase camera the avatar can
+// walk sideways relative to the lens, so use reach and horizontal bearing.
 export function aimedAt(actors, view, visible) {
   let best = null,
-    score = 0.92;
+    score = view.third ? -Infinity : 0.92;
+  const sin = Math.sin(view.yaw),
+    cos = Math.cos(view.yaw);
   for (const v of actors) {
     const m = v.motion;
     if (v.agent.state === "offline" || !m.at || m.goal !== m.at) continue;
     const dx = m.x - view.x,
       dz = m.z - view.z,
       dy = 1.32 + m.stand * 0.24 - view.y;
-    const d = Math.hypot(dx, dy, dz);
-    if (d > 1.8 || d < 0.36) continue;
-    const alignment =
-      (dy * Math.sin(view.pitch) -
-        (dx * Math.sin(view.yaw) + dz * Math.cos(view.yaw)) *
-          Math.cos(view.pitch)) /
-      d;
-    if (alignment > score && visible(v)) {
+    const forward = -dx * sin - dz * cos;
+    let rank;
+    if (view.third) {
+      const d = Math.hypot(dx, dz);
+      // In arm's reach allow any camera orbit. Farther away, prefer the
+      // person ahead and never select a colleague behind the player.
+      if (d > 2.2 || (d > 1.35 && forward < -0.001)) continue;
+      rank = (0.85 * forward) / Math.max(d, 0.01) - d;
+    } else {
+      const d = Math.hypot(dx, dy, dz);
+      if (d > 1.8 || d < 0.36) continue;
+      rank = (dy * Math.sin(view.pitch) + forward * Math.cos(view.pitch)) / d;
+    }
+    if (rank > score && visible(v)) {
       best = v;
-      score = alignment;
+      score = rank;
     }
   }
   return best;

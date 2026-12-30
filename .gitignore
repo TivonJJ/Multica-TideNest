@@ -9,3 +9,4 @@ node_modules/
 *.p12
 *.key
 *.bundle
+/public/audio/azure/

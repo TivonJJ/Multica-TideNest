@@ -349,6 +349,7 @@ const social = socialControls({
   plan,
   visitorStyle,
   onGrab: (v, kind) => walk.grab(v, kind),
+  play: (...args) => walk.effect(...args),
   thirdView: () => walk.thirdView,
   scene,
   house,

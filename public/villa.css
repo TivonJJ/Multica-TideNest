@@ -912,6 +912,10 @@ kbd {
   background: #884421ed;
   color: #ffedd3;
 }
+#names button.inReach {
+  outline: 2px solid #ffdf91;
+  box-shadow: 0 0 0 4px #14383277;
+}
 #names button:hover,
 #names button:focus-visible {
   max-width: 230px;

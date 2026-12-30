@@ -27,6 +27,13 @@ const path = require("node:path");
     const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
     await p.addInitScript(() => {
+      window.clips = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        window.clips.push(this.src.split("/").at(-1));
+        this.muted = true;
+        return play.call(this);
+      };
       window.EventSource = class {
         constructor() {
           window.feed = this;
@@ -52,7 +59,7 @@ const path = require("node:path");
         window.residentState=()=>{
           const v=actors.find(a=>a.agent.id==="sample-2");
           return {phase:v.motion.phase,returning:v.motion.returning,held:walk.carriedId,
-            x:v.motion.x,z:v.motion.z,character:v.agent.characterId};
+            x:v.motion.x,z:v.motion.z,character:v.agent.characterId,yaw:walk.position?.yaw};
         };`,
       });
     });
@@ -96,6 +103,10 @@ const path = require("node:path");
     await p.selectOption("#members", { index: 2 });
     await p.click("button[data-view=house]");
     await p.click("#walk");
+    await p.evaluate(() => {
+      document.querySelector("#effects").checked = true;
+      document.querySelector("#reactions").checked = true;
+    });
     await p.keyboard.press("Tab");
     await p.click("#route");
     await p.click("#visit");
@@ -107,12 +118,50 @@ const path = require("node:path");
     assert.match(await p.innerText("#greet"), /林/);
     await p.keyboard.press("v");
     await p.waitForSelector("#perspective[aria-pressed=true]");
+    // Rotate the chase camera about 60 degrees away from the seated member.
+    // The player is still standing next to them, even at maximum zoom out.
+    const orbit = async (x) => {
+      await p.mouse.move(550, 355);
+      await p.mouse.down();
+      await p.mouse.move(550 + x, 355);
+      await p.mouse.up();
+    };
+    await p.mouse.move(550, 355);
+    await p.mouse.wheel(0, 1200);
+    await orbit(-350);
+    await p.waitForFunction(() => Math.abs(window.residentState().yaw) > 1.6);
+    await p.keyboard.press("e");
+    await p.waitForSelector("#chat:visible", { timeout: 3500 });
+    assert.match(await p.innerText("#partner"), /林/);
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("l");
+    await p.waitForFunction(() => !!document.pointerLockElement);
+    await p.keyboard.down("e");
+    await p.waitForSelector("#chat:visible");
+    assert.match(await p.innerText("#partner"), /林/);
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.press("ArrowRight");
+    await p.keyboard.up("e");
+    await p.waitForSelector("#reply:visible");
+    assert.match(await p.innerText("#reply"), /林.*嗨/);
+    await p.waitForSelector("#greet:visible");
+    await p.keyboard.press("Tab");
+    await p.waitForFunction(() => !document.pointerLockElement);
+    await orbit(350);
+    await p.mouse.wheel(0, -907);
+    console.log("第三人称侧面近身短按、锁定鼠标长按互动通过");
     await p.keyboard.press("e");
     await p.waitForSelector("#chat:visible");
     await shot("third");
+    await p.click("[data-gesture=stroke]");
+    await p.waitForSelector("canvas.stunt");
+    await p.waitForTimeout(1130);
+    await shot("stroke");
+    await p.waitForSelector("canvas.stunt", { state: "detached" });
+    await p.click("#greet");
     await p.click("[data-gesture=kiss]");
     await p.waitForSelector("canvas.stunt");
-    await p.waitForTimeout(920);
+    await p.waitForTimeout(1130);
     await shot("kiss");
     await p.waitForSelector("canvas.stunt", { state: "detached" });
     await p.click("#greet");
@@ -120,6 +169,13 @@ const path = require("node:path");
     await p.waitForSelector("#sportStatus:visible");
     await p.waitForTimeout(700);
     await shot("hug");
+    const clips = await p.evaluate(() => window.clips);
+    assert.equal(clips.filter((c) => c === "peck.mp3").length, 1);
+    assert.ok(clips.includes("fabric.mp3"));
+    assert.ok(
+      clips.includes(vrm ? "surprise-f.mp3" : "surprise-m.mp3"),
+      clips.join(),
+    );
     await p.keyboard.down("s");
     await p.waitForTimeout(1100);
     await p.keyboard.up("s");

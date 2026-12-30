@@ -1,4 +1,5 @@
 import { affection } from "./affection.js";
+import { actionSound } from "./reaction-audio.js";
 import { actionWheel } from "./action-wheel.js";
 import { reactFace } from "./face.js";
 import { throwSpace } from "./throw-space.js";
@@ -10,6 +11,7 @@ import { aimedAt, faceAngle, angleDelta, labels } from "./villa-life.js";
 
 const { group, oval } = shapes;
 const responses = {
+  stroke: "嘿嘿，有点痒！",
   wave: "嗨，见到你真好！",
   shake: "合作愉快！",
   cheer: "谢谢鼓励，继续加油！",
@@ -179,6 +181,7 @@ export function socialControls({
   visitorStyle,
   thirdView = () => null,
   onGrab,
+  play,
   onTalk,
   enabled,
   reduce,
@@ -209,7 +212,8 @@ export function socialControls({
       y: eyes.y,
       z: eyes.z,
       yaw: p?.yaw ?? camera.rotation.y,
-      pitch: p ? -0.13 : camera.rotation.x,
+      pitch: camera.rotation.x,
+      third: !!p,
     };
     return aimedAt(getActors(), view, (v) =>
       hasLineOfSight(ray, house, getActors(), eyes, v),
@@ -249,7 +253,7 @@ export function socialControls({
       current.agent.name + " · " + labels[current.motion.phase];
     const shake = !holding && canShake(current);
     for (const button of chat.querySelectorAll(
-      '[data-gesture="slap"],[data-gesture="slam"],[data-gesture="duel"],[data-gesture="carry"],[data-gesture="hug"],[data-gesture="kiss"]',
+      '[data-gesture="slap"],[data-gesture="slam"],[data-gesture="duel"],[data-gesture="carry"],[data-gesture="hug"],[data-gesture="kiss"],[data-gesture="stroke"]',
     ))
       button.disabled = holding;
     chat.querySelector('[data-gesture="shake"]').disabled = !shake;
@@ -272,12 +276,12 @@ export function socialControls({
           onGrab(v, kind);
           return;
         }
-        if (kind === "slam" || kind === "duel" || kind === "kiss") {
+        if (["slam", "duel", "kiss", "stroke"].includes(kind)) {
           const place = v.motion.at;
           const spot =
             kind === "slam"
               ? throwSpace(plan, place)
-              : kind === "kiss"
+              : kind === "kiss" || kind === "stroke"
                 ? {
                     x: eyes.x,
                     z: eyes.z,
@@ -306,7 +310,13 @@ export function socialControls({
           );
           if (kind === "duel") arena.open(v.agent.name, reduce.matches);
         }
-        action = { kind, id: openId, age: 0, source: v };
+        action = {
+          kind,
+          id: openId,
+          age: 0,
+          source: v,
+          sound: actionSound(kind, v.agent, play),
+        };
         if (kind !== "duel") {
           reply.textContent =
             v.agent.name +
@@ -335,7 +345,7 @@ export function socialControls({
           action.age >
             (action.kind === "slam"
               ? stuntDuration
-              : action.kind === "kiss"
+              : action.kind === "kiss" || action.kind === "stroke"
                 ? 2.85
                 : 2.15)) ||
         (action.kind === "shake" && !canShake(current))
@@ -346,10 +356,17 @@ export function socialControls({
         reply.hidden = true;
       }
     }
-    const performing = ["slam", "duel", "kiss"].includes(action?.kind);
+    if (action) action.sound(action.age);
+    const performing = ["slam", "duel", "kiss", "stroke"].includes(
+      action?.kind,
+    );
     canvas.classList.toggle("stunt", performing);
-    if (action?.kind === "kiss")
-      stage.kissFrame(reduce.matches ? 1.23 : action.age, camera.aspect);
+    if (action?.kind === "kiss" || action?.kind === "stroke")
+      stage.affectionFrame(
+        reduce.matches ? 1.16 : action.age,
+        camera.aspect,
+        action.kind === "stroke",
+      );
     if (action?.kind === "duel")
       stage.duelFrame(arena.update(dt), camera.aspect, reduce.matches);
     if (action?.kind === "slam") {
@@ -364,7 +381,7 @@ export function socialControls({
     hint.hidden = !current || !chat.hidden || !!action;
     if (!hint.hidden) {
       const label =
-        current.agent.name + " · " + labels[current.motion.phase] + "　长按 E";
+        current.agent.name + " · " + labels[current.motion.phase] + "　E 互动";
       if (hint.textContent !== label) hint.textContent = label;
     }
     for (const v of getActors()) {
@@ -416,7 +433,9 @@ export function socialControls({
       };
     },
     get stage() {
-      return ["slam", "duel", "kiss"].includes(action?.kind) ? stage : null;
+      return ["slam", "duel", "kiss", "stroke"].includes(action?.kind)
+        ? stage
+        : null;
     },
     get online() {
       return enabled();
