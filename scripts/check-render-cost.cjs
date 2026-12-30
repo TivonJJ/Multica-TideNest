@@ -33,6 +33,11 @@ const assert = require("node:assert/strict");
         body:
           (await response.text()) +
           `
+       window.overviewLens = (offset = 0) => {
+         camera.position.x += offset;
+         orbit.update();
+         return [...camera.position.toArray(), ...orbit.target.toArray(), camera.zoom];
+       };
        window.measureVilla = () => {
          const info = renderer.info;
          const reset = info.autoReset, update = renderer.shadowMap.needsUpdate;
@@ -79,12 +84,26 @@ const assert = require("node:assert/strict");
           const row = await p.evaluate(() => window.measureVilla());
           assert.equal(row.style, style);
           assert.equal(row.members, n);
+          assert.equal(row.quality, level);
           assert.ok(row.calls > 0 && row.triangles > 0);
           results.push(row);
         }
         await p.keyboard.press("Escape");
       }
     }
+    // A quality change should keep a non-default viewpoint and survive
+    // a page reload as a saved preference.
+    await p.click("#settingsButton");
+    await p.click("button[data-section=sky]");
+    const before = await p.evaluate(() => window.overviewLens(2));
+    for (const level of ["eco", "ultra", "auto"]) {
+      await p.selectOption("#graphicsQuality", level);
+      const after = await p.evaluate(() => window.overviewLens());
+      assert.ok(after.every((v, i) => Math.abs(v - before[i]) < 1e-6));
+    }
+    await p.reload();
+    await p.waitForSelector("#names button");
+    assert.equal(await p.inputValue("#graphicsQuality"), "auto");
     assert.deepEqual(errors, []);
     console.table(results);
   } finally {
