@@ -48,13 +48,11 @@ The message center separates decisions, reviews, results and failures. A success
 
 ### Walk over and ask
 
-Jin has finished the artwork for open day, but the printer needs a size. Double-click Jin to hear what’s missing. Type your decision, then choose **Create task** to turn the draft into an assigned task.
+In this demo, Jin has finished the artwork for open day, but the printer needs a size. Double-click Jin to hear what’s missing. Type your decision, then choose **Create task** to review the draft and its owner.
 
 | Decide face to face | Review the owner and title |
 | --- | --- |
 | ![Jin explains why printing is blocked and the manager chooses A2](docs/tour/en/jin-conversation.webp) | ![Confirming a follow-up task for Jin from the conversation](docs/tour/en/jin-follow-up.webp) |
-
-These screenshots use simulated messages. In `npm run sandbox:tasks`, the final confirmation adds a real backlog item to `atm-sandbox` without starting it. Demo and read-only sessions keep the task on the page.
 
 | One-on-one at the desk | A six-seat meeting by the sea |
 | --- | --- |
@@ -68,15 +66,49 @@ Click a person to open their status drawer. Double-click for a face-to-face view
 
 Filter the board by load or state. Pick a time slot on the schedule to see upcoming runs. In the villa, the two-sided display near the pool shows the team's queue on one side and recent activity on the other.
 
-### Give each teammate a voice
+### One team, two styles
 
-![Eight playable character presets in the 3D studio](docs/tour/en/cast.webp)
+Meet Yuki. Switch from **Chibi** to **Anime · VRM** in **Settings → Character → Avatar style**. Her fox ears, voice and assignment stay with her. All eight characters have both looks, and the villa, conversations, new alerts and Avatar Studio follow the same setting.
 
-| A chibi teammate reacts to encouragement | Preview a VRM character in the studio |
+| Yuki in Chibi | Yuki in Anime · VRM |
 | --- | --- |
-| ![A smiling teammate at their desk](docs/tour/en/life-cheer.webp) | ![Yuki in the character studio](docs/tour/en/studio-yuki.webp) |
+| ![Chibi Yuki holding a clipboard, with fox ears and a red hairpin](docs/tour/en/yuki-chibi.webp) | ![Anime Yuki with the same fox ears and hairpin in the studio close-up](docs/tour/en/yuki-anime.webp) |
 
-Switch between chibi and anime-style VRM models in **Settings → Character** (系统设置 → 角色). Voice choices follow the agent across both styles. Try greeting two teammates and listen for the difference. [See the animated character gallery](docs/tidenest/previews/vrm/README.md).
+Try a look in **Avatar Studio → Fitting room** before assigning it. Customize a chibi outfit, switch to anime for a face-to-face chat, then switch back. Your outfit is saved on this device. Give each teammate a voice and tone, then see if you can tell who’s saying hello with your eyes closed.
+
+<details>
+<summary>See all eight teammates in both styles</summary>
+
+| Chibi lineup | Anime lineup |
+| --- | --- |
+| ![Eight chibi characters posing together in Avatar Studio](docs/tour/en/cast-chibi.webp) | ![The same eight teammates in the same order as VRM avatars](docs/tour/en/cast.webp) |
+
+[A chibi teammate reacts to encouragement](docs/tour/en/life-cheer.webp) · [Yuki’s full outfit](docs/tour/en/studio-yuki.webp) · [Animated character gallery](docs/tidenest/previews/vrm/README.md)
+
+</details>
+
+### Local time and weather
+
+| A passing shower over the volleyball court | Sunset over the same beach |
+| --- | --- |
+| ![Rain streaks across the pool and volleyball net on a cloudy day](docs/tour/en/beach-rain.webp) | ![The sun sets behind the sailboats, turning the beach gold](docs/tour/en/beach-sunset.webp) |
+
+The villa follows your device clock from dawn to night. In **Settings → Weather**, set the time and weather independently. Try a clear sunset, a cloudy morning, a thunderstorm or even snow on the beach.
+
+To follow local conditions, allow location access. While the page is visible, the browser rounds coordinates to one decimal place and checks [Open-Meteo](https://open-meteo.com/) every 15 minutes. Without permission, the default is clear skies. Review the [weather service terms](https://open-meteo.com/en/terms) before commercial use.
+
+### TideNest FM
+
+Click the lounge screen or press **M**. Put on *Afternoon Coffee* and watch the record spin on the wall. When a notification sounds, the music dips briefly so you can hear it.
+
+<table>
+<tr><th width="71%">Now playing in the lounge</th><th width="29%">Station picker</th></tr>
+<tr><td><img src="docs/tour/en/fm-lounge.webp" alt="A vinyl record playing Afternoon Coffee on the lounge screen"></td><td><img src="docs/tour/en/fm-dial.webp" alt="TideNest FM station list, playback controls, volume and sleep timer"></td></tr>
+</table>
+
+- **Vinyl** plays two offline loops, *Afternoon Coffee* and *Still Waters*. Set the in-game player to stop after 15, 30 or 60 minutes. Alerts stay on.
+- **Nature live** brings you birds at Jasper Ridge and waves off Marseille. Each of the four [Locus Sonus Vitae](https://locusonus.org/soundmap/) microphones connects only when selected. Pause to disconnect.
+- **Web radio** opens Groove Salad, Drone Zone or Secret Agent on [SomaFM](https://somafm.com/listen/) in a new tab and pauses the in-game player.
 
 ### Take five
 
@@ -84,9 +116,7 @@ Switch between chibi and anime-style VRM models in **Settings → Character** (�
 | --- | --- |
 | ![First-person view of a coffee at the café counter](docs/tour/en/bay-coffee.webp) | ![A seated player petting an orange cat](docs/tour/en/roam-stroke.webp) |
 
-Pick up the cat, sit on the sofa and press **F** to pet it. Put on a record in the lounge. Change the light and weather, or head outside to hear the waves.
-
-Press **M** for **TideNest FM**. Spin one of two local records or listen to birds at Jasper Ridge through [Locus Sonus Vitae](https://locusonus.org/soundmap/). The four field microphones connect only when selected. Set a 15, 30 or 60 minute sleep timer, or open a [SomaFM](https://somafm.com/listen/) station in another tab. Alerts stay on when the player stops.
+Pick up the cat, sit on the sofa and press **F** to pet it. Or take a break outside while the team keeps working.
 
 | **Beach volleyball** · First to three. Read the landing circle and jump for a spike. | **Reef fishing** · Wait for the float to dip. Ease off before the line snaps. |
 | --- | --- |
@@ -117,10 +147,6 @@ Walk over in first or third person. Hold **E**, point to an action and release. 
 
 The cat, dog and lizard have their own wheel. Choose **Feed**, **Pet** or **Carry**. With the cat in your arms, walk to a free sofa, sit down with **E**, then press **F** to stroke it. These interactions stay local and leave the team’s work untouched.
 
-## Local time and weather
-
-The villa follows your device clock by default. In **Settings → Weather** (系统设置 → 天气), allow location access to match local conditions. The browser rounds coordinates to one decimal place before requesting [Open-Meteo](https://open-meteo.com/) weather data every 15 minutes while visible. Without permission the villa starts sunny. You can override either setting. For commercial use, review the [weather service terms](https://open-meteo.com/en/terms) before enabling live weather.
-
 ## Controls
 
 | Action | Keyboard or mouse |
@@ -143,7 +169,7 @@ The villa follows your device clock by default. In **Settings → Weather** (系
 | `npm start` | Read the configured Multica workspace using the signed-in CLI. |
 | `npm run sandbox` | Open a local, isolated Chrome session for the dedicated `atm-sandbox` workspace. |
 | `npm run sandbox:chat` | Also allow real one-on-one messages in that sandbox. Sending a message can start agent work. |
-| `npm run sandbox:tasks` | Also allow confirmed creation of backlog items with automatic start disabled. |
+| `npm run sandbox:tasks` | A second confirmation creates a real backlog item in `atm-sandbox` without starting it. |
 
 **Pick a workspace locally.** Sign in to Multica, run `npm run local` and open [127.0.0.1:3050](http://127.0.0.1:3050/). Under **Settings → Character → Multica workspace**, select a workspace and click **Connect workspace**. The first launch opens the demo. TideNest checks access and loads a snapshot before switching all connected tabs. It remembers an opaque identifier in the ignored `data/local-workspace` file. Select **Demo data → Return to demo** to clear it.
 
