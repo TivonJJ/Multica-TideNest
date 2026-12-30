@@ -11,6 +11,7 @@ const path = require("node:path");
   });
   try {
     const page = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1200, height: 750 },
       reducedMotion: "reduce",
     });

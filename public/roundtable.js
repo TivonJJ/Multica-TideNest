@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { speakingMouth, reactFace } from "./face.js";
 import { mouthLevel } from "./speech-motion.js";
@@ -5,16 +6,16 @@ import { activity } from "./motion.js";
 
 export function statusLine(agent) {
   const task = agent.blocked[0];
-  if (task) return "等待决策 · " + task.identifier + " " + task.title;
+  if (task) return tr("等待决策 · ") + task.identifier + " " + task.title;
   const running = agent.work.find((w) => w.status === "running");
   if (running)
-    return "正在执行 · " + (running.issue?.title || "快照未提供标题");
+    return tr("正在执行 · ") + (running.issue?.title || tr("快照未提供标题"));
   return (
     {
-      idle: "空闲，暂无进行中的工作。",
-      waiting: "有任务正在排队。",
-      offline: "成员离线。",
-    }[activity(agent)] ?? "暂无工作详情。"
+      idle: tr("空闲，暂无进行中的工作。"),
+      waiting: tr("有任务正在排队。"),
+      offline: tr("成员离线。"),
+    }[activity(agent)] ?? tr("暂无工作详情。")
   );
 }
 export function roundtable({
@@ -97,7 +98,7 @@ export function roundtable({
       const name = input.parentElement.textContent;
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.setAttribute("aria-label", "移除 " + name);
+      chip.setAttribute("aria-label", tr("移除 ") + name);
       chip.textContent = name + " ×";
       chip.onclick = () => {
         input.checked = false;
@@ -119,8 +120,8 @@ export function roundtable({
           ),
       );
     $("guestCount").textContent = available()
-      ? (ids.length === 6 ? "已满 " : "已选 ") + ids.length + " / 6"
-      : "快照不可用";
+      ? (ids.length === 6 ? tr("已满 ") : tr("已选 ")) + ids.length + " / 6"
+      : tr("快照不可用");
   }
   function record(text) {
     notes.value += (notes.value ? "\n" : "") + text;
@@ -130,10 +131,10 @@ export function roundtable({
     speaker = id;
     const v = current();
     start = null;
-    label = v ? statusLine(v.agent) : "参会成员暂不可用";
-    $("floorName").textContent = v?.agent.name ?? "等待成员";
+    label = v ? statusLine(v.agent) : tr("参会成员暂不可用");
+    $("floorName").textContent = v?.agent.name ?? tr("等待成员");
     $("statement").textContent = label;
-    if (v) record("〔快照〕" + v.agent.name + "　" + label);
+    if (v) record(tr("〔快照〕") + v.agent.name + "　" + label);
     for (const b of $("turns").children)
       b.setAttribute("aria-pressed", String(b.value === id));
     renderBoard();
@@ -162,8 +163,8 @@ export function roundtable({
     $("conferenceAsk").disabled = $("makeAction").disabled =
       !current() || !available();
     $("conferenceStatus").textContent = available()
-      ? "本地会议 · 发言摘要来自快照"
-      : "连接中断 · 保留纪要";
+      ? tr("本地会议 · 发言摘要来自快照")
+      : tr("连接中断 · 保留纪要");
   }
   topic.oninput = validate;
   $("gather").onclick = $("walkGather").onclick = launch;
@@ -178,7 +179,7 @@ export function roundtable({
     $("meetingTitle").textContent = session.title;
     notes.value =
       session.title +
-      "\n参会　" +
+      tr("\n参会　") +
       guests()
         .map((v) => v.agent.name)
         .join("、");
@@ -196,7 +197,7 @@ export function roundtable({
   };
   $("interject").onclick = () => {
     if (!$("remark").value.trim()) return;
-    record("〔主持人〕" + $("remark").value.trim());
+    record(tr("〔主持人〕") + $("remark").value.trim());
     $("remark").value = "";
     start = -Infinity;
   };
@@ -221,7 +222,7 @@ export function roundtable({
     a.href = URL.createObjectURL(
       new Blob([notes.value], { type: "text/plain;charset=utf-8" }),
     );
-    a.download = "海景会议纪要.txt";
+    a.download = tr("海景会议纪要.txt");
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
@@ -253,8 +254,8 @@ export function roundtable({
       (person) => person.motion.phase === "meeting",
     ).length;
     const status = available()
-      ? "本地会议 · 快照摘要 · 已入座 " + seated + "/" + group.length
-      : "连接中断 · 保留纪要";
+      ? tr("本地会议 · 快照摘要 · 已入座 ") + seated + "/" + group.length
+      : tr("连接中断 · 保留纪要");
     if ($("conferenceStatus").textContent !== status)
       $("conferenceStatus").textContent = status;
     const speaking = v?.motion.phase === "meeting";
@@ -308,7 +309,7 @@ export function roundtable({
         record("〔Multica〕" + current().agent.name + "　" + text);
     },
     created(name, title, key) {
-      if (session) record("〔待办 " + key + "〕" + name + "　" + title);
+      if (session) record(tr("〔待办 ") + key + "〕" + name + "　" + title);
     },
   };
 }

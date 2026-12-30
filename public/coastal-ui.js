@@ -1,3 +1,4 @@
+import { tr, localizeShell, languagePicker } from "./i18n.js";
 import { followWeather } from "./local-weather.js";
 import { bindSound } from "./audio-settings.js";
 import { nameDisplay } from "./name-display.js";
@@ -52,15 +53,15 @@ export function icon(id, key, label) {
   b.dataset.tip = label;
 }
 const weatherFields = `<fieldset class="climateOptions">
-<legend>别墅环境</legend>
-<div class="skySwatch"><i></i><strong id="skyLabel">白天 · 晴朗</strong></div>
-<label>时间<select id="dayTime">
-<option value="auto">跟随本机时间</option><option value="day">白天</option><option value="dawn">清晨</option><option value="dusk">日落</option><option value="night">夜晚</option>
-</select></label><label>天气<select id="weather"><option value="auto">跟随本机位置</option><option value="clear">晴朗</option><option value="cloudy">多云</option><option value="snow">下雪</option><option value="rain">小雨</option><option value="storm">雷雨</option></select></label>
+<legend>${tr("别墅环境")}</legend>
+<div class="skySwatch"><i></i><strong id="skyLabel">${tr("白天 · 晴朗")}</strong></div>
+<label>${tr("时间")}<select id="dayTime">
+<option value="auto">${tr("跟随本机时间")}</option><option value="day">${tr("白天")}</option><option value="dawn">${tr("清晨")}</option><option value="dusk">${tr("日落")}</option><option value="night">${tr("夜晚")}</option>
+</select></label><label>${tr("天气")}<select id="weather"><option value="auto">${tr("跟随本机位置")}</option><option value="clear">${tr("晴朗")}</option><option value="cloudy">${tr("多云")}</option><option value="snow">${tr("下雪")}</option><option value="rain">${tr("小雨")}</option><option value="storm">${tr("雷雨")}</option></select></label>
 <section id="localWeather">
-<button id="weatherSync" type="button">允许定位</button>
+<button id="weatherSync" type="button">${tr("允许定位")}</button>
 <small id="weatherHint" role="status"></small>
-<small>仅发送保留一位小数的经纬度到 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>，每 15 分钟更新。</small>
+<small>${tr("仅发送保留一位小数的经纬度到")} <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>${tr("，每 15 分钟更新。")}</small>
 </section>
 </fieldset>`;
 
@@ -117,6 +118,7 @@ function preferences() {
 }
 
 export function settings(villa) {
+  localizeShell();
   if (villa) for (const id of ["effects", "ambience", "rainSound", "chimes", "reactions", "dialogVoice", "taskVoice"]) bindSound($(id));
   const links = document.querySelectorAll(".homeLinks :is(a,button)");
   const symbolsByPage = ["house", "board", "calendar", "shirt"];
@@ -128,10 +130,10 @@ export function settings(villa) {
   const button = villa ? "settingsButton" : "audio-settings";
   const close = form.querySelector("button");
   if (!close.id) close.id = "closeSettings";
-  icon(close.id, "close", "关闭设置");
-  icon(button, "gear", "系统设置");
+  icon(close.id, "close", tr("关闭设置"));
+  icon(button, "gear", tr("系统设置"));
   const title = form.querySelector("h2");
-  title.textContent = "系统设置";
+  title.textContent = tr("系统设置");
   const tabs = document.createElement("div");
   tabs.className = "settingTabs";
   const sky = document.createElement("section");
@@ -145,27 +147,28 @@ export function settings(villa) {
   content.className = "settingContent";
   const characters = document.createElement("section");
   characters.innerHTML = `<fieldset>
-    <legend>别墅成员</legend>
-    <label>角色风格<select id="characterMode">
-      <option value="q">Q 版</option>
-      <option value="vrm">成人比例 · 二次元</option>
+    <legend>${tr("别墅成员")}</legend>
+    <label>${tr("角色风格")}<select id="characterMode">
+      <option value="q">${tr("Q 版")}</option>
+      <option value="vrm">${tr("成人比例 · 二次元")}</option>
     </select></label>
-    <label><input id="showNames" type="checkbox" checked>显示头顶姓名</label>
+    <label><input id="showNames" type="checkbox" checked>${tr("显示头顶姓名")}</label>
     <p id="characterStatus" role="status"></p>
-    <p>八位角色各有 Q 版和二次元造型，按成员固定在本机。漫游、对话和新通知跟随画风。Q 版自定义装扮会保留。</p>
-    <a href="/villa.html?view=team&amp;try=rui">在形象工作室看合影 ↗</a>
+    <p>${tr("八位角色各有 Q 版和二次元造型，按成员固定在本机。漫游、对话和新通知跟随画风。Q 版自定义装扮会保留。")}</p>
+    <a href="/villa.html?view=team&amp;try=rui">${tr("在形象工作室看合影 ↗")}</a>
   </fieldset>`;
   const binding = document.createElement("fieldset");
-  binding.innerHTML = '<legend>Multica 工作区</legend><strong id="workspaceStatus">正在读取绑定…</strong><p>由当前服务绑定。角色和音色偏好保存在本机。</p>';
+  binding.innerHTML = ("<legend>" + tr("Multica 工作区") + "</legend><strong id=\"workspaceStatus\">" + tr("正在读取绑定…") + "</strong><p>" + tr("由当前服务绑定。角色和音色偏好保存在本机。") + "</p>");
   characters.append(binding);
   content.append(sky, characters, audio, radio);
   form.append(tabs, content);
+  languagePicker(form);
   const panels = { sky, characters, audio, radio };
   const labels = {
-    sky: "天气",
-    characters: "角色",
-    audio: "声音",
-    radio: "电台",
+    sky: tr("天气"),
+    characters: tr("角色"),
+    audio: tr("声音"),
+    radio: tr("电台"),
   };
   const symbols = {
     sky: "sun",
@@ -190,7 +193,7 @@ export function settings(villa) {
   }
   const note = document.createElement("small");
   note.className = "settingNote";
-  note.textContent = "首次点击或按键后播放。声音开关保存在本机。";
+  note.textContent = tr("首次点击或按键后播放。声音开关保存在本机。");
   content.append(note);
   const open = (id) => {
     choose(id);
@@ -206,5 +209,8 @@ export function settings(villa) {
     nameDisplay($("showNames"), () => {});
   }
   choose("sky");
-  return () => { preferences(); followWeather(); };
+  return () => {
+    preferences();
+    followWeather();
+  };
 }

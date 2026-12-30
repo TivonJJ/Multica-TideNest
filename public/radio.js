@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { soundOn, saveSound, onAudioGesture } from "./audio-settings.js";
 import { speakLine, stopLine } from "./voice.js";
 import { reactionPlayer } from "./reaction-audio.js";
@@ -32,17 +33,17 @@ export function tone(audio, kind, level, playing) {
 const $ = (id) => document.getElementById(id);
 export function radio(onPlayback) {
   const records = [
-    { id: "latte", title: "午后咖啡", genre: "轻爵士" },
-    { id: "cove", title: "静海", genre: "氛围钢琴" },
+    { id: "latte", title: tr("午后咖啡"), genre: tr("轻爵士") },
+    { id: "cove", title: tr("静海"), genre: tr("氛围钢琴") },
   ];
   $("radio").innerHTML = `
-  <legend>潮汐电台 · 本地循环</legend>
+  <legend>${tr("潮汐电台 · 本地循环")}</legend>
   <select id="station" hidden>${records.map(({ id, title }) => `<option value="${id}">${title}</option>`).join("")}</select>
-  <div class="recordShelf" role="group" aria-label="选择唱片">
+  <div class="recordShelf" role="group" aria-label="${tr("选择唱片")}">
     ${records.map(({ id, title, genre }) => `<button type="button" data-record="${id}"><span aria-hidden="true"></span>${title}<small>${genre}</small></button>`).join("")}
   </div>
-  <button id="listen" type="button" aria-pressed="false">播放音乐</button>
-  <label>音乐音量 <input type="range" id="musicVolume" value="45"></label>
+  <button id="listen" type="button" aria-pressed="false">${tr("播放音乐")}</button>
+  <label>${tr("音乐音量")} <input type="range" id="musicVolume" value="45"></label>
   <small role="status" id="radioState"></small>`;
   const track = new Audio(),
     btn = $("listen");
@@ -89,7 +90,7 @@ export function radio(onPlayback) {
   async function update() {
     selection();
     const request = ++version;
-    btn.textContent = enabled ? "暂停音乐" : "播放音乐";
+    btn.textContent = enabled ? tr("暂停音乐") : tr("播放音乐");
     btn.setAttribute("aria-pressed", String(enabled));
     if ($("studioMix")) $("studioMix").dataset.playing = String(enabled);
     $("radioState").textContent = "";
@@ -103,7 +104,7 @@ export function radio(onPlayback) {
       if (request !== version) return;
       enabled = false;
       update();
-      $("radioState").textContent = "音乐暂时无法播放，其他声音不受影响。";
+      $("radioState").textContent = tr("音乐暂时无法播放，其他声音不受影响。");
     }
   }
   update();
@@ -163,7 +164,7 @@ function seaBreeze() {
         if (e.name === "AbortError") return;
         toggle.checked = false;
         started = false;
-        $("soundStatus").textContent = "海浪声暂不可用，其他声音不受影响。";
+        $("soundStatus").textContent = tr("海浪声暂不可用，其他声音不受影响。");
       });
     }
   }
@@ -220,7 +221,7 @@ export function villaAudio(onPlayback, selected) {
       await context.resume();
     } catch {
       $("chimes").checked = false;
-      $("soundStatus").textContent = "无法启用提示音，消息仍可查看。";
+      $("soundStatus").textContent = tr("无法启用提示音，消息仍可查看。");
     }
   };
   function silence() {
@@ -259,7 +260,7 @@ export function villaAudio(onPlayback, selected) {
         hit.start(now);
         hit.stop(now + 0.15);
       } catch {
-        $("soundStatus").textContent = "动作音效暂不可用。";
+        $("soundStatus").textContent = tr("动作音效暂不可用。");
       }
       return;
     }
@@ -274,7 +275,7 @@ export function villaAudio(onPlayback, selected) {
     sample.volume = Number($("fxVolume").value) / 100;
     sample.currentTime = 0;
     sample.play().catch(() => {
-      $("soundStatus").textContent = "动作音效暂不可用。";
+      $("soundStatus").textContent = tr("动作音效暂不可用。");
     });
   }
   return {

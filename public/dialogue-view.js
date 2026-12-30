@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { figure, animate } from "./island.js";
 import { currentStyle } from "./cast.js";
@@ -146,10 +147,10 @@ export function dialogueView({
     reactFace(v.head, speaking && !v.cast ? null : expression);
     const nod = speaking ? 0.08 * Math.sin(age * 9) * Math.exp(-age * 1.7) : 0;
     const label = villa
-      ? (labels[v.motion.phase] ?? "别墅")
+      ? (labels[v.motion.phase] ?? tr("别墅"))
       : local
-        ? "形象工作室"
-        : "远程连线";
+        ? tr("形象工作室")
+        : tr("远程连线");
     if (place.textContent !== label) place.textContent = label;
     if (!local) {
       studio.add(v.body.parent);

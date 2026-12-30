@@ -10,7 +10,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     args: ["--mute-audio"],
   });
   try {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const p = await browser.newPage({ locale: "zh-CN", viewport: { width: 1280, height: 800 } });
     p.setDefaultTimeout(12000);
     assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
     const errors = [],

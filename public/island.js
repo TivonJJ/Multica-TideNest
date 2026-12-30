@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { sculptFace } from "./face.js";
 import { tailor, strand, sculptHair, hatHair } from "./sculpt.js";
 import { appearance, defaultStyle } from "./cast.js";
@@ -724,14 +725,14 @@ export function lightStatus(v, color) {
   v.lamp.material = paints.get("light" + color);
 }
 export function signal(a) {
-  if (a.state === "offline") return ["离线", 0x798999];
+  if (a.state === "offline") return [tr("离线"), 0x798999];
   const n = a.work.filter((w) => w.status === "running").length;
-  if (n) return ["执行中" + (n > 1 ? " ×" + n : ""), 0x39eac0];
-  if (a.blocked.length) return ["阻塞", 0xffad43];
-  if (a.work.some((w) => w.queued)) return ["排队", 0x96b4ff];
+  if (n) return [tr("执行中") + (n > 1 ? " ×" + n : ""), 0x39eac0];
+  if (a.blocked.length) return [tr("阻塞"), 0xffad43];
+  if (a.work.some((w) => w.queued)) return [tr("排队"), 0x96b4ff];
   if (a.work.some((w) => w.status === "dispatched"))
-    return ["派发中", 0x96b4ff];
-  return ["空闲", 0xe5ebe2];
+    return [tr("派发中"), 0x96b4ff];
+  return [tr("空闲"), 0xe5ebe2];
 }
 // Break poses sit on the same joint rig used by both renderers. Keep the
 // seated pelvis fixed, varying the weight on each foot and forearm instead.

@@ -1,26 +1,27 @@
+import { language, tr } from "./i18n.js";
 import { success, failure } from "./metrics.js";
 
 const states = {
-  in_review: "待评审",
-  blocked: "待决策",
-  done: "已完成",
-  in_progress: "进行中",
-  todo: "待开始",
-  backlog: "积压",
-  cancelled: "已取消",
-  canceled: "已取消",
-  running: "执行中",
-  dispatched: "已分发",
-  pending: "排队中",
-  queued: "排队中",
-  waiting_local_directory: "排队中",
+  in_review: tr("待评审"),
+  blocked: tr("待决策"),
+  done: tr("已完成"),
+  in_progress: tr("进行中"),
+  todo: tr("待开始"),
+  backlog: tr("积压"),
+  cancelled: tr("已取消"),
+  canceled: tr("已取消"),
+  running: tr("执行中"),
+  dispatched: tr("已分发"),
+  pending: tr("排队中"),
+  queued: tr("排队中"),
+  waiting_local_directory: tr("排队中"),
 };
 export function stateName(status) {
   return success.has(status)
-    ? "执行成功"
+    ? tr("执行成功")
     : failure.has(status)
-      ? "执行失败"
-      : (states[status] ?? "状态待确认");
+      ? tr("执行失败")
+      : (states[status] ?? tr("状态待确认"));
 }
 
 export function workDetail(member, snapshot, ref) {
@@ -47,15 +48,15 @@ export function workDetail(member, snapshot, ref) {
     if (Number.isFinite(Date.parse(at))) timeline.push({ at, label });
   }
   for (const r of related) {
-    step(r.createdAt, "创建执行");
-    step(r.dispatchedAt, "已分发");
-    step(r.startedAt, "开始执行");
+    step(r.createdAt, tr("创建执行"));
+    step(r.dispatchedAt, tr("已分发"));
+    step(r.startedAt, tr("开始执行"));
     step(r.completedAt, stateName(r.status));
   }
   if (issue)
     step(
       issue.updatedAt ?? issue.since,
-      "任务更新 · " + (states[issue.status] ?? "状态待确认"),
+      tr("任务更新 · ") + (states[issue.status] ?? tr("状态待确认")),
     );
   timeline.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return {
@@ -66,7 +67,7 @@ export function workDetail(member, snapshot, ref) {
     title:
       issue?.title ??
       run?.about ??
-      (run?.kind === "chat" ? "会话执行" : "任务执行"),
+      (run?.kind === "chat" ? tr("会话执行") : tr("任务执行")),
     blocked: !!blocked && issue?.status === "blocked",
   };
 }
@@ -83,11 +84,11 @@ export function renderWork(
   model,
   { back, discuss, fetchTask, date, available },
 ) {
-  const top = el("button", "‹ 执行列表", "archiveBack");
+  const top = el("button", tr("‹ 执行列表"), "archiveBack");
   top.onclick = back;
   body.replaceChildren(top);
   if (!model) {
-    body.append(el("p", "记录已变化或不在当前快照中，请返回列表核对。"));
+    body.append(el("p", tr("记录已变化或不在当前快照中，请返回列表核对。")));
     return;
   }
   const { run, issue, issueId, timeline } = model;
@@ -97,7 +98,7 @@ export function renderWork(
   const content = el("section", "", "taskBody"),
     actions = el("div", "", "taskActions");
   card.append(status, head, content, actions);
-  body.append(card, el("h3", "执行日志"));
+  body.append(card, el("h3", tr("执行日志")));
   function paint(full, failed = false) {
     const current = full ?? issue;
     const title = [current?.identifier, current?.title || model.title]
@@ -106,7 +107,7 @@ export function renderWork(
     head.textContent = title;
     const taskState = current?.status;
     status.textContent = [
-      taskState && "任务 · " + (states[taskState] ?? "状态待确认"),
+      taskState && tr("任务 · ") + (states[taskState] ?? tr("状态待确认")),
       run && stateName(run.status),
       issue?.project,
     ]
@@ -116,7 +117,7 @@ export function renderWork(
     if (current?.description) content.append(el("p", current.description));
     if (run?.now) content.append(el("p", run.now));
     if (["in_review", "done"].includes(taskState)) {
-      content.append(el("b", "成果 · 负责人评论"));
+      content.append(el("b", tr("成果 · 负责人评论")));
       if (current?.notes?.length)
         for (const note of current.notes) content.append(el("p", note));
       else if (!failed)
@@ -124,10 +125,10 @@ export function renderWork(
           el(
             "p",
             full
-              ? "暂无负责人评论，可追问交付情况。"
+              ? tr("暂无负责人评论，可追问交付情况。")
               : fetchTask
-                ? "正在核对成果…"
-                : "当前快照未提供成果正文。",
+                ? tr("正在核对成果…")
+                : tr("当前快照未提供成果正文。"),
           ),
         );
     }
@@ -140,27 +141,27 @@ export function renderWork(
     };
     if (model.blocked && !failure.has(run?.status)) {
       button(
-        "询问阻塞",
-        "请说明阻塞的原因、已尝试的方案和需要我做的决定。先只回复。",
+        tr("询问阻塞"),
+        tr("请说明阻塞的原因、已尝试的方案和需要我做的决定。先只回复。"),
       );
-      button("给出决策", "我的决定是");
+      button(tr("给出决策"), tr("我的决定是"));
     } else {
       const failed = failure.has(run?.status),
         finished = ["done", "in_review"].includes(taskState);
       const question = failed
-        ? "请说明这次执行失败的原因、影响和建议的恢复步骤。"
+        ? tr("请说明这次执行失败的原因、影响和建议的恢复步骤。")
         : finished
-          ? "请说明交付物、验证结果和需要我确认的内容。"
-          : "请说明当前进度、风险和下一步。";
+          ? tr("请说明交付物、验证结果和需要我确认的内容。")
+          : tr("请说明当前进度、风险和下一步。");
       button(
-        failed ? "追问失败原因" : finished ? "追问成果" : "询问进度",
-        "关于「" +
+        failed ? tr("追问失败原因") : finished ? tr("追问成果") : tr("询问进度"),
+        tr("关于「") +
           title +
-          "」" +
-          (run?.startedAt ? " " + date(run.startedAt, true) + " 的执行" : "") +
-          "，" +
+          (language === "en" ? "”" : "」") +
+          (run?.startedAt ? " " + date(run.startedAt, true) + tr(" 的执行") : "") +
+          (language === "en" ? ", " : "，") +
           question +
-          "先只回复。",
+          tr(" 先只回复。"),
       );
     }
   }
@@ -175,14 +176,14 @@ export function renderWork(
       .catch(() => {
         if (!card.isConnected) return;
         paint(null, true);
-        content.append(el("p", "无法核对最新详情，请检查任务状态和负责人。"));
+        content.append(el("p", tr("无法核对最新详情，请检查任务状态和负责人。")));
       });
   }
-  if (!timeline.length) body.append(el("p", "当前快照未提供执行时间。"));
+  if (!timeline.length) body.append(el("p", tr("当前快照未提供执行时间。")));
   for (const entry of timeline) {
     const line = el("div", "", "logStep");
     line.append(el("time", date(entry.at, true)), el("span", entry.label));
     body.append(line);
   }
-  body.append(el("small", "仅显示快照内的时间与状态，最多 32 条。"));
+  body.append(el("small", tr("仅显示快照内的时间与状态，最多 32 条。")));
 }

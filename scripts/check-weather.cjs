@@ -8,6 +8,7 @@ const assert = require("node:assert/strict");
   });
   try {
     const p = await browser.newPage({
+      locale: "zh-CN",
       permissions: ["geolocation"],
       geolocation: { latitude: 34.567, longitude: 123.456 },
       reducedMotion: "reduce",

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // The server owns the Multica connection. Browser preferences use only its
 // opaque scope. No client-controlled workspace goes into a CLI command.
 let scope = "";
@@ -13,17 +14,17 @@ export function workspaceStatus(data) {
   const status = document.getElementById("workspaceStatus");
   if (!status) return;
   const label = data.demo
-    ? "演示数据"
+    ? tr("演示数据")
     : data.sandbox
       ? "atm-sandbox"
-      : binding?.label || "Multica 默认工作区";
+      : binding?.label || tr("Multica 默认工作区");
   const access = data.demo
-    ? "未连接 Multica"
+    ? tr("未连接 Multica")
     : !data.chatEnabled
-      ? "只读"
+      ? tr("只读")
       : data.tasksEnabled
-        ? "对话与任务"
-        : "可对话";
+        ? tr("对话与任务")
+        : tr("可对话");
   const text = label + " · " + access;
   if (status.textContent !== text) status.textContent = text;
 }

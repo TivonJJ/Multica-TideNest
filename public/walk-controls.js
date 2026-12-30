@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { dartLine } from "./darts.js";
 import { dartGame } from "./dart-game.js";
 import { walkBack } from "./villa-life.js";
@@ -171,12 +172,12 @@ export function walkControls({
       : ["use", "drink", "table", "spike"];
     const options = ids.map($).filter((b) => !b.hidden);
     if (!options.length)
-      return mouse.flash("靠近成员、动物或可互动的物品 · X 系统");
+      return mouse.flash(tr("靠近成员、动物或可互动的物品 · X 系统"));
     prepareWheel(held);
     social.tools(
       options,
       held,
-      system ? "漫游系统" : "附近互动",
+      system ? tr("漫游系统") : tr("附近互动"),
       system ? "X" : "E",
     );
   }
@@ -229,7 +230,7 @@ export function walkControls({
     body.dress(visitorStyle());
     perspective(false);
     player = visitor(plan, reduce.matches);
-    $("lookHint").textContent = "按 L 锁定鼠标 · 拖动环视";
+    $("lookHint").textContent = tr("按 L 锁定鼠标 · 拖动环视");
 
     host.classList.add("walking");
     if (!$("officePanel").popover) $("officePanel").inert = true;
@@ -281,8 +282,8 @@ export function walkControls({
     frameLap();
     $("perspective").setAttribute("aria-pressed", String(third));
     $("perspective").dataset.tip = third
-      ? "切换第一人称 · V"
-      : "切换第三人称 · V";
+      ? tr("切换第一人称 · V")
+      : tr("切换第三人称 · V");
     changed = true;
   }
   $("perspective").onclick = () => perspective(!third);
@@ -294,14 +295,14 @@ export function walkControls({
       Math.abs(p.z - dartLine.z) < 0.85 &&
       Math.cos(p.yaw) < -0.35
     )
-      return ["darts", "玩飞镖"];
+      return ["darts", tr("玩飞镖")];
     if (visit.actions(p).chair >= 0) return;
     if (Math.abs(p.x + 10.84) < 1.68 && p.z > 0.5 && p.z < 2.9)
-      return ["radio", "选择唱片"];
-    if (room(p) === "灵感室") return ["ideas", "讨论灵感"];
+      return ["radio", tr("选择唱片")];
+    if (room(p) === tr("灵感室")) return ["ideas", tr("讨论灵感")];
     const side = teamScreenSide(p);
     if (side)
-      return [side, side === "whiteboard" ? "查看团队看板" : "查看团队动态"];
+      return [side, side === "whiteboard" ? tr("查看团队看板") : tr("查看团队动态")];
   }
   function use(key) {
     if (pet.held) {
@@ -671,7 +672,7 @@ export function walkControls({
     const agent = selected();
     const desk = $("visit");
     if (desk.disabled !== !agent) desk.disabled = !agent;
-    const label = agent ? "找 " + agent.name : "工位";
+    const label = agent ? tr("找 ") + agent.name : tr("工位");
     if (desk.textContent !== label) desk.textContent = label;
     if (
       goal === desk &&
@@ -714,14 +715,14 @@ export function walkControls({
     scoreboard.hidden = !sport?.game;
     if (sport?.game) {
       const g = sport.game;
-      const name = g.opponent?.name ?? "茶";
+      const name = g.opponent?.name ?? tr("茶");
       const label = scoreboard.lastElementChild;
       if (label.textContent !== name) {
         label.textContent = name;
-        label.title = name + " · AI 陪练";
+        label.title = name + tr(" · AI 陪练");
       }
       const middle =
-        g.phase === "over" ? "终场" : g.rally ? g.rally + " 拍" : "抢 3 分";
+        g.phase === "over" ? tr("终场") : g.rally ? g.rally + tr(" 拍") : tr("抢 3 分");
       for (const [i, value] of [
         [1, String(g.you)],
         [2, middle],
@@ -764,9 +765,9 @@ export function walkControls({
       ? {
           f:
             !carry.active.flight && !carry.active.landing && nearestPool(p)
-              ? "抛进泳池"
+              ? tr("抛进泳池")
               : null,
-          r: carry.active.flight || carry.active.landing ? null : "放下",
+          r: carry.active.flight || carry.active.landing ? null : tr("放下"),
         }
       : visit.commands(p);
     for (const [id, label, key] of [
@@ -780,7 +781,7 @@ export function walkControls({
         (pet.nearby && !pet.held) ||
         (!(carry.active && key === "R") &&
           (player.navigating || player.airborne));
-      const shortcut = third && social.focus && id === "use" ? "点击" : key;
+      const shortcut = third && social.focus && id === "use" ? tr("点击") : key;
       if (label && b.textContent !== label + "　" + shortcut)
         b.textContent = label + "　" + shortcut;
     }
@@ -791,18 +792,18 @@ export function walkControls({
     const title =
       (sport
         ? {
-            pool: "淡水泳池",
-            shower: "露天淋浴",
-            volley: "沙滩排球",
-            fishing: "西岸垂钓",
+            pool: tr("淡水泳池"),
+            shower: tr("露天淋浴"),
+            volley: tr("沙滩排球"),
+            fishing: tr("西岸垂钓"),
           }[sport.type]
         : visit.bed >= 0
           ? !visit.seat.kind
-            ? "伞下躺椅"
-            : room(p) + (visit.reclined ? " · 休憩" : " · 就座")
+            ? tr("伞下躺椅")
+            : room(p) + (visit.reclined ? tr(" · 休憩") : tr(" · 就座"))
           : room(p)) + (goal ? "　→　" + goal.textContent : "");
     if ($("location").textContent !== title) $("location").textContent = title;
-    const routeTip = title + " · 带路 G";
+    const routeTip = title + tr(" · 带路 G");
     if ($("route").dataset.tip !== routeTip) $("route").dataset.tip = routeTip;
     for (const b of host.querySelectorAll("[data-stop]")) {
       const pressed = String(b === goal);

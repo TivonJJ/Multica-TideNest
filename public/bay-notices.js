@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { monitor, names } from "./events.js";
 import { seatPosition } from "./walk.js";
@@ -75,10 +76,10 @@ export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
     card.hidden = false;
     card.dataset.kind = item.kind;
     $("summary").textContent =
-      (item.demo ? "演示 · " : "") +
+      (item.demo ? tr("演示 · ") : "") +
       item.name +
       " · " +
-      (item.done ? "任务完成" : names[item.kind]);
+      (item.done ? tr("任务完成") : names[item.kind]);
     portrait(card, item);
     audio.notify(item.kind, item);
   }
@@ -98,9 +99,9 @@ export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
       demo: true,
       kind: "blocked",
       agentId: agent?.id,
-      name: agent?.name ?? "海湾小队",
-      title: "海滨步道验收",
-      description: "等待确认木坡道与泳池之间的通行宽度。",
+      name: agent?.name ?? tr("海湾小队"),
+      title: tr("海滨步道验收"),
+      description: tr("等待确认木坡道与泳池之间的通行宽度。"),
     });
     if (agent && item?.demo) onDemo(item);
   }
@@ -117,7 +118,7 @@ export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
     const event = changes[0];
     if (!event) return;
     const name =
-      data.agents.find((a) => a.id === event.agentId)?.name ?? "团队";
+      data.agents.find((a) => a.id === event.agentId)?.name ?? tr("团队");
     const issue =
       event.done || event.kind === "blocked"
         ? data.issues?.find((i) => i.id === event.id)
@@ -127,10 +128,10 @@ export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
       name,
       title: issue?.title ?? names[event.kind],
       description: event.done
-        ? "任务状态已更新为完成。"
+        ? tr("任务状态已更新为完成。")
         : issue
-          ? "请在看板查看阻塞详情。"
-          : "本条表示一次执行的结果。",
+          ? tr("请在看板查看阻塞详情。")
+          : tr("本条表示一次执行的结果。"),
     });
   }
   function inspect(resting) {
@@ -138,11 +139,11 @@ export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
     card.hidden = true;
     panel.hidden = false;
     $("source").textContent = item.demo
-      ? "本地模拟 · 不影响真实任务"
-      : "团队动态 · 只读";
+      ? tr("本地模拟 · 不影响真实任务")
+      : tr("团队动态 · 只读");
     $("subject").textContent = item.name + " · " + item.title;
     $("followReport").hidden = !item.agentId || unavailable;
-    $("resume").textContent = resting ? "回到躺椅" : "返回漫游";
+    $("resume").textContent = resting ? tr("回到躺椅") : tr("返回漫游");
     $("resume").focus({ preventScroll: true });
     return true;
   }
@@ -156,15 +157,15 @@ export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {
     camera.lookAt(x, 0.76, z);
     const description =
       unavailable && !item.demo
-        ? "当前快照无法确认此阻塞，请查看看板。"
+        ? tr("当前快照无法确认此阻塞，请查看看板。")
         : item.description;
     const detail =
       description +
       (i < 0
-        ? " 该成员不在当前分组。"
+        ? tr(" 该成员不在当前分组。")
         : actors()[i].motion.phase === "desk"
           ? ""
-          : " 已标记工位，成员暂时离席。");
+          : tr(" 已标记工位，成员暂时离席。"));
     if ($("detail").textContent !== detail) $("detail").textContent = detail;
   }
   function clear(resume = false) {

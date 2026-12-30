@@ -1,10 +1,11 @@
+import { tr } from "./i18n.js";
 import { failure, success } from "./metrics.js";
 export const kinds = {
-  blocked: "待决策",
-  in_review: "待评审",
-  done: "任务完成",
-  failure: "执行失败",
-  success: "执行成功",
+  blocked: tr("待决策"),
+  in_review: tr("待评审"),
+  done: tr("任务完成"),
+  failure: tr("执行失败"),
+  success: tr("执行成功"),
 };
 export const messageKey = (item) =>
   JSON.stringify([item.agentId, item.status, item.id]);
@@ -59,7 +60,7 @@ export function inbox() {
         issueId: r.issueId,
         status,
         at: r.completedAt,
-        title: current?.title ?? (r.kind === "chat" ? "会话执行" : "任务执行"),
+        title: current?.title ?? (r.kind === "chat" ? tr("会话执行") : tr("任务执行")),
         identifier: current?.identifier,
       };
       if (

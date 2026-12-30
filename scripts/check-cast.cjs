@@ -8,7 +8,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     channel: "chromium",
   });
   try {
-    const page = await browser.newPage({ reducedMotion: "reduce" });
+    const page = await browser.newPage({ locale: "zh-CN", reducedMotion: "reduce" });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.setDefaultTimeout(30000);

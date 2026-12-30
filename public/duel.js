@@ -1,6 +1,7 @@
+import { tr } from "./i18n.js";
 // A local, telegraphed three-way counter game. The opponent has no agent API.
 const choiceDuration = 3.2;
-export const moves = ["快拳", "抱摔", "格挡"];
+export const moves = [tr("快拳"), tr("抱摔"), tr("格挡")];
 export function duel(random = Math.random, untimed = false) {
   const state = {
     phase: "ready",
@@ -96,34 +97,34 @@ export function duelPanel(panel, exit) {
         score: [a, b],
       } = match.state;
       const pips = (n) => "●".repeat(n) + "○".repeat(3 - n);
-      write(score, "我  " + pips(a) + "　  " + pips(b) + "  " + name);
+      write(score, tr("我  ") + pips(a) + "　  " + pips(b) + "  " + name);
       const choosing = phase === "choose",
         result = phase === "result";
       const counter = (theirs + 2) % 3;
       let prompt;
-      if (phase === "ready") prompt = "本地陪练 · 先得 3 分获胜";
-      if (phase === "over") prompt = a > b ? "你赢啦！" : "对手获胜";
+      if (phase === "ready") prompt = tr("本地陪练 · 先得 3 分获胜");
+      if (phase === "over") prompt = a > b ? tr("你赢啦！") : tr("对手获胜");
       if (choosing)
         prompt =
-          "对手出" +
+          tr("对手出") +
           moves[theirs] +
-          "　用 " +
+          tr("　用 ") +
           (counter + 1) +
           " " +
           moves[counter];
       if (result)
         prompt =
-          (moves[mine] ?? "未出招") +
-          " 对 " +
+          (moves[mine] ?? tr("未出招")) +
+          tr(" 对 ") +
           moves[theirs] +
           "　" +
-          (point === 1 ? "你得分 +1" : point === -1 ? "对手得分 +1" : "平手");
+          (point === 1 ? tr("你得分 +1") : point === -1 ? tr("对手得分 +1") : tr("平手"));
       write(status, prompt);
       timer.hidden = !choosing || untimed;
       timer.value = Math.max(0, 1 - age / choiceDuration);
       start.hidden = choosing || result;
       actions.hidden = !start.hidden;
-      write(start, (phase === "over" ? "再来一局" : "开始 PK") + "　空格");
+      write(start, (phase === "over" ? tr("再来一局") : tr("开始 PK")) + tr("　空格"));
       choices.forEach((b, i) => {
         b.disabled = !choosing;
         b.classList.toggle("counter", choosing && counter === i);

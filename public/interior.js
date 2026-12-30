@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { turntable } from "./turntable.js";
 import { shapes } from "./island.js";
@@ -338,11 +339,11 @@ function displays(house) {
     c.fillRect(0, 0, 1024, h);
     c.fillStyle = "#fff3d5";
     c.font = "bold 82px system-ui";
-    c.fillText("灵感室", 60, 114);
+    c.fillText(tr("灵感室"), 60, 114);
     c.fillStyle = "#80d7c5";
     c.font = "bold 39px system-ui";
     c.fillText("IDEA LAB", 751, 111);
-    ["提问题", "想方案", "找风险"].forEach((label, i) => {
+    [tr("提问题"), tr("想方案"), tr("找风险")].forEach((label, i) => {
       c.save();
       c.translate(204 + i * 309, 299);
       c.rotate([-0.07, 0.055, -0.035][i]);
@@ -357,7 +358,7 @@ function displays(house) {
     });
     c.fillStyle = "#cdece7";
     c.font = "bold 43px system-ui";
-    c.fillText("点击屏幕，与成员讨论灵感", 260, 506);
+    c.fillText(tr("点击屏幕，与成员讨论灵感"), 260, 506);
   });
   function horizon(c, h, title) {
     const bg = c.createLinearGradient(0, 0, 0, h);
@@ -382,9 +383,9 @@ function displays(house) {
     c.font = "bold 82px system-ui";
     c.fillText(title, 59, 129);
     c.font = "40px system-ui";
-    c.fillText(title === "休息一下" ? "OFF   DUTY" : "STANDBY", 64, 193);
+    c.fillText(title === tr("休息一下") ? "OFF   DUTY" : "STANDBY", 64, 193);
   }
-  const player = turntable(tv, (c, h) => horizon(c, h, "休息一下"));
+  const player = turntable(tv, (c, h) => horizon(c, h, tr("休息一下")));
   let last;
   function report(
     { counts, todos, todosPartial: partial, activity, partial: limited },
@@ -393,14 +394,14 @@ function displays(house) {
   ) {
     const lines = todos
       ?.slice(0, 3)
-      .map((t) => t.title || t.identifier || "未命名任务");
+      .map((t) => t.title || t.identifier || tr("未命名任务"));
     const highlights = activity.map(({ label, rows }) => ({
       label,
       count: rows?.length,
       title:
         rows?.[0]?.title ||
         rows?.[0]?.identifier ||
-        (rows ? (rows.length ? "未命名任务" : "暂无") : "未载入"),
+        (rows ? (rows.length ? tr("未命名任务") : tr("暂无")) : tr("未载入")),
     }));
     const key = JSON.stringify([
       counts,
@@ -415,12 +416,12 @@ function displays(house) {
     if (last === key) return;
     last = key;
     meeting?.paint((c, h) => {
-      if (!topics.length && !stale) return horizon(c, h, "海景会议室");
+      if (!topics.length && !stale) return horizon(c, h, tr("海景会议室"));
       c.fillStyle = "#103e48";
       c.fillRect(0, 0, 1024, h);
       c.fillStyle = "#ffcf86";
       c.font = "bold 56px system-ui";
-      c.fillText(stale ? "快照过期" : "会议进行中", 54, 99);
+      c.fillText(stale ? tr("快照过期") : tr("会议进行中"), 54, 99);
       c.fillStyle = "#f6f7e8";
       c.font = "bold 61px system-ui";
       topics.forEach((title, i) => {
@@ -441,7 +442,7 @@ function displays(house) {
       c.fillRect(0, 0, 1024, h);
       c.fillStyle = stale ? "#ffad82" : "#91c9be";
       c.font = "bold 34px system-ui";
-      c.fillText(stale ? "快照过期 · 等待同步" : hint, 43, h - 37);
+      c.fillText(stale ? tr("快照过期 · 等待同步") : hint, 43, h - 37);
       c.fillStyle = "#ffcf86";
     }
     function ellipsis(c, text, width) {
@@ -453,9 +454,9 @@ function displays(house) {
       return line.join("") + "…";
     }
     updates?.paint((c, h) => {
-      base(c, h, limited ? "部分记录 · 点击查看动态" : "点击查看动态与负责人");
+      base(c, h, limited ? tr("部分记录 · 点击查看动态") : tr("点击查看动态与负责人"));
       c.font = "bold 59px system-ui";
-      c.fillText("团队动态", 42, 84);
+      c.fillText(tr("团队动态"), 42, 84);
       c.fillStyle = "#80cfbe";
       c.font = "bold 35px system-ui";
       c.fillText("T E A M", 836, 78);
@@ -474,14 +475,14 @@ function displays(house) {
       });
     });
     board?.paint((c, h) => {
-      base(c, h, "点击查看待办、动态与执行榜");
+      base(c, h, tr("点击查看待办、动态与执行榜"));
       c.font = "bold 59px system-ui";
       c.fillText(
-        "待办  " + (todos ? todos.length + (partial ? "+" : "") : ""),
+        tr("待办  ") + (todos ? todos.length + (partial ? "+" : "") : ""),
         42,
         84,
       );
-      c.fillText("全员概览", 679, 84);
+      c.fillText(tr("全员概览"), 679, 84);
       c.fillStyle = "#397078";
       c.fillRect(632, 46, 4, h - 92);
       c.fillRect(42, 113, 540, 4);
@@ -489,7 +490,7 @@ function displays(house) {
       if (!lines?.length) {
         c.font = "bold 45px system-ui";
         c.fillStyle = "#91c9be";
-        c.fillText(todos ? "暂无待办" : "待办未载入", 48, 245);
+        c.fillText(todos ? tr("暂无待办") : tr("待办未载入"), 48, 245);
       }
       lines?.forEach((text, i) => {
         const y = 201 + i * 92;
@@ -504,7 +505,7 @@ function displays(house) {
         const y = 203 + i * 94;
         c.fillStyle = "#cdece7";
         c.font = "bold 46px system-ui";
-        c.fillText(["成员", "执行中", "阻塞"][i], 680, y);
+        c.fillText([tr("成员"), tr("执行中"), tr("阻塞")][i], 680, y);
         c.fillStyle = ["#f6f7e8", "#80dfc0", "#ffae86"][i];
         c.font = "bold 68px system-ui";
         c.textAlign = "right";

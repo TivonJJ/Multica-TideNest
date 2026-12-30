@@ -11,6 +11,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
   });
   try {
     const p = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1440, height: 900 },
       reducedMotion: "reduce",
     });

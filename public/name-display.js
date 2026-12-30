@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 const key = "atm.display.names";
 export function nameDisplay(control, refresh) {
   const checkbox = control.type === "checkbox";
@@ -9,7 +10,7 @@ export function nameDisplay(control, refresh) {
     if (checkbox) control.checked = visible;
     else {
       control.setAttribute("aria-pressed", String(visible));
-      control.title = visible ? "隐藏头顶姓名" : "显示头顶姓名";
+      control.title = visible ? tr("隐藏头顶姓名") : tr("显示头顶姓名");
     }
   }
   function toggle() {

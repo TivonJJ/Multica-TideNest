@@ -26,7 +26,7 @@ export function speechURL(env) {
 }
 
 export async function speechConfig(env = process.env) {
-  if (env.ATM_SPEECH_DISABLED === "1") return;
+  if (env.TIDENEST_SPEECH_DISABLED === "1" || env.ATM_SPEECH_DISABLED === "1") return;
   let file = {};
   try {
     file = util.parseEnv(

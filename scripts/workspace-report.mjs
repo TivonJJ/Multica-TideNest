@@ -15,7 +15,7 @@ export function report(summary, at = new Date()) {
     `<div class="line"><span>${name}</span><meter min="0" max="${number(sample.runs)}" value="${number(n)}"></meter><b>${number(n)} / ${number(sample.runs)}</b></div>`;
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
-<title>ATM · 工作区只读检查</title>
+<title>TideNest · 工作区只读检查</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a1120;color:#e8eef8;font:15px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{width:min(94%,1060px);margin:7vh auto}header,section,article{border:1px solid #253850;border-radius:16px;padding:24px;background:#101c2d}
@@ -24,7 +24,7 @@ header{display:flex;align-items:center;justify-content:space-between;flex-wrap:w
 article b{display:block;font-size:38px;color:#e8eef8}p,small,article{color:#a4b6c8}small{font-size:14px}.line{display:grid;grid-template-columns:88px 1fr 74px;gap:12px;align-items:center;margin:15px 0}
 meter{width:100%;height:20px}meter::-webkit-meter-bar{background:#243951;border:none}meter::-webkit-meter-optimum-value{background:#51d1be}.line b{text-align:right}
 </style>
-<main><header><strong>ATM　/　${summary.mode === "read-only" ? "真实工作区" : "演示数据"}</strong><small>只读快照生成于　${at.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })} · 上海时间</small></header>
+<main><header><strong>TideNest　/　${summary.mode === "read-only" ? "真实工作区" : "演示数据"}</strong><small>只读快照生成于　${at.toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })} · 上海时间</small></header>
 <h1>工作区概览</h1><div class="grid">${metrics.map(([label, n]) => `<article>${label}<b>${n}</b></article>`).join("")}</div>
 ${summary.blocked.partial || summary.in_review.partial ? "<p>⁺ 表示仅读取了部分任务。</p>" : ""}
 <section><h2>执行记录的字段覆盖率</h2>${

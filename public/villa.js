@@ -1,3 +1,5 @@
+import { localizeDemo } from "./demo-language.js";
+import { language, tr } from "./i18n.js";
 import { voiceProfile, setTone, setSpeaker, availableSpeech, speakLine, stopLine } from "./voice.js";
 import { speakers } from "./voice-lines.js";
 import { workspaceStatus, preferenceKey } from "./workspace.js";
@@ -62,7 +64,7 @@ if (homeView) {
   const section = $("characterMode").closest("section");
   const prefs = document.createElement("fieldset");
   prefs.id = "memberPreferences";
-  prefs.innerHTML = "<legend>成员与工位</legend>";
+  prefs.innerHTML = ("<legend>" + tr("成员与工位") + "</legend>");
   $("myLook").hidden = $("contactTools").hidden = true;
   for (const node of [
     $("memberRow"),
@@ -78,10 +80,10 @@ if (homeView) {
 const directory = document.createElement("section");
 const memberPanel = homeView ? panel : directory;
 memberPanel.popover = "auto";
-memberPanel.setAttribute("aria-label", "员工列表");
+memberPanel.setAttribute("aria-label", tr("员工列表"));
 directory.id = "directory";
-directory.innerHTML = `<h2>员工列表 <small id="memberCount"></small></h2>
-    <input id="memberSearch" type="search" autocomplete="off" placeholder="搜索成员、角色或状态" aria-label="搜索员工">
+directory.innerHTML = `<h2>${tr("员工列表")} <small id="memberCount"></small></h2>
+    <input id="memberSearch" type="search" autocomplete="off" placeholder="${tr("搜索成员、角色或状态")}" aria-label="${tr("搜索员工")}">
     <div id="memberList"></div>`;
 if (homeView) panel.prepend(directory);
 else document.body.append(directory);
@@ -107,7 +109,7 @@ function renderDirectory() {
   );
   $("memberCount").textContent = query
     ? result.length + " / " + rows.length
-    : rows.length + " 人";
+    : rows.length + tr(" 人");
   const offset =
     document.activeElement === $("memberSearch") ? 0 : list.scrollTop;
   list.replaceChildren(
@@ -131,33 +133,33 @@ function renderDirectory() {
       return b;
     }),
   );
-  if (!result.length) list.textContent = query ? "没有匹配的员工" : "暂无成员";
+  if (!result.length) list.textContent = query ? tr("没有匹配的员工") : tr("暂无成员");
   list.scrollTop = offset;
 }
 let directoryKey;
 for (const args of [
-  ["walk", "walk", "沉浸漫游 · I"],
-  ["expand", "expand", "界面全屏"],
-  ["walkExpand", "expand", "界面全屏"],
-  ["panelToggle", "members", "员工列表"],
-  ["briefs", "bell", "消息中心"],
-  ["gather", "meeting", "海景会议室"],
-  ["studioMix", "radio", "潮汐电台 · M"],
-  ["sceneSettings", "gear", "系统设置"],
-  ["route", "route", "别墅入口 · 带路 G"],
-  ["openWheel", "wheel", "系统轮盘 · X"],
-  ["walkMembers", "members", "员工列表"],
-  ["perspective", "camera", "第三人称 · V"],
-  ["leave", "exit", "退出漫游 · I"],
-  ["walkSettings", "gear", "系统设置"],
-  ["soundButton", "radio", "潮汐电台 · M"],
+  ["walk", "walk", tr("沉浸漫游 · I")],
+  ["expand", "expand", tr("界面全屏")],
+  ["walkExpand", "expand", tr("界面全屏")],
+  ["panelToggle", "members", tr("员工列表")],
+  ["briefs", "bell", tr("消息中心")],
+  ["gather", "meeting", tr("海景会议室")],
+  ["studioMix", "radio", tr("潮汐电台 · M")],
+  ["sceneSettings", "gear", tr("系统设置")],
+  ["route", "route", tr("别墅入口 · 带路 G")],
+  ["openWheel", "wheel", tr("系统轮盘 · X")],
+  ["walkMembers", "members", tr("员工列表")],
+  ["perspective", "camera", tr("第三人称 · V")],
+  ["leave", "exit", tr("退出漫游 · I")],
+  ["walkSettings", "gear", tr("系统设置")],
+  ["soundButton", "radio", tr("潮汐电台 · M")],
 ])
   icon(...args);
 function initRenderer() {
   try {
     return new T.WebGLRenderer({ antialias: true });
   } catch (error) {
-    $("loadScene").textContent = "无法启动 3D 场景，请检查 WebGL 或前往看板。";
+    $("loadScene").textContent = tr("无法启动 3D 场景，请检查 WebGL 或前往看板。");
     throw error;
   }
 }
@@ -198,7 +200,7 @@ function syncFullscreen() {
   const on = fullscreen() || fallback;
   for (const id of ["expand", "walkExpand"]) {
     $(id).setAttribute("aria-pressed", String(on));
-    icon(id, on ? "shrink" : "expand", on ? "退出全屏" : "界面全屏");
+    icon(id, on ? "shrink" : "expand", on ? tr("退出全屏") : tr("界面全屏"));
   }
   host.classList.toggle("expanded", on || host.classList.contains("walking"));
   if (!homeView) {
@@ -338,7 +340,7 @@ const room = homeView
         draft = { ...currentStyle(active) };
         $("dress").click();
         controls();
-        if (!saved) $("identityHint").textContent = "角色仅本页有效";
+        if (!saved) $("identityHint").textContent = tr("角色仅本页有效");
       },
       invalidate: () => (invalidate = true),
       reduce,
@@ -346,7 +348,7 @@ const room = homeView
 if (room) {
   mode = room.mode;
   yaw = mode === "one" ? -0.26 : 0;
-  icon("resetPose", "reset", "重置镜头");
+  icon("resetPose", "reset", tr("重置镜头"));
   $("resetPose").onclick = () => {
     yaw = 0;
     size();
@@ -540,7 +542,7 @@ function renderBoard() {
   const display = meeting.session
     ? [
         meeting.session.title.replace(/\s+/g, " "),
-        "发言 · " + (meeting.speaker ?? "等待成员"),
+        tr("发言 · ") + (meeting.speaker ?? tr("等待成员")),
       ]
     : topics;
   let zone = "Asia/Shanghai";
@@ -593,7 +595,7 @@ async function refreshCast() {
     castState("q");
     return;
   }
-  const loading = () => castState("loading", "正在加载角色造型…");
+  const loading = () => castState("loading", tr("正在加载角色造型…"));
   try {
     if (!alternative) {
       loading();
@@ -614,15 +616,15 @@ async function refreshCast() {
       if (!current()) return;
     }
     alternative.sync(visible);
-    castState("vrm", "已启用二次元造型");
+    castState("vrm", tr("已启用二次元造型"));
   } catch (error) {
     if (!current()) return;
-    console.warn("二次元角色加载失败", error);
+    console.warn(tr("二次元角色加载失败"), error);
     // Network errors must not overwrite the user's preference in other tabs.
     characterMode.value = "q";
     refreshCast();
     characterStatus.textContent =
-      "造型加载失败，本页暂用 Q 版。可再次选择重试。";
+      tr("造型加载失败，本页暂用 Q 版。可再次选择重试。");
   }
 }
 characterMode.addEventListener("change", refreshCast);
@@ -771,7 +773,7 @@ function rebuild() {
   if (!walk.active && mode === "house" && all.length > limit) {
     for (let i = 0; i < all.length; i += limit) {
       const members = all.slice(i, i + limit);
-      const b = button("第 " + (i / limit + 1) + " 组", () => {
+      const b = button(language === "zh" ? "第 " + (i / limit + 1) + " 组" : "Group " + (i / limit + 1), () => {
         if (i !== start && mayLeave()) select(members[0]);
       });
       b.title = members.map((a) => a.name).join("、");
@@ -854,23 +856,23 @@ function rebuild() {
     actors.push(v);
   }
   $("title").textContent = solo()
-    ? (preview?.name ?? active?.name ?? "暂无成员")
+    ? (preview?.name ?? active?.name ?? tr("暂无成员"))
     : (mode === "team"
         ? preview
-          ? "角色合影"
-          : "团队合影"
-        : "海滨别墅 · " + group.length + " 人") +
+          ? tr("角色合影")
+          : tr("团队合影")
+        : tr("海滨别墅 · ") + group.length + tr(" 人")) +
       (all.length > limit
         ? "　" + (start / limit + 1) + " / " + Math.ceil(all.length / limit)
         : "");
   $("tip").textContent =
     mode === "house"
       ? all.length > limit
-        ? "单击看详情 · 双击面对面 · 选人换组"
-        : "单击看详情 · 双击面对面 · 双击空白复位"
+        ? tr("单击看详情 · 双击面对面 · 选人换组")
+        : tr("单击看详情 · 双击面对面 · 双击空白复位")
       : mode === "talk"
-        ? "移动鼠标引导视线"
-        : "按住拖动旋转 · 双击复位";
+        ? tr("移动鼠标引导视线")
+        : tr("按住拖动旋转 · 双击复位");
   refreshCast();
   host.dataset.count = String(actors.length);
   host.dataset.view = walk.active ? "walk" : mode;
@@ -1032,16 +1034,16 @@ function button(text, onclick) {
   return b;
 }
 const names = {
-  face: "脸型",
-  expression: "表情",
-  cut: "发型",
-  hair: "发色",
-  skin: "肤色",
-  outfit: "服装",
-  cloth: "上衣",
-  pants: "下装",
-  accessory: "配饰",
-  accent: "点缀色",
+  face: tr("脸型"),
+  expression: tr("表情"),
+  cut: tr("发型"),
+  hair: tr("发色"),
+  skin: tr("肤色"),
+  outfit: tr("服装"),
+  cloth: tr("上衣"),
+  pants: tr("下装"),
+  accessory: tr("配饰"),
+  accent: tr("点缀色"),
 };
 const options = { ...choices, accessory: [...choices.accessory, "straw"] };
 for (const [slot, name] of Object.entries(names)) {
@@ -1096,34 +1098,34 @@ function syncIdentity() {
   $("memberSpeaker").value = profile.speaker;
   $("identityHint").textContent =
     dirty && characterMode.value === "vrm"
-      ? "Q 版装扮尚未保存，请在系统设置切回 Q 版继续编辑。"
+      ? tr("Q 版装扮尚未保存，请在系统设置切回 Q 版继续编辑。")
       : active === visitorProfile
-        ? "漫游主角为岚。Q 版可单独搭配服装。"
+        ? tr("漫游主角为岚。Q 版可单独搭配服装。")
         : active.trial
-          ? "模拟成员 · 仅本页有效"
+          ? tr("模拟成员 · 仅本页有效")
           : dirty
-            ? "保存或重置当前装扮后再换角色。"
-            : "角色和语气自动保存在本机。Q 版优先使用已保存的装扮。";
+            ? tr("保存或重置当前装扮后再换角色。")
+            : tr("角色和语气自动保存在本机。Q 版优先使用已保存的装扮。");
 }
 for (const [id, c] of Object.entries(characters)) {
-  $("memberSpeaker").add(new Option(c.name + " · " + speakers[id][2], id));
+  $("memberSpeaker").add(new Option(c.name + " · " + tr(speakers[id][2]), id));
   $("characterPreset").add(
-    new Option(c.name + " · " + (c.gender === "female" ? "女" : "男"), id),
+    new Option(c.name + " · " + (c.gender === "female" ? tr("女") : tr("男")), id),
   );
 }
 $("characterPreset").onchange = () => {
   if (!active || active === visitorProfile || busy || dirty) return;
   const saved = bindCharacters.assign(active, $("characterPreset").value);
   select(active);
-  if (!saved) $("identityHint").textContent = "角色仅本页有效";
+  if (!saved) $("identityHint").textContent = tr("角色仅本页有效");
 };
 $("memberTone").onchange = () => {
   try {
     setTone(active.id, $("memberTone").value);
-    $("identityHint").textContent = "语气已保存，点试听查看效果。";
+    $("identityHint").textContent = tr("语气已保存，点试听查看效果。");
   } catch {
     $("memberTone").value = voiceProfile(active.id).tone;
-    $("identityHint").textContent = "本机存储不可用，语气未保存";
+    $("identityHint").textContent = tr("本机存储不可用，语气未保存");
   }
 };
 $("memberSpeaker").onchange = () => {
@@ -1131,17 +1133,17 @@ $("memberSpeaker").onchange = () => {
   stopLine();
   try {
     setSpeaker(active.id, $("memberSpeaker").value);
-    $("identityHint").textContent = "音色已保存，两种画风共用。";
+    $("identityHint").textContent = tr("音色已保存，两种画风共用。");
   } catch {
     $("memberSpeaker").value = voiceProfile(active.id).speaker;
-    $("identityHint").textContent = "本机存储不可用，音色未保存。";
+    $("identityHint").textContent = tr("本机存储不可用，音色未保存。");
   }
 };
 $("previewSpeaker").onclick = async () => {
   if (!active) return;
   $("voiceStatus").textContent = "";
   await speakLine("preview", active, "wave", {preview:true});
-  $("identityHint").textContent = $("voiceStatus").textContent || "请检查角色音量。";
+  $("identityHint").textContent = $("voiceStatus").textContent || tr("请检查角色音量。");
 };
 $("mix").addEventListener("close", () => stopLine("preview"));
 function controls() {
@@ -1153,10 +1155,10 @@ function controls() {
   $("members").disabled = busy || !active;
   $("contact").disabled = busy || !roster().length;
   $("contact").textContent = homeView
-    ? "查看成员详情"
+    ? tr("查看成员详情")
     : active === visitorProfile
-      ? "选择成员对话"
-      : "与所选成员对话";
+      ? tr("选择成员对话")
+      : tr("与所选成员对话");
   $("clear").disabled = busy;
   if (homeView || !active) return;
   for (const slot of Object.keys(choices)) {
@@ -1173,10 +1175,10 @@ function controls() {
   $("reset").disabled = busy;
   const profile = characterProfile(active);
   $("message").textContent = active.trial
-    ? "模拟成员 · 仅本页有效"
+    ? tr("模拟成员 · 仅本页有效")
     : (profile ? profile.name + " · " : "") +
-      (dirty ? "待保存 · " : "") +
-      (active.localWardrobe ? "保存在本机沙盒" : "保存在此浏览器");
+      (dirty ? tr("待保存 · ") : "") +
+      (active.localWardrobe ? tr("保存在本机沙盒") : tr("保存在此浏览器"));
 }
 function edit(revert = false) {
   dirty = true;
@@ -1214,7 +1216,7 @@ function select(a) {
   rebuild();
 }
 function mayLeave() {
-  return !busy && (!dirty || confirm("放弃尚未保存的形象修改？"));
+  return !busy && (!dirty || confirm(tr("放弃尚未保存的形象修改？")));
 }
 $("members").onchange = () => {
   if (mayLeave())
@@ -1235,7 +1237,7 @@ $("add").onclick = () => {
   const n = examples.length + 1;
   const a = {
     id: "trial:" + n,
-    name: "模拟成员 " + n,
+    name: tr("模拟成员 ") + n,
     work: [],
     blocked: [],
     state: "idle",
@@ -1281,9 +1283,9 @@ $("editor").onsubmit = async (e) => {
     else controls();
     $("message").textContent = success
       ? target.trial
-        ? "已应用到模拟成员，仅本页有效"
-        : "已保存 · " + target.name
-      : "未保存，请检查连接或浏览器存储";
+        ? tr("已应用到模拟成员，仅本页有效")
+        : tr("已保存 · ") + target.name
+      : tr("未保存，请检查连接或浏览器存储");
   }
 };
 window.onbeforeunload = (e) => {
@@ -1299,8 +1301,8 @@ let meetings = [],
 function connection() {
   $("connection").classList.toggle("offline", !connected || !!stale);
   $("connection").textContent = connected
-    ? scope + (stale ? " · 快照过期" : "") + " · " + agents.length + " 人"
-    : "连接中断，等待重连";
+    ? scope + (stale ? tr(" · 快照过期") : "") + " · " + agents.length + tr(" 人")
+    : tr("连接中断，等待重连");
 }
 window.addEventListener("storage", (e) => {
   if (
@@ -1322,7 +1324,7 @@ window.addEventListener("storage", (e) => {
 const events = new EventSource("/api/events");
 events.onerror = () => {
   connected = false;
-  $("loadScene").textContent = "连接中断，正在重试…";
+  $("loadScene").textContent = tr("连接中断，正在重试…");
   // Samples do not depend on the workspace stream.
   if (initial && room?.sample && !actors.length) rebuild();
   talk.sync(false);
@@ -1337,6 +1339,7 @@ events.onerror = () => {
 };
 events.onmessage = (e) => {
   const data = JSON.parse(e.data);
+  localizeDemo(data);
   workspaceStatus(data);
   availableSpeech(data.voiceFiles, data.speechReady);
   memberSnapshot = data;
@@ -1345,7 +1348,7 @@ events.onmessage = (e) => {
   topics = meetings
     .filter((m) => m.status === "in_progress")
     .slice(0, 2)
-    .map((m) => m.title || "未命名会议");
+    .map((m) => m.title || tr("未命名会议"));
   agents = data.agents
     .slice()
     .sort(
@@ -1354,7 +1357,7 @@ events.onmessage = (e) => {
     );
   bindCharacters(roster());
   walk.snapshot(data, !connected || stale);
-  scope = data.sandbox ? "atm-sandbox" : data.demo ? "演示" : "当前工作区";
+  scope = data.sandbox ? "atm-sandbox" : data.demo ? tr("演示") : tr("当前工作区");
   stale = data.stale;
   connected = true;
   connection();
@@ -1390,6 +1393,6 @@ events.onmessage = (e) => {
   talk.sync(!!data.chatEnabled, data.issues ?? []);
   meeting.sync();
   if (locate && member) talk.open(member.id, undefined, undefined, true);
-  if (locate && !member) $("tip").textContent = "未找到该成员，已回到当前分组";
+  if (locate && !member) $("tip").textContent = tr("未找到该成员，已回到当前分组");
 };
 size();

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { responseText } from "./voice.js";
 import { affection } from "./affection.js";
 import { actionSound } from "./reaction-audio.js";
@@ -357,22 +358,22 @@ export function carryRig(parent, play, castPool) {
     },
     status(p) {
       if (!held) return "";
-      if (held.landing) return "轻轻放下 " + held.name;
+      if (held.landing) return tr("轻轻放下 ") + held.name;
       if (held.kind === "hug" && !held.flight)
         return (
           held.name +
           " · " +
-          (held.age < 3 ? held.line : "抱着走 · R 放下") +
-          (nearestPool(p) ? " · F 抛进泳池" : "")
+          (held.age < 3 ? held.line : tr("抱着走 · R 放下")) +
+          (nearestPool(p) ? tr(" · F 抛进泳池") : "")
         );
       if (held.flight)
         return held.flight.splashed
-          ? held.name + " · 哗啦！马上回来"
-          : "接住啦！";
+          ? held.name + tr(" · 哗啦！马上回来")
+          : tr("接住啦！");
       return (
-        "举着 " +
+        tr("举着 ") +
         held.name +
-        (nearestPool(p) ? " · 已到池边" : " · WASD 移动或点「泳池」")
+        (nearestPool(p) ? tr(" · 已到池边") : tr(" · WASD 移动或点「泳池」"))
       );
     },
   };

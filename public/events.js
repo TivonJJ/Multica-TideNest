@@ -1,9 +1,10 @@
+import { tr } from "./i18n.js";
 import { success, failure } from "./metrics.js";
 export const names = {
-  failure: "执行失败",
-  blocked: "新增阻塞",
-  success: "执行成功",
-  start: "开始执行",
+  failure: tr("执行失败"),
+  blocked: tr("新增阻塞"),
+  success: tr("执行成功"),
+  start: tr("开始执行"),
 };
 
 // A run may disappear from the fast poll before its final record arrives.

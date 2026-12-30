@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { dashboard, success } from "./metrics.js";
 import { glyph } from "./coastal-ui.js";
 
@@ -12,9 +13,9 @@ export function teamSpace(data, zone = "Asia/Shanghai") {
   // A successful run does not mean that the associated task was closed.
   const issues = metrics && Array.isArray(data.issues) ? metrics.issues : null;
   const activity = [
-    { status: "blocked", label: "需协助" },
-    { status: "in_review", label: "待评审" },
-    { status: "done", label: "已完成" },
+    { status: "blocked", label: tr("需协助") },
+    { status: "in_review", label: tr("待评审") },
+    { status: "done", label: tr("已完成") },
   ].map(({ status, label }) => {
     const loaded =
       issues && (status !== "done" || data.historyAvailable !== false);
@@ -87,17 +88,17 @@ export function teamSpace(data, zone = "Asia/Shanghai") {
 }
 
 const prompts = {
-  clarify: "请先问我三个最关键的澄清问题，帮我明确用户、场景和成功标准。",
-  explore: "请提出三种不同的方案，比较各自的价值、取舍和最小验证方式。",
-  challenge: "请找出最可能出错的假设、遗漏的边界情况和低成本验证办法。",
+  clarify: tr("请先问我三个最关键的澄清问题，帮我明确用户、场景和成功标准。"),
+  explore: tr("请提出三种不同的方案，比较各自的价值、取舍和最小验证方式。"),
+  challenge: tr("请找出最可能出错的假设、遗漏的边界情况和低成本验证办法。"),
 };
 export function ideaPrompt(topic, mode) {
   return (
-    "灵感讨论 · " +
+    tr("灵感讨论 · ") +
     topic.trim() +
     "\n" +
     prompts[mode] +
-    "\n目前只讨论，请先回复，不修改代码或任务。"
+    tr("\n目前只讨论，请先回复，不修改代码或任务。")
   );
 }
 
@@ -132,10 +133,10 @@ export function teamRooms({ talk, pause, available }) {
     function status(message) {
       $("roomStatus").textContent = available()
         ? message
-        : "快照过期 · 暂停联系成员";
+        : tr("快照过期 · 暂停联系成员");
     }
     if (id === "ideas") {
-      status("仅准备草稿，确认后再发送");
+      status(tr("仅准备草稿，确认后再发送"));
       const next = JSON.stringify(
         [...members.values()].map((a) => [a.id, a.name]),
       );
@@ -156,38 +157,38 @@ export function teamRooms({ talk, pause, available }) {
     stats.replaceChildren();
     let labels, values, rows, empty;
     if (id === "activity") {
-      status("点击任务查看负责人" + (partial ? " · 部分记录" : ""));
+      status(tr("点击任务查看负责人") + (partial ? tr(" · 部分记录") : ""));
       labels = activity.map((group) => group.label);
       values = activity.map((group) => group.rows?.length);
       rows = activity.flatMap(({ label, rows }) =>
         (rows ?? []).map((row) => ({ ...row, label })),
       );
       empty = activity.some((group) => group.rows)
-        ? "当前快照暂无团队动态"
-        : "团队动态未载入";
+        ? tr("当前快照暂无团队动态")
+        : tr("团队动态未载入");
     } else if (rank) {
       status(
         visible
           ? zone +
-              " · 按成功执行次数排名，同分并列" +
-              (partial ? " · 部分记录" : "")
-          : "执行历史不可用",
+              tr(" · 按成功执行次数排名，同分并列") +
+              (partial ? tr(" · 部分记录") : "")
+          : tr("执行历史不可用"),
       );
-      labels = ["成功", "失败", "成功率"];
+      labels = [tr("成功"), tr("失败"), tr("成功率")];
       values = visible ? [wins, losses, ratio] : [];
       rows = ranking;
-      empty = visible ? "今日暂无已结束的执行" : "当前快照没有执行历史";
+      empty = visible ? tr("今日暂无已结束的执行") : tr("当前快照没有执行历史");
     } else {
       status(
-        "全员概览 · " +
+        tr("全员概览 · ") +
           (todos
-            ? "待办 " + todos.length + (todosPartial ? "+" : "") + " 项"
-            : "待办未载入"),
+            ? tr("待办 ") + todos.length + (todosPartial ? "+" : "") + tr(" 项")
+            : tr("待办未载入")),
       );
-      labels = ["成员", "执行中", "阻塞"];
+      labels = [tr("成员"), tr("执行中"), tr("阻塞")];
       values = counts;
       rows = todos;
-      empty = todos ? "暂无待办" : "当前快照没有待办数据";
+      empty = todos ? tr("暂无待办") : tr("当前快照没有待办数据");
     }
     labels.forEach((label, i) => {
       const cell = document.createElement("div"),
@@ -206,13 +207,13 @@ export function teamRooms({ talk, pause, available }) {
         meta = document.createElement("small");
       if (rank) {
         title.textContent = r.rank + "　" + r.name;
-        meta.textContent = r.wins + " 次成功 · " + r.losses + " 次失败";
+        meta.textContent = r.wins + tr(" 次成功 · ") + r.losses + tr(" 次失败");
         const bar = document.createElement("i");
         bar.style.width = (100 * r.wins) / Math.max(1, ranking[0].wins) + "%";
         b.append(bar);
       } else {
-        title.textContent = r.title || "未命名任务";
-        meta.textContent = [r.label, r.identifier, member?.name || "未关联成员"]
+        title.textContent = r.title || tr("未命名任务");
+        meta.textContent = [r.label, r.identifier, member?.name || tr("未关联成员")]
           .filter(Boolean)
           .join(" · ");
       }
@@ -242,12 +243,12 @@ export function teamRooms({ talk, pause, available }) {
     panel.close();
     if (!talk.brainstorm(recipient.value, prompt)) {
       panel.showModal();
-      $("roomStatus").textContent = "正在处理上一条消息，请稍后再试";
+      $("roomStatus").textContent = tr("正在处理上一条消息，请稍后再试");
     }
   };
   function select(id) {
     panel.dataset.room = id;
-    $("roomTitle").textContent = id === "ideas" ? "灵感室" : "团队看板";
+    $("roomTitle").textContent = id === "ideas" ? tr("灵感室") : tr("团队看板");
     $("roomStats").hidden = list.hidden = tabs.hidden = id === "ideas";
     $("ideaForm").hidden = id !== "ideas";
     for (const button of tabs.children)

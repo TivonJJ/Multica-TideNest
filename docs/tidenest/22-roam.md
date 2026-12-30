@@ -1,6 +1,6 @@
 # TideNest · 漫游、动物与海滨小游戏
 
-[本机成人比例演示](http://127.0.0.1:3163/villa.html?view=house&characters=vrm) · [形象工作室预览瑾](http://127.0.0.1:3163/villa.html?try=jin&view=one&characters=vrm)
+[本机成人比例演示](http://127.0.0.1:3050/villa.html?view=house&characters=vrm) · [形象工作室预览瑾](http://127.0.0.1:3050/villa.html?try=jin&view=one&characters=vrm)
 
 ## 漫游控制
 
@@ -87,7 +87,7 @@
 
 - **自动**。优先播放随仓库提供的中文短句。固定语音缺失或需要动态内容时，已配置的本机服务会调用 [Azure Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-text-to-speech)，可能产生费用。服务不可用时尝试本机已安装的同语种语音。没有可用的本机语音时会尝试固定提示或动作音效，文字仍然保留。
 - **仅语音包与本机**。不调用云端。也可直接选择「本机语音」或「内置音效」。
-- **动态内容**。3D 场景接到阻塞或完成通知时播报标题，最多 80 个字符。一对一对话仅朗读与本轮发送回执匹配的最新回复前 180 个字符。不会主动朗读输入框和历史会话。合成前过滤常见链接、凭证和代码片段，内容仍可能包含业务信息。云端会收到合成文本，敏感工作区建议在启动前设置 `ATM_SPEECH_DISABLED=1`。实时音频不会写入本地文件。
+- **动态内容**。3D 场景接到阻塞或完成通知时播报标题，最多 80 个字符。一对一对话仅朗读与本轮发送回执匹配的最新回复前 180 个字符。不会主动朗读输入框和历史会话。合成前过滤常见链接、凭证和代码片段，内容仍可能包含业务信息。云端会收到合成文本，敏感工作区建议在启动前设置 `TIDENEST_SPEECH_DISABLED=1`。实时音频不会写入本地文件。
 - **凭据**。在仓库根目录的 `.env.azure` 配置 `AZURE_SPEECH_KEY` 和 `AZURE_SPEECH_REGION`，也可以直接配置服务端环境变量。可选的 `AZURE_SPEECH_ENDPOINT` 接受同一区域的 Azure 公有云资源根地址或 TTS 地址。使用文件需要 Node.js 20.12+。密钥只由服务端和生成工具读取。通过 `http://127.0.0.1` 打开本机服务。设置页的配置状态在下次完整刷新时更新。
 - **再生成**。`npm run voices:azure -- --dry-run --en` 只计算英文缺少的文件。`npm run voices:azure -- --sample yuki` 生成雪的问候和受伤回应。`npm run voices:azure` 补齐八个角色的中文语音。加 `--refresh` 覆盖已有文件，加 `--en` 生成英文版本。脚本只读取固定台词。目录 `public/audio/azure/` 可被浏览器直接访问，禁止放入对话录音、任务或凭据。
 

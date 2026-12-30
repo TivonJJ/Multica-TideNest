@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 export function period(hour) {
   return hour < 5 || hour >= 20
     ? "night"
@@ -65,7 +66,7 @@ export function followWeather() {
     paint();
     if (!auto || document.hidden) return;
     if (!navigator.geolocation) {
-      hint.textContent = "定位不可用，可手动选择天气。";
+      hint.textContent = tr("定位不可用，可手动选择天气。");
       link.hidden = true;
       return;
     }
@@ -79,9 +80,9 @@ export function followWeather() {
         if (access?.state !== "granted") {
           hint.textContent =
             access?.state === "denied"
-              ? "定位已关闭，请在浏览器中允许定位或手动选天气。"
-              : "允许定位后可同步当地天气。";
-          link.textContent = "允许定位";
+              ? tr("定位已关闭，请在浏览器中允许定位或手动选天气。")
+              : tr("允许定位后可同步当地天气。");
+          link.textContent = tr("允许定位");
           return;
         }
         if (latest && Date.now() - stamp < 15 * 60000) {
@@ -92,7 +93,7 @@ export function followWeather() {
           return;
         }
       }
-      hint.textContent = "正在获取当地天气…";
+      hint.textContent = tr("正在获取当地天气…");
       const position = await new Promise((resolve, reject) =>
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: false,
@@ -118,18 +119,18 @@ export function followWeather() {
       stamp = Date.now();
       paint();
       hint.textContent =
-        "已同步 · " +
+        tr("已同步 · ") +
         new Date(stamp).toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
         });
-      link.textContent = "刷新天气";
+      link.textContent = tr("刷新天气");
     } catch {
       if (token !== generation) return;
       hint.textContent = latest
-        ? "同步失败，保留上次天气。"
-        : "未取得天气，暂时显示晴天。";
-      link.textContent = "重试";
+        ? tr("同步失败，保留上次天气。")
+        : tr("未取得天气，暂时显示晴天。");
+      link.textContent = tr("重试");
     } finally {
       if (token === generation) {
         link.disabled = false;

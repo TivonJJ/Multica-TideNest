@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // Only the explicit send button makes a submission. All borrowed workspace
 // text is rendered as text, never interpreted as markup or instructions.
 import { memberDrawer } from "./member-drawer.js";
@@ -41,7 +42,7 @@ export function conversation({
     discuss(issueId, text) {
       if (busy || !available()) return;
       if (draft.value.trim()) {
-        status.textContent = "已保留原草稿，请先处理后再从执行详情发起追问。";
+        status.textContent = tr("已保留原草稿，请先处理后再从执行详情发起追问。");
         draft.focus();
         return;
       }
@@ -55,9 +56,9 @@ export function conversation({
   });
   function setDrawer(on) {
     panel.classList.toggle("drawer", on);
-    panel.setAttribute("aria-label", on ? "成员详情" : "面对面对话");
+    panel.setAttribute("aria-label", on ? tr("成员详情") : tr("面对面对话"));
     const swap = $("toggleView");
-    swap.title = on ? "进入面对面对话" : "打开成员抽屉";
+    swap.title = on ? tr("进入面对面对话") : tr("打开成员抽屉");
     swap.setAttribute("aria-label", swap.title);
     if (on) view.close(true);
     else if (selected()) view.focus(selected());
@@ -86,8 +87,8 @@ export function conversation({
     const can = enabled();
     const member = selected();
     $("talkState").textContent = member?.blocked.length
-      ? "有阻塞"
-      : ({ working: "工作中", offline: "离线", idle: "空闲" }[member?.state] ??
+      ? tr("有阻塞")
+      : ({ working: tr("工作中"), offline: tr("离线"), idle: tr("空闲") }[member?.state] ??
         "");
     $("topic").hidden = !member?.blocked.length;
     $("assign").hidden = !!member?.trial;
@@ -99,20 +100,20 @@ export function conversation({
     $("showHistory").hidden = !can;
     fresh.parentElement.hidden = !can;
     $("talkMode").textContent = !available()
-      ? "快照不可用，发送已暂停"
+      ? tr("快照不可用，发送已暂停")
       : can
-        ? "atm-sandbox · 发送会启动真实 Agent"
-        : "只读预览 · 仅草稿";
+        ? tr("atm-sandbox · 发送会启动真实 Agent")
+        : tr("只读预览 · 仅草稿");
     to.disabled = issues.disabled = draft.disabled = busy;
     $("askWhy").disabled = busy || !issues.value;
     $("askProgress").disabled = $("decide").disabled = busy;
     fresh.disabled = busy || !can;
     send.disabled = busy || !can || !draft.value.trim();
     send.title = busy
-      ? "发送中…"
+      ? tr("发送中…")
       : can
-        ? "发送到 Multica"
-        : "预览模式，无法发送";
+        ? tr("发送到 Multica")
+        : tr("预览模式，无法发送");
     send.setAttribute("aria-label", send.title);
     send.setAttribute("aria-busy", String(busy));
   }
@@ -135,9 +136,9 @@ export function conversation({
       if (
         matched &&
         messages.at(-1)?.role === "assistant" &&
-        status.textContent === "已提交，等待 Multica 回复"
+        status.textContent === tr("已提交，等待 Multica 回复")
       )
-        status.textContent = "已收到回复";
+        status.textContent = tr("已收到回复");
       const key = JSON.stringify([active, messages, matched]);
       if (key !== lastLog) {
         const last = messages.at(-1);
@@ -157,7 +158,7 @@ export function conversation({
           }),
         );
         if (!messages.length)
-          log.textContent = active ? "正在等待回复…" : "发送首条消息时创建会话";
+          log.textContent = active ? tr("正在等待回复…") : tr("发送首条消息时创建会话");
         log.scrollTop =
           drawer.active() || panel.classList.contains("history")
             ? log.scrollHeight
@@ -166,7 +167,7 @@ export function conversation({
       if (active) timer = setTimeout(() => history(token), 3000);
     } catch {
       if (token === version)
-        status.textContent = "暂时无法加载对话，请稍后重新打开。";
+        status.textContent = tr("暂时无法加载对话，请稍后重新打开。");
     }
   }
   async function detail() {
@@ -176,23 +177,23 @@ export function conversation({
     box.hidden = !id;
     controls();
     if (!id) return;
-    box.textContent = "发送时会附上所选阻塞任务的编号和标题。";
+    box.textContent = tr("发送时会附上所选阻塞任务的编号和标题。");
     if (!enabled()) return;
     try {
       const result = await request("issue", { issueId: id });
       if (token === version && id === issues.value)
         box.textContent =
-          result.description || "没有任务描述，可以向成员询问。";
+          result.description || tr("没有任务描述，可以向成员询问。");
     } catch {
       if (token === version && id === issues.value)
-        box.textContent = "无法确认最新任务详情，请核对当前阻塞。";
+        box.textContent = tr("无法确认最新任务详情，请核对当前阻塞。");
     }
   }
   function historyMode(show) {
     panel.classList.toggle("history", show);
     $("showHistory").setAttribute("aria-pressed", String(show));
     const historyButton = $("showHistory");
-    historyButton.title = show ? "回到对话" : "对话记录";
+    historyButton.title = show ? tr("回到对话") : tr("对话记录");
     historyButton.setAttribute("aria-label", historyButton.title);
     log.scrollTop = show || drawer.active() ? log.scrollHeight : 0;
   }
@@ -211,7 +212,7 @@ export function conversation({
     const list = selected()?.blocked ?? [];
     issues.replaceChildren(
       ...list.map((i) => new Option(i.identifier + " · " + i.title, i.id)),
-      new Option("不关联任务", ""),
+      new Option(tr("不关联任务"), ""),
     );
     issues.value =
       report?.status === "blocked"
@@ -222,24 +223,24 @@ export function conversation({
     if (issues.selectedIndex < 0) issues.value = "";
     status.textContent =
       saved?.issue && saved.text && !issues.value
-        ? "原阻塞已变化，已取消关联，请核对草稿。"
+        ? tr("原阻塞已变化，已取消关联，请核对草稿。")
         : "";
     lastLog = "";
     log.textContent = !enabled()
       ? issues.value
-        ? "这项任务正在等待决策。可以先拟一条消息，询问卡在哪里。"
-        : "当前为预览模式，可以先写下要讨论的内容。"
+        ? tr("这项任务正在等待决策。可以先拟一条消息，询问卡在哪里。")
+        : tr("当前为预览模式，可以先写下要讨论的内容。")
       : fresh.checked
-        ? "下一条消息将开启新会话。"
-        : "读取会话…";
+        ? tr("下一条消息将开启新会话。")
+        : tr("读取会话…");
     const info = $("reportText");
     info.hidden = !report && !agenda;
-    if (agenda) info.textContent = "会议 · " + agenda;
+    if (agenda) info.textContent = tr("会议 · ") + agenda;
     if (report) {
       const item = report,
         token = version;
       info.textContent =
-        (item.status === "done" ? "已完成" : "待决策") +
+        (item.status === "done" ? tr("已完成") : tr("待决策")) +
         " · " +
         item.identifier +
         " " +
@@ -252,11 +253,11 @@ export function conversation({
               info.textContent +=
                 "\n" +
                 (notes.length
-                  ? "负责人评论\n" + notes.join("\n")
-                  : "未找到负责人评论，可以追问成果。");
+                  ? tr("负责人评论\n") + notes.join("\n")
+                  : tr("未找到负责人评论，可以追问成果。"));
           })
           .catch(() => {
-            if (version === token) info.textContent += "\n无法确认最新产出。";
+            if (version === token) info.textContent += tr("\n无法确认最新产出。");
           });
       }
     }
@@ -296,8 +297,8 @@ export function conversation({
       if (transitioned)
         status.textContent =
           report?.status === "done"
-            ? "已同步 · 任务完成"
-            : "任务信息有变化，请先核对草稿。";
+            ? tr("已同步 · 任务完成")
+            : tr("任务信息有变化，请先核对草稿。");
     } else if (selected() && !drawer.active()) view.focus(selected());
     drawer.update();
     controls();
@@ -318,11 +319,11 @@ export function conversation({
     assign(selected(), draft.value.trim() || report?.title || agenda || "");
   $("followUp").onclick = () =>
     insert(
-      "关于 " +
+      tr("关于 ") +
         report.identifier +
         " " +
         report.title +
-        "，请说明交付物、验证结果和建议的下一步。先只回复。",
+        tr("，请说明交付物、验证结果和建议的下一步。先只回复。"),
     );
   issues.onchange = () => {
     remember();
@@ -339,7 +340,7 @@ export function conversation({
     clearTimeout(timer);
     lastLog = "";
     detail();
-    log.textContent = fresh.checked ? "下一条消息将开启新会话。" : "读取会话…";
+    log.textContent = fresh.checked ? tr("下一条消息将开启新会话。") : tr("读取会话…");
     history(version);
   };
   function insert(text) {
@@ -353,12 +354,12 @@ export function conversation({
     draft.focus();
   }
   $("askProgress").onclick = () =>
-    insert("手头的工作进展如何？有什么需要我帮忙的吗？");
+    insert(tr("手头的工作进展如何？有什么需要我帮忙的吗？"));
   $("askWhy").onclick = () =>
     insert(
-      "请说明当前任务的阻塞原因、已经尝试过的方案，以及需要我做出的决定。先只回复，不修改任务。",
+      tr("请说明当前任务的阻塞原因、已经尝试过的方案，以及需要我做出的决定。先只回复，不修改任务。"),
     );
-  $("decide").onclick = () => insert("我的决定是");
+  $("decide").onclick = () => insert(tr("我的决定是"));
   $("talkClose").onclick = () => panel.close();
   panel.oncancel = (e) => {
     if (drawer.active() && drawer.cancel()) {
@@ -407,11 +408,11 @@ export function conversation({
       draft.value = "";
       fresh.checked = false;
       lastLog = "sent";
-      status.textContent = "已提交，等待 Multica 回复";
+      status.textContent = tr("已提交，等待 Multica 回复");
     } catch {
       if (token === version)
         status.textContent =
-          "未确认送达。请先检查 Multica 会话，再决定是否重发。";
+          tr("未确认送达。请先检查 Multica 会话，再决定是否重发。");
     } finally {
       busy = false;
       sync(live);
@@ -423,7 +424,7 @@ export function conversation({
     brainstorm(id, text) {
       if (!this.open(id, undefined, undefined, true)) return false;
       if (draft.value.trim()) {
-        status.textContent = "已保留原草稿。处理后可回灵感室继续。";
+        status.textContent = tr("已保留原草稿。处理后可回灵感室继续。");
         draft.focus();
         return true;
       }
@@ -462,7 +463,7 @@ export function conversation({
       if (report) voice.say(id, report.status,report);
       if (agenda && !draft.value)
         insert(
-          "关于会议「" + agenda + "」，请简要说明进展、风险和建议。先只回复。",
+          tr("关于会议「") + agenda + tr("」，请简要说明进展、风险和建议。先只回复。"),
         );
       return true;
     },

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 
 // Negative Z face of the indoor café divider. The disk is 17 cm off the mount.
@@ -22,16 +23,16 @@ const inner = 6.35 / 170,
 // Board coordinates are fractions of the scoring radius, positive y down.
 export function dartScore(x, y) {
   const r = Math.hypot(x, y);
-  if (r > 1) return { points: 0, label: "脱靶" };
-  if (r <= inner) return { points: 50, label: "内靶心" };
-  if (r <= bull) return { points: 25, label: "外靶心" };
+  if (r > 1) return { points: 0, label: tr("脱靶") };
+  if (r <= inner) return { points: 50, label: tr("内靶心") };
+  if (r <= bull) return { points: 25, label: tr("外靶心") };
   const n = sectors[(Math.floor(Math.atan2(x, -y) / slice + 0.5) + 20) % 20];
   const multiplier =
     r >= 1 - band ? 2 : r >= triple - band && r <= triple ? 3 : 1;
   return {
     sector: n,
     points: n * multiplier,
-    label: multiplier === 1 ? "单倍" : multiplier === 2 ? "双倍" : "三倍",
+    label: multiplier === 1 ? tr("单倍") : multiplier === 2 ? tr("双倍") : tr("三倍"),
   };
 }
 // Keep the throwing angle fixed for the chosen aim. Power controls speed,

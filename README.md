@@ -36,7 +36,7 @@ npm ci
 npm run demo
 ```
 
-Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. The interface is currently in Simplified Chinese. **Try this first** — press **I** to walk, **G** to pick a destination and **E** to interact. Double-click a teammate in the overview for a close-up.
+Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. The interface follows your browser. Chinese locales use Simplified Chinese, and other locales default to English. Use the language menu next to the Settings title to override this choice. **Try this first** — press **I** to walk, **G** to pick a destination and **E** to interact. Double-click a teammate in the overview for a close-up.
 
 ### A blocker finds you on the beach
 
@@ -68,7 +68,7 @@ Filter the board by load or state. Pick a time slot on the schedule to see upcom
 | --- | --- |
 | ![A smiling teammate at their desk](docs/tour/life-cheer.webp) | ![Yuki in the character studio](docs/tour/studio-yuki.webp) |
 
-Switch between chibi and anime-style VRM models in **Settings → Characters** (系统设置 → 角色). Voice choices follow the agent across both styles. Try greeting two teammates and listen for the difference. [See the animated character gallery](docs/atm/previews/vrm/README.md).
+Switch between chibi and anime-style VRM models in **Settings → Characters** (系统设置 → 角色). Voice choices follow the agent across both styles. Try greeting two teammates and listen for the difference. [See the animated character gallery](docs/tidenest/previews/vrm/README.md).
 
 ### Take five
 
@@ -92,6 +92,12 @@ Pick up the cat, sit on the sofa and press **F** to pet it. Put on a record in t
 The ring keeps its own score. A volleyball opponent can borrow an agent's appearance, too. Games, emotes and visits run locally and never reassign work or change a Multica task.
 
 </details>
+
+### How interactions work
+
+Walk up to someone in either camera view. Hold **E**, point to an action and release. Wave, shake hands or offer encouragement to see each character’s expression and hear their response. Pick someone up and press **R** to set them down. They'll walk back to their spot. By the pool, **F** makes a splash instead.
+
+The same wheel works with animals. Feed or pet a visitor, carry the cat over to a sofa and sit down with **E**. Hold **X** for navigation and system actions. If a real task needs attention, open the message and review the owner before sending a reply. In sandbox chat, only the send button submits your draft.
 
 ## Local time and weather
 
@@ -138,11 +144,11 @@ AZURE_SPEECH_ENDPOINT=
 
 In automatic mode, the local server uses the pack first. With Azure configured it can send missing lines, task titles (up to 80 characters) and excerpts of new agent replies (up to 180 characters) to Azure for synthesis. Charges may apply. Live audio is never saved to the pack. If Azure is unavailable, TideNest tries an installed system voice.
 
-For private work, set `ATM_SPEECH_DISABLED=1` before starting the server to prevent cloud synthesis. To preview how many English clips are missing without contacting Azure, run `npm run voices:azure -- --en --dry-run`.
+For private work, set `TIDENEST_SPEECH_DISABLED=1` before starting the server to prevent cloud synthesis. To preview how many English clips are missing without contacting Azure, run `npm run voices:azure -- --en --dry-run`.
 
 ## Development and credits
 
-Node.js serves ES modules, Three.js and three-vrm locally. Server-sent events update the scene. Run `npm test` for the automated suite. See [contributing](CONTRIBUTING.md) and the [illustrated interaction guide in Chinese](docs/atm/22-roam.md).
+Node.js serves ES modules, Three.js and three-vrm locally. Server-sent events update the scene. Run `npm test` for the automated suite. See [contributing](CONTRIBUTING.md) and the [illustrated interaction guide in Chinese](docs/tidenest/22-roam.md).
 
 Screenshots use fictional workspaces and simulated conversations.
 

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { responseText } from "./voice.js";
 import { actionSound } from "./reaction-audio.js";
 import { actionWheel } from "./action-wheel.js";
@@ -289,7 +290,7 @@ export function socialControls({
                   }
                 : null;
           if (kind === "slam" && !spot) {
-            $("gestureHint").textContent = "附近空间不足，可以试试擂台 PK";
+            $("gestureHint").textContent = tr("附近空间不足，可以试试擂台 PK");
             return;
           }
           stage ??= stuntStage(castPool);
@@ -371,13 +372,13 @@ export function socialControls({
       const message =
         current.agent.name +
         "　" +
-        (t < 1.3 ? "诶？等一下！" : t < 2.18 ? "哇啊——！" : action.line);
+        (t < 1.3 ? tr("诶？等一下！") : t < 2.18 ? tr("哇啊——！") : action.line);
       if (reply.textContent !== message) reply.textContent = message;
     }
     hint.hidden = !current || !chat.hidden || !!action;
     if (!hint.hidden) {
       const label =
-        current.agent.name + " · " + labels[current.motion.phase] + "　E 互动";
+        current.agent.name + " · " + labels[current.motion.phase] + tr("　E 互动");
       if (hint.textContent !== label) hint.textContent = label;
     }
     for (const v of getActors()) {

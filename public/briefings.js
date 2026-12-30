@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n.js";
 import { glyph } from "./coastal-ui.js";
 import { inbox, kinds, messageKey } from "./inbox.js";
 import { bayMonitor } from "./bay-notices.js";
@@ -63,7 +64,7 @@ export function briefings({
     queue.unshift({
       ...item,
       id: "local:demo",
-      identifier: "演示",
+      identifier: tr("演示"),
       status: "blocked",
     });
     visited.delete("local:demo");
@@ -93,9 +94,9 @@ export function briefings({
         $(id).dataset.count = count > 99 ? "99+" : String(count);
         $(id).setAttribute(
           "aria-label",
-          "消息中心" + (count ? " · " + count + " 条未读" : ""),
+          tr("消息中心") + (count ? " · " + count + tr(" 条未读") : ""),
         );
-      } else $(id).textContent = "消息" + (count ? " · " + count : "");
+      } else $(id).textContent = tr("消息") + (count ? " · " + count : "");
       $(id).classList.toggle("hasNews", count > 0);
     }
     if (
@@ -106,7 +107,7 @@ export function briefings({
       toast.hidden = true;
     if (!panel.open) return;
     $("markAll").disabled = !count;
-    $("inboxStatus").textContent = count ? count + " 未读" : "";
+    $("inboxStatus").textContent = count ? count + tr(" 未读") : "";
     $("reportOffline").hidden = available();
     const rows = messages.list(filter);
     if (["all", "unread", "blocked"].includes(filter)) rows.unshift(...demo);
@@ -122,7 +123,7 @@ export function briefings({
     list.replaceChildren();
     if (!rows.length)
       list.textContent =
-        filter === "unread" ? "没有未读消息。" : "暂无相关记录。";
+        filter === "unread" ? tr("没有未读消息。") : tr("暂无相关记录。");
     for (const item of rows) {
       const b = document.createElement("button"),
         badge = document.createElement("b"),
@@ -137,7 +138,7 @@ export function briefings({
       const date = Date.parse(item.at);
       if (Number.isFinite(date)) {
         time.dateTime = new Date(date).toISOString();
-        time.textContent = new Date(date).toLocaleString("zh-CN", {
+        time.textContent = new Date(date).toLocaleString(locale, {
           month: "2-digit",
           day: "2-digit",
           hour: "2-digit",
@@ -152,7 +153,7 @@ export function briefings({
         b.setAttribute(
           "aria-label",
           [
-            "未读",
+            tr("未读"),
             badge.textContent,
             title.textContent,
             meta.textContent,

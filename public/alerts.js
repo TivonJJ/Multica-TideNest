@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { soundOn, saveSound, onAudioGesture } from "./audio-settings.js";
 import { radio, tone } from "./radio.js";
 import { monitor, names, quiet } from "./events.js";
@@ -24,12 +25,12 @@ export function alerts() {
     enabled = false;
     stop();
     button.dataset.sound = "off";
-    toggle.textContent = "开启提示音";
+    toggle.textContent = tr("开启提示音");
     toggle.setAttribute("aria-pressed", "false");
   }
   function showEnabled() {
     button.dataset.sound = "on";
-    toggle.textContent = "关闭提示音";
+    toggle.textContent = tr("关闭提示音");
     toggle.setAttribute("aria-pressed", "true");
   }
   if (enabled) showEnabled();
@@ -42,10 +43,10 @@ export function alerts() {
       audio ??= new AudioContext();
       await audio.resume();
       if (!enabled) return;
-      $("audio-message").textContent = "已启用，切换窗口后仍可接收提示音。";
+      $("audio-message").textContent = tr("已启用，切换窗口后仍可接收提示音。");
     } catch {
       disable();
-      $("audio-message").textContent = "此浏览器无法播放声音，文字提示仍可用。";
+      $("audio-message").textContent = tr("此浏览器无法播放声音，文字提示仍可用。");
     }
   }
   function play(kind) {
@@ -66,7 +67,7 @@ export function alerts() {
     saveSound("chimes", !enabled);
     if (enabled) {
       disable();
-      $("audio-message").textContent = "已静音，文字提示保持开启。";
+      $("audio-message").textContent = tr("已静音，文字提示保持开启。");
     } else await enable();
   };
   window.addEventListener("pagehide", stop);
@@ -81,7 +82,7 @@ export function alerts() {
     $("sample").add(new Option(label, kind));
   }
   $("preview").onclick = async () => {
-    if (!enabled) return ($("audio-message").textContent = "请先开启提示音。");
+    if (!enabled) return ($("audio-message").textContent = tr("请先开启提示音。"));
     play($("sample").value);
   };
   const member = $("audio-member");
@@ -113,8 +114,8 @@ export function alerts() {
               names[kind] +
                 " · " +
                 (batch.length > 1
-                  ? batch.length + " 项"
-                  : (people.get(batch[0].agentId) ?? "未关联成员")),
+                  ? batch.length + tr(" 项")
+                  : (people.get(batch[0].agentId) ?? tr("未关联成员"))),
             ]
           : [];
       })

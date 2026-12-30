@@ -10,6 +10,7 @@ const path = require("node:path");
   });
   try {
     const p = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1366, height: 820 },
       reducedMotion: "reduce",
     });
@@ -28,6 +29,8 @@ const path = require("node:path");
           window.feed = this;
         }
       };
+      // Start muted for the cat, then test re-enabling effects for other pets.
+      localStorage.setItem("atm.sound.effects", "off");
       window.sounds = [];
       HTMLMediaElement.prototype.play = async function () {
         window.sounds.push(this.src.split("/").pop());
@@ -137,7 +140,7 @@ window.fixture = {
         state: i === 3 ? "blocked" : "idle",
         blocked:
           i === 3
-            ? [{ id: "issue3", identifier: "ATM-3", title: "确认宣传海报尺寸" }]
+            ? [{ id: "issue3", identifier: "DEMO-3", title: "确认宣传海报尺寸" }]
             : [],
         work: [],
       }),
@@ -164,7 +167,7 @@ window.fixture = {
               id: "i",
               agentId: "test-3",
               title: "海湾开放日邀请函",
-              identifier: "ATM-1",
+              identifier: "DEMO-1",
               status: "done",
             },
           ],
@@ -347,7 +350,7 @@ window.fixture = {
         cry,
       );
       if (kind === "cat") {
-        assert.deepEqual(await p.evaluate(() => window.sounds), []);
+        assert.equal(await p.evaluate(() => window.sounds.includes("cat.mp3")), false);
         await p.click("#chirp");
         assert.match(await p.innerText("#chirp"), /♥/);
         await p.click("#studioMix");

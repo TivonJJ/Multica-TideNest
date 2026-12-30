@@ -9,7 +9,7 @@ function setup(create) {
     snapshot: {
       sandbox: true,
       agents: [
-        { id: "a", blocked: [{ id: "i", identifier: "ATM-1", title: "交付" }] },
+        { id: "a", blocked: [{ id: "i", identifier: "DEMO-1", title: "交付" }] },
         { id: "b", blocked: [] },
       ],
     },
@@ -133,7 +133,7 @@ test("按成员隔离并复用服务端会话，主动新建才切换，历史�
   assert.equal((await post({ ...send, session: "injected" })).code, 200);
   assert.equal(writes[0].body.agent_id, "a");
   assert.equal(writes[1].path, "chat/sessions/s1/messages");
-  assert.equal(writes[1].body.content, "【阻塞任务 ATM-1】交付\n确认尺寸");
+  assert.equal(writes[1].body.content, "【阻塞任务 DEMO-1】交付\n确认尺寸");
   assert.deepEqual((await post({ op: "history" })).data.messages, [
     { role: "assistant", content: "请查看 [链接]" },
   ]);
@@ -173,7 +173,7 @@ test("仅单独启用的待办服务接受二次确认，限制在沙盒已知�
       workspace_id: "sandbox",
       assignee_id: id,
       assignee_type: "agent",
-      identifier: "ATM-2",
+      identifier: "DEMO-2",
       status,
     };
   });
@@ -186,7 +186,7 @@ test("仅单独启用的待办服务接受二次确认，限制在沙盒已知�
   ])
     assert.ok((await f.post({ ...task, ...patch })).code >= 400);
   assert.equal(received.length, 0);
-  assert.deepEqual((await f.post(task)).data, { identifier: "ATM-2" });
+  assert.deepEqual((await f.post(task)).data, { identifier: "DEMO-2" });
   assert.deepEqual(received, [["a", task.title]]);
   status = "todo";
   assert.equal((await f.post(task)).code, 502);
@@ -298,7 +298,7 @@ test("详情只读核对快照、工作区、状态、负责人，只返回本�
   Object.assign(f.issue, {
     workspace_id: "sandbox",
     title: "验收",
-    identifier: "ATM-1",
+    identifier: "DEMO-1",
     status: "in_review",
   });
   assert.equal((await f.post(request)).code, 502);

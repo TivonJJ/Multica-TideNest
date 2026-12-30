@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // The walking graph ends at pool coping. Activity coordinates are independent
 // of the saved approach so every exit (including a new route) lands on dry ground.
 export const curb = 22.85;
@@ -12,11 +13,11 @@ export const court = {
 };
 export const pier = { x: -21.34, z: -7.24, yaw: Math.PI / 2, pitch: -0.21 };
 export const shells = [
-  { x: -21.26, z: -14.56, name: "珊瑚扇贝", color: 0xfa8467 },
-  { x: -19.62, z: -11.72, name: "奶油海螺", color: 0xffebba },
-  { x: -21.51, z: -9.64, name: "紫罗兰贝", color: 0xb399ff },
-  { x: -17.82, z: -15.9, name: "橘纹贝", color: 0xffa832 },
-  { x: -20.53, z: -4.35, name: "珍珠贝", color: 0xf5c2d5 },
+  { x: -21.26, z: -14.56, name: tr("珊瑚扇贝"), color: 0xfa8467 },
+  { x: -19.62, z: -11.72, name: tr("奶油海螺"), color: 0xffebba },
+  { x: -21.51, z: -9.64, name: tr("紫罗兰贝"), color: 0xb399ff },
+  { x: -17.82, z: -15.9, name: tr("橘纹贝"), color: 0xffa832 },
+  { x: -20.53, z: -4.35, name: tr("珍珠贝"), color: 0xf5c2d5 },
 ];
 export const destinations = {
   pool: { x: 0.5, z: -9.63, yaw: 0.17, pitch: -0.35 },
@@ -46,7 +47,7 @@ export function volleyball(play = () => {}) {
     hit: 0,
     botHit: 0,
     phase: "serve",
-    message: "先到 3 分",
+    message: tr("先到 3 分"),
     rally: 0,
     best: 0,
     smash: false,
@@ -70,11 +71,11 @@ export function volleyball(play = () => {}) {
     match.phase = over ? "over" : "serve";
     match.message = over
       ? won
-        ? "你赢了！"
-        : "陪练获胜"
+        ? tr("你赢了！")
+        : tr("陪练获胜")
       : won
-        ? "得分！"
-        : "没接到球";
+        ? tr("得分！")
+        : tr("没接到球");
     match.rally = 0;
     match.smash = false;
     match.feedback = 0;
@@ -92,7 +93,7 @@ export function volleyball(play = () => {}) {
     if (match.phase === "over") {
       match.you = match.rival = match.best = 0;
       match.phase = "serve";
-      match.message = "新一局";
+      match.message = tr("新一局");
       return;
     }
     if (match.phase !== "serve" && !match.ready()) return;
@@ -183,9 +184,9 @@ export function volleyball(play = () => {}) {
 }
 
 const fish = [
-  { name: "银鲳", color: 0xa2d9e8, length: 22, fight: 0.82 },
-  { name: "小黄鱼", color: 0xffb13c, length: 17, fight: 0.68 },
-  { name: "蓝鳍鲹", color: 0x4a9fcf, length: 35, fight: 1 },
+  { name: tr("银鲳"), color: 0xa2d9e8, length: 22, fight: 0.82 },
+  { name: tr("小黄鱼"), color: 0xffb13c, length: 17, fight: 0.68 },
+  { name: tr("蓝鳍鲹"), color: 0x4a9fcf, length: 35, fight: 1 },
 ];
 export function recreation(play, random = Math.random) {
   let activity = null,
@@ -199,18 +200,18 @@ export function recreation(play, random = Math.random) {
     timeout = 3;
   }
   function target(p) {
-    if (dist(p, shower) < 1.25) return { type: "shower", label: "打开花洒" };
+    if (dist(p, shower) < 1.25) return { type: "shower", label: tr("打开花洒") };
     const pool = nearestPool(p);
-    if (pool) return { type: "pool", pool, label: "下水游泳" };
+    if (pool) return { type: "pool", pool, label: tr("下水游泳") };
     if (
       Math.abs(p.x - court.x) < court.depth + 0.57 &&
       Math.abs(p.z - court.z) < court.half + 0.64
     )
-      return { type: "volley", label: "沙滩排球 · 挑战 AI" };
+      return { type: "volley", label: tr("沙滩排球 · 挑战 AI") };
     const shell = shells.find((s) => !collected.has(s) && dist(s, p) < 1.66);
-    if (shell) return { type: "shell", shell, label: "拾取" + shell.name };
+    if (shell) return { type: "shell", shell, label: tr("拾取") + shell.name };
     if (dist(p, pier) < 2.23)
-      return { type: "fishing", label: "西岸垂钓 · 拿起鱼竿" };
+      return { type: "fishing", label: tr("西岸垂钓 · 拿起鱼竿") };
     return null;
   }
   function choices(p) {
@@ -219,25 +220,25 @@ export function recreation(play, random = Math.random) {
     if (a.type === "fishing")
       return {
         f: {
-          idle: "甩竿",
-          cast: "收线",
-          wait: "收线",
-          bite: "提竿！",
-          fight: "按住收线",
-          land: "放流",
+          idle: tr("甩竿"),
+          cast: tr("收线"),
+          wait: tr("收线"),
+          bite: tr("提竿！"),
+          fight: tr("按住收线"),
+          land: tr("放流"),
         }[a.phase],
-        r: "放回鱼竿",
+        r: tr("放回鱼竿"),
       };
-    if (a.type === "pool") return { f: "加速划水", r: "上岸" };
-    if (a.type === "shower") return { e: "关花洒", r: "结束冲洗" };
+    if (a.type === "pool") return { f: tr("加速划水"), r: tr("上岸") };
+    if (a.type === "shower") return { e: tr("关花洒"), r: tr("结束冲洗") };
     return {
       f:
         a.game.phase === "serve"
-          ? "发球"
+          ? tr("发球")
           : a.game.phase === "over"
-            ? "再来一局"
-            : "击球",
-      r: "退出比赛",
+            ? tr("再来一局")
+            : tr("击球"),
+      r: tr("退出比赛"),
     };
   }
   function stop(p) {
@@ -254,7 +255,7 @@ export function recreation(play, random = Math.random) {
       if (t.type === "shell") {
         collected.add(t.shell);
         note(
-          "拾获 " +
+          tr("拾获 ") +
             t.shell.name +
             " · " +
             collected.size +
@@ -339,8 +340,8 @@ export function recreation(play, random = Math.random) {
       return true;
     } else {
       if (a.phase === "land")
-        note(a.fish.name + " · 已放流　共 " + caught + " 尾");
-      else note("提前收线 · 再试一次");
+        note(a.fish.name + tr(" · 已放流　共 ") + caught + tr(" 尾"));
+      else note(tr("提前收线 · 再试一次"));
       a.phase = "idle";
       a.time = 0;
     }
@@ -380,7 +381,7 @@ export function recreation(play, random = Math.random) {
     if (a.tension >= 1 || a.slack > 2.6) {
       a.phase = "idle";
       note(
-        a.tension >= 1 ? "线断了 · 张力过高时松开 F" : "鱼脱钩了 · 记得收线",
+        a.tension >= 1 ? tr("线断了 · 张力过高时松开 F") : tr("鱼脱钩了 · 记得收线"),
       );
     } else if (a.progress >= 1) {
       caught++;
@@ -433,7 +434,7 @@ export function recreation(play, random = Math.random) {
       if (a.time > a.wait + 2.2) {
         a.phase = "idle";
         a.time = 0;
-        note("鱼游走了 · 可以重新甩竿");
+        note(tr("鱼游走了 · 可以重新甩竿"));
       } else if (a.time >= a.wait) {
         if (a.phase !== "bite") play("swim");
         a.phase = "bite";
@@ -445,13 +446,13 @@ export function recreation(play, random = Math.random) {
     if (timeout > 0) return hint;
     if (!a)
       return p.x < -16
-        ? "贝壳 " +
+        ? tr("贝壳 ") +
             collected.size +
             " / " +
             shells.length +
-            "　钓获 " +
+            tr("　钓获 ") +
             caught +
-            " 尾"
+            tr(" 尾")
         : "";
     if (a.game) {
       const g = a.game;
@@ -459,54 +460,54 @@ export function recreation(play, random = Math.random) {
         g.phase === "return"
           ? g.ready()
             ? g.canSpike()
-              ? "现在击球！空格扣球 / F 接球"
-              : "现在击球！按 F 接球"
+              ? tr("现在击球！空格扣球 / F 接球")
+              : tr("现在击球！按 F 接球")
             : g.feedback
-              ? "错过扣球时机 · 绿圈按 F"
+              ? tr("错过扣球时机 · 绿圈按 F")
               : Math.abs(g.landing - g.player.x) < 0.65
-                ? "站稳接球 · 等待绿圈"
+                ? tr("站稳接球 · 等待绿圈")
                 : g.landing < g.player.x
-                  ? "← A 向左接球"
-                  : "D 向右接球 →"
+                  ? tr("← A 向左接球")
+                  : tr("D 向右接球 →")
           : g.phase === "away"
             ? g.smash
-              ? "精准扣球！快速过网"
-              : "过网 · 留意陪练回球"
+              ? tr("精准扣球！快速过网")
+              : tr("过网 · 留意陪练回球")
             : g.message;
-      if (g.phase === "over") return msg + " · 最长 " + g.best + " 拍";
-      return g.phase === "serve" ? "AI 陪练 · " + msg + " · A / D 移动" : msg;
+      if (g.phase === "over") return msg + tr(" · 最长 ") + g.best + tr(" 拍");
+      return g.phase === "serve" ? tr("AI 陪练 · ") + msg + tr(" · A / D 移动") : msg;
     }
-    if (a.type === "pool") return "WASD 游动 · 松开漂浮";
-    if (a.type === "shower") return "露天冲洗中";
+    if (a.type === "pool") return tr("WASD 游动 · 松开漂浮");
+    if (a.type === "shower") return tr("露天冲洗中");
     if (a.phase === "fight")
       return a.tension >= 0.73
-        ? "张力过高！松开 F"
-        : (a.perfect && a.time < 1 ? "精准提竿！" : "") +
-            (a.pulling ? "收线中" : "按住 F 收线") +
+        ? tr("张力过高！松开 F")
+        : (a.perfect && a.time < 1 ? tr("精准提竿！") : "") +
+            (a.pulling ? tr("收线中") : tr("按住 F 收线")) +
             " · " +
             (a.steer > 0
-              ? "控竿成功"
+              ? tr("控竿成功")
               : a.side > 0
-                ? "← A 向左控竿"
-                : "D 向右控竿 →");
+                ? tr("← A 向左控竿")
+                : tr("D 向右控竿 →"));
     if (a.phase === "land")
       return (
-        "上鱼！" +
+        tr("上鱼！") +
         a.fish.name +
         " · " +
         a.length +
-        " 厘米" +
-        (a.personalBest ? " · 新纪录！" : "")
+        tr(" 厘米") +
+        (a.personalBest ? tr(" · 新纪录！") : "")
       );
     return {
       idle:
-        "钓获 " +
+        tr("钓获 ") +
         caught +
-        " 尾 · " +
-        (record ? "最长 " + record + " cm" : "等浮漂下沉再提竿"),
-      cast: "抛线中",
-      wait: "等待咬钩…",
-      bite: "咬钩了！按 F 提竿",
+        tr(" 尾 · ") +
+        (record ? tr("最长 ") + record + " cm" : tr("等浮漂下沉再提竿")),
+      cast: tr("抛线中"),
+      wait: tr("等待咬钩…"),
+      bite: tr("咬钩了！按 F 提竿"),
     }[a.phase];
   }
   return {

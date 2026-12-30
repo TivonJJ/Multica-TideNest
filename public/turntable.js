@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 
 // Static screen and pickup arm, plus a single rotating LP. No per-frame canvas uploads.
@@ -120,7 +121,7 @@ export function turntable(tv, idle) {
       );
       c.font = "bold 35px system-ui";
       c.fillStyle = "#fff4df";
-      c.fillText("点击换碟   /   M", 606, 508);
+      c.fillText(tr("点击换碟   /   M"), 606, 508);
     });
   }
   play(null);

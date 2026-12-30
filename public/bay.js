@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { recreation } from "./recreation.js";
 // Metres in villa space. The sand meets the foot of the boardwalk at -16.
 export const slope = { x: -5.45, top: -12.72, end: -16, half: 1.65 };
@@ -123,17 +124,17 @@ export function beachVisit(play, plan, actors = () => []) {
         ? table
         : null;
     const transfer = spot !== null && (cup === spot || cup === "hand");
-    const move = transfer ? (cup === "hand" ? "放下咖啡" : "拿起咖啡") : null;
+    const move = transfer ? (cup === "hand" ? tr("放下咖啡") : tr("拿起咖啡")) : null;
     return {
       chair,
       spot,
       primary:
         bed >= 0
-          ? "起身"
+          ? tr("起身")
           : chair >= 0
             ? lounger(list[chair])
-              ? "躺下"
-              : "坐下"
+              ? tr("躺下")
+              : tr("坐下")
             : move,
       secondary: chair >= 0 ? move : null,
       drink: cup === "hand",
@@ -141,10 +142,10 @@ export function beachVisit(play, plan, actors = () => []) {
   }
   function posture() {
     if (bed < 0) return null;
-    if (reclined) return "坐起";
+    if (reclined) return tr("坐起");
     if (!canStretch(selected)) return null;
-    if (lounger(selected) || wide(selected)) return "躺下";
-    return selected.kind === "stool" ? "放松" : "靠躺";
+    if (lounger(selected) || wide(selected)) return tr("躺下");
+    return selected.kind === "stool" ? tr("放松") : tr("靠躺");
   }
   // With both hands full, only a seat can take E. Skip nearby sports,
   // counter transfers and reclining until the animal is put down.
@@ -161,9 +162,9 @@ export function beachVisit(play, plan, actors = () => []) {
   function commands(p) {
     if (visit.pet?.held) {
       return {
-        e: bed >= 0 ? "抱着起身" : actions(p).chair >= 0 ? "抱着坐下" : null,
-        f: "抚摸",
-        r: "放下动物",
+        e: bed >= 0 ? tr("抱着起身") : actions(p).chair >= 0 ? tr("抱着坐下") : null,
+        f: tr("抚摸"),
+        r: tr("放下动物"),
       };
     }
     if (sports.activity) return sports.choices(p);
@@ -172,15 +173,15 @@ export function beachVisit(play, plan, actors = () => []) {
       e:
         (bed < 0 ? sports.choices(p).e : null) ??
         (a.drink && a.chair < 0 ? null : a.primary),
-      f: a.drink ? (sip ? "品尝中…" : "喝一口") : posture(),
+      f: a.drink ? (sip ? tr("品尝中…") : tr("喝一口")) : posture(),
       r:
         a.secondary ??
         (a.drink
           ? a.spot !== null
-            ? "放下咖啡"
-            : "收起咖啡"
+            ? tr("放下咖啡")
+            : tr("收起咖啡")
           : cup === "bag"
-            ? "取出咖啡"
+            ? tr("取出咖啡")
             : null),
     };
   }

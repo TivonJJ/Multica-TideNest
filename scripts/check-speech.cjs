@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
     args: ["--enable-unsafe-swiftshader", "--mute-audio"],
   });
   try {
-    const p = await browser.newPage({ reducedMotion: "reduce" });
+    const p = await browser.newPage({ locale: "zh-CN", reducedMotion: "reduce" });
     p.setDefaultTimeout(18000);
     const origin = "http://127.0.0.1:" + (process.env.PORT || 3050);
     const snap = await (await p.request.get(origin + "/api/office")).json();

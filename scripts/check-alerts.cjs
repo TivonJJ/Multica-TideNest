@@ -7,7 +7,7 @@ async function check() {
     args: ["--mute-audio"],
   });
   try {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ locale: "zh-CN" });
     const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
     const snapshot = await (
       await context.request.get(base + "/api/office")

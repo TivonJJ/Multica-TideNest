@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // Each glyph is drawn in a 24-unit square. Sector zero points up.
 const icons = {
   talk: "M3 4h18v13h-9l-6 4v-4H3ZM7 9h10M7 13h6",
@@ -60,12 +61,12 @@ export function actionWheel(panel, cancel) {
       b.classList.toggle("lit", j === i && !b.disabled);
     });
     const b = buttons[i];
-    choice.textContent = b ? b.textContent : "选择动作";
+    choice.textContent = b ? b.textContent : tr("选择动作");
     hint.textContent = b?.disabled
-      ? "暂不可用"
+      ? tr("暂不可用")
       : held
-        ? "松开 " + keyLabel + " 确认"
-        : "点击选择 · Esc 返回";
+        ? tr("松开 ") + keyLabel + tr(" 确认")
+        : tr("点击选择 · Esc 返回");
   }
   function show(tools, hold, key = "E") {
     keyLabel = key;
@@ -79,19 +80,19 @@ export function actionWheel(panel, cancel) {
           const b = document.createElement("button");
           b.textContent =
             {
-              visit: "找成员",
-              soundButton: "电台",
-              walkBriefs: "消息",
-              walkGather: "开会",
-              leave: "退出漫游",
-              route: "带路",
-              walkMembers: "员工列表",
-              perspective: "切换人称",
-              walkSettings: "设置",
+              visit: tr("找成员"),
+              soundButton: tr("电台"),
+              walkBriefs: tr("消息"),
+              walkGather: tr("开会"),
+              leave: tr("退出漫游"),
+              route: tr("带路"),
+              walkMembers: tr("员工列表"),
+              perspective: tr("切换人称"),
+              walkSettings: tr("设置"),
               walkExpand:
                 target.getAttribute?.("aria-pressed") === "true"
-                  ? "退出全屏"
-                  : "全屏",
+                  ? tr("退出全屏")
+                  : tr("全屏"),
             }[target.id] ?? target.textContent.trim().split(/\s+/)[0];
           b.disabled = target.disabled;
           b.dataset.tool = target.id;

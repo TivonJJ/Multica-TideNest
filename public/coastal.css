@@ -840,3 +840,31 @@ html:not(.home) #viewport.expanded nav {
     padding-right: 3px;
   }
 }
+
+/* Keep the language picker reachable from every settings tab. */
+:is(#mix, #sounds) .languagePicker {
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: end;
+  margin: 0 44px 12px 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  z-index: 1;
+}
+:is(#mix, #sounds) .languagePicker select {
+  width: auto;
+  max-width: 152px;
+  min-width: 0;
+  padding: 6px 22px 6px 10px;
+  font-size: 13px;
+}
+:lang(en) .settingTabs button { padding-inline: 6px; }
+@media (max-width: 480px) {
+  :is(#mix, #sounds) .languagePicker select {
+    max-width: 124px;
+    font-size: 12px;
+  }
+  :is(#mix, #sounds) .languagePicker svg,
+  :lang(en) .settingTabs button svg { display: none; }
+}

@@ -1,3 +1,4 @@
+import { tr, language } from "./i18n.js";
 import { speechText } from "./speech-text.js";
 import { hash, characters } from "./characters.js";
 import { lineFor, speakers, packFile, lines } from "./voice-lines.js";
@@ -95,15 +96,15 @@ export function availableSpeech(files, enabled) {
   const badge = $("speechReady");
   if (badge) {
     const label =
-      (pack.size ? "固定语音 " + pack.size + " 条 · " : "") +
+      (pack.size ? tr("固定语音 ") + pack.size + tr(" 条 · ") : "") +
       (online
-        ? "Azure 已配置，自动模式将任务标题和新回复摘要发送至 Azure 合成。"
-        : "实时合成未启用，动态内容使用本机语音。");
+        ? tr("Azure 已配置，自动模式将任务标题和新回复摘要发送至 Azure 合成。")
+        : tr("实时合成未启用，动态内容使用本机语音。"));
     if (badge.textContent !== label) badge.textContent = label;
   }
 }
 export function responseText(agent, kind) {
-  return delivery(agent, kind, speechLanguage()).text;
+  return delivery(agent, kind, language).text;
 }
 
 // Keep one speaking channel across previews, gestures and conversation.
@@ -193,7 +194,7 @@ export async function speakLine(
       return;
     if (current !== job) return;
     if ($("soundStatus"))
-      $("soundStatus").textContent = "Azure 语音包缺少这句，已切回本机。";
+      $("soundStatus").textContent = tr("Azure 语音包缺少这句，已切回本机。");
   }
   if (mode === "auto" && online && !detail?.demo) {
     const request = { speaker: cue.id, kind, lang: speechLanguage() };
@@ -218,7 +219,7 @@ export async function speakLine(
         const blob = await response.blob();
         if (current !== job) return;
         job.url = URL.createObjectURL(blob);
-        if (await audio(job.url, cue.packRate, "Azure 实时 · " + cue.voice))
+        if (await audio(job.url, cue.packRate, tr("Azure 实时 · ") + cue.voice))
           return;
       }
     } catch {
@@ -227,19 +228,19 @@ export async function speakLine(
     }
     if (current !== job) return;
     if ($("soundStatus"))
-      $("soundStatus").textContent = "实时合成暂不可用，已切回本机。";
+      $("soundStatus").textContent = tr("实时合成暂不可用，已切回本机。");
   }
   async function sample() {
     if (current !== job) return;
-    if (fallback && (await audio(fallback, cue.speed, "内置音效"))) return;
+    if (fallback && (await audio(fallback, cue.speed, tr("内置音效")))) return;
     if (
       dynamic &&
       pack.has(cue.file) &&
       mode !== "system" &&
-      (await audio("/audio/azure/" + cue.file, cue.packRate, "固定提示"))
+      (await audio("/audio/azure/" + cue.file, cue.packRate, tr("固定提示")))
     )
       return;
-    note("暂无可用语音");
+    note(tr("暂无可用语音"));
     finish();
   }
   if (mode === "local" && fallback) return sample();
@@ -262,7 +263,7 @@ export async function speakLine(
     job.line = null;
     void sample();
   };
-  note("本机 · " + (voice.name ?? voice.lang));
+  note(tr("本机 · ") + (voice.name ?? voice.lang));
   try {
     synth.speak(line);
   } catch {
@@ -291,7 +292,7 @@ export function cues(reply, lookup = (id) => ({ id })) {
     const enabled = toggle?.checked !== false;
     if (!enabled) stop();
     button.setAttribute("aria-pressed", String(enabled));
-    button.title = enabled ? "关闭语音" : "开启语音";
+    button.title = enabled ? tr("关闭语音") : tr("开启语音");
     button.setAttribute("aria-label", button.title);
   }
   if (toggle) toggle.onchange = sync;

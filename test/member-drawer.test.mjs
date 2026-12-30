@@ -8,7 +8,7 @@ test("成员执行区按成员展示并发工作、排队、阻塞和待评审�
     work: [
       {
         id: "one",
-        issue: { identifier: "ATM-2", title: "校对" },
+        issue: { identifier: "DEMO-2", title: "校对" },
         status: "running",
         now: "检查字号",
       },
@@ -32,7 +32,7 @@ test("成员执行区按成员展示并发工作、排队、阻塞和待评审�
   assert.deepEqual(
     active.map((row) => row.slice(0, 2)),
     [
-      ["执行中", "ATM-2 · 校对"],
+      ["执行中", "DEMO-2 · 校对"],
       ["排队中", "指派任务"],
       ["阻塞", "等确认"],
       ["待评审", "报告"],

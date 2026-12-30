@@ -11,6 +11,7 @@ const path = require("node:path");
   });
   try {
     const p = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1100, height: 700 },
       reducedMotion: headed || process.env.ANIMATE ? "no-preference" : "reduce",
     });

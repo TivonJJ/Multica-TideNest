@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { animate, figure, shapes } from "./island.js";
 import { reach, resetHands } from "./arm-contact.js";
@@ -91,19 +92,19 @@ export function dartGame({
   });
   const dialog = document.createElement("dialog");
   dialog.id = "darts";
-  dialog.setAttribute("aria-label", "咖啡厅飞镖");
+  dialog.setAttribute("aria-label", tr("咖啡厅飞镖"));
   dialog.innerHTML = `
- <div class="dartField" tabindex="0" aria-label="瞄准飞镖靶，按住左键或空格蓄力，松开投掷"><i></i></div>
+ <div class="dartField" tabindex="0" aria-label="${tr("瞄准飞镖靶，按住左键或空格蓄力，松开投掷")}"><i></i></div>
  <section class="dartScore">
- <div><small>CAFÉ　/　飞镖</small><strong>0</strong></div>
+ <div><small>${tr("CAFÉ　/　飞镖")}</small><strong>0</strong></div>
  <div class="dartRound"></div><div class="dartChips"><b></b><b></b><b></b></div>
  </section>
  <div class="dartBonus"></div>
- <button class="dartClose" aria-label="退出飞镖">×</button>
+ <button class="dartClose" aria-label="${tr("退出飞镖")}">×</button>
  <section class="dartGuide"><output aria-live="polite"></output>
  <div class="dartMeter"><b></b></div>
- <small>移动瞄准 · 按住左键或空格，金区松手</small>
- <button class="dartReplay" hidden>再来一局</button></section>`;
+ <small>${tr("移动瞄准 · 按住左键或空格，金区松手")}</small>
+ <button class="dartReplay" hidden>${tr("再来一局")}</button></section>`;
   const $ = (s) => dialog.querySelector(s);
   const field = $(".dartField"),
     mark = $("i"),
@@ -128,9 +129,9 @@ export function dartGame({
     for (const d of darts) d.visible = false;
     called = goals[Math.floor(count / 3)];
     highlight.rotation.z = (Math.PI * sectors.indexOf(called)) / 10;
-    $(".dartBonus").textContent = "命中 " + called + " 区　+25";
+    $(".dartBonus").textContent = tr("命中 ") + called + tr(" 区　+25");
     $(".dartRound").textContent =
-      "第 " + (1 + Math.floor(count / 3)) + " / 3 轮";
+      tr("第 ") + (1 + Math.floor(count / 3)) + tr(" / 3 轮");
   }
   function phase(name) {
     dialog.dataset.phase = name;
@@ -156,7 +157,7 @@ export function dartGame({
     $("strong").textContent = 0;
     replay.hidden = true;
     mark.hidden = false;
-    message.textContent = "九镖挑战　·　最佳 " + record;
+    message.textContent = tr("九镖挑战　·　最佳 ") + record;
     field.focus({ preventScroll: true });
   }
   function power(now) {
@@ -189,10 +190,10 @@ export function dartGame({
     total += points + bonus;
     $("strong").textContent = total;
     message.textContent = points
-      ? label + "  +" + points + (bonus ? " · 目标奖励 +25" : "")
+      ? label + "  +" + points + (bonus ? tr(" · 目标奖励 +25") : "")
       : shot.power < 0.6
-        ? "偏低 · 稍晚松手"
-        : "脱靶 · 调整准星";
+        ? tr("偏低 · 稍晚松手")
+        : tr("脱靶 · 调整准星");
     play("dart");
     if (count === 9) {
       if (total > record) {
@@ -201,7 +202,7 @@ export function dartGame({
           localStorage.setItem("atm.darts.indoorBest", String(total));
         } catch {}
       }
-      message.textContent += "　 /　本局 " + total + " · 最佳 " + record;
+      message.textContent += tr("　 /　本局 ") + total + tr(" · 最佳 ") + record;
       replay.hidden = false;
     }
   }

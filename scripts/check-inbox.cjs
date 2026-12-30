@@ -10,6 +10,7 @@ const path = require("node:path");
   });
   try {
     const p = await browser.newPage({
+      locale: "zh-CN",
       viewport: { width: 1366, height: 820 },
       reducedMotion: "reduce",
     });
@@ -65,7 +66,7 @@ const path = require("node:path");
     const issue = {
       id: "i",
       agentId: "p8",
-      identifier: "ATM-37",
+      identifier: "DEMO-37",
       title: "海滨步道验收",
       updatedAt: at(6),
     };
@@ -100,7 +101,7 @@ const path = require("node:path");
                 status: "in_review",
                 agentId: "p1",
                 title: "活动邀请函校对",
-                identifier: "ATM-40",
+                identifier: "DEMO-40",
                 updatedAt: at(4),
               },
             ]
@@ -148,7 +149,7 @@ const path = require("node:path");
     assert.equal(await p.isDisabled(".taskActions button"), true);
     await feed(10, "done");
     await p.click(".taskActions button");
-    assert.match(await p.inputValue("#draftMessage"), /ATM-37/);
+    assert.match(await p.inputValue("#draftMessage"), /DEMO-37/);
     assert.equal(await p.inputValue("#blockers"), "");
     await p.click("#talkClose");
     await p.setViewportSize({ width: 390, height: 844 });

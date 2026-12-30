@@ -1,9 +1,10 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { reach } from "./arm-contact.js";
 import { ground, relative } from "./bay.js";
 import { shapes } from "./island.js";
 
-const names = { cat: "橘猫", dog: "小狗", lizard: "蜥蜴" };
+const names = { cat: tr("橘猫"), dog: tr("小狗"), lizard: tr("蜥蜴") };
 const hint = () => document.getElementById("animalHint");
 export function petVisit(scene, plan, camera, play) {
   let animals,
@@ -77,14 +78,14 @@ export function petVisit(scene, plan, camera, play) {
       names[kind] +
       " · " +
       (action === "feed"
-        ? "好吃！ ♥"
+        ? tr("好吃！ ♥")
         : action === "pet"
-          ? "好舒服 ♥"
+          ? tr("好舒服 ♥")
           : held
             ? pet.userData.lap
-              ? "趴在腿上　长按 E 互动"
-              : "抱着走　长按 E 互动"
-            : "互动　E");
+              ? tr("趴在腿上　长按 E 互动")
+              : tr("抱着走　长按 E 互动")
+            : tr("互动　E"));
     if (button.textContent !== label) button.textContent = label;
     if (!pet) return;
     if (held && !pet.userData.lap) {
@@ -183,9 +184,9 @@ export function petVisit(scene, plan, camera, play) {
     return {
       name: names[pet.userData.animal],
       buttons: [
-        button("pet", "抚摸"),
-        held ? button("drop", "放下") : button("lift", "抱起"),
-        button("feed", "喂食"),
+        button("pet", tr("抚摸")),
+        held ? button("drop", tr("放下")) : button("lift", tr("抱起")),
+        button("feed", tr("喂食")),
       ],
     };
   }

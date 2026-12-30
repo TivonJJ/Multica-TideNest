@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { preferenceKey } from "./workspace.js";
 export function hash(text) {
   let n = 2166136261;
@@ -11,7 +12,7 @@ export function hash(text) {
 // but speech preferences belong to the agent, never to a model or a seat.
 export const characters = {
   rui: {
-    name: "澜",
+    name: tr("澜"),
     gender: "female",
     style: look(
       "heart",
@@ -26,7 +27,7 @@ export const characters = {
     ),
   },
   mei: {
-    name: "莓",
+    name: tr("莓"),
     gender: "female",
     style: look(
       "peach",
@@ -41,7 +42,7 @@ export const characters = {
     ),
   },
   lan: {
-    name: "岚",
+    name: tr("岚"),
     gender: "male",
     style: look(
       "heart",
@@ -56,7 +57,7 @@ export const characters = {
     ),
   },
   cha: {
-    name: "茶",
+    name: tr("茶"),
     gender: "female",
     style: look(
       "peach",
@@ -71,7 +72,7 @@ export const characters = {
     ),
   },
   yuki: {
-    name: "雪",
+    name: tr("雪"),
     gender: "female",
     style: look(
       "heart",
@@ -86,7 +87,7 @@ export const characters = {
     ),
   },
   aki: {
-    name: "秋",
+    name: tr("秋"),
     gender: "female",
     style: look(
       "oval",
@@ -101,7 +102,7 @@ export const characters = {
     ),
   },
   jin: {
-    name: "瑾",
+    name: tr("瑾"),
     gender: "female",
     style: look(
       "oval",
@@ -116,7 +117,7 @@ export const characters = {
     ),
   },
   heng: {
-    name: "珩",
+    name: tr("珩"),
     gender: "male",
     style: look(
       "oval",

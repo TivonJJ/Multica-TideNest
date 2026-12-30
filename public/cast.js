@@ -1,8 +1,9 @@
+import { tr } from "./i18n.js";
 import { characters, characterProfile, hash } from "./characters.js";
 // Version 1. Keep palette order stable so established members keep their looks.
 export const founders = [
   [
-    "乔 · 产品",
+    tr("乔 · 产品"),
     "part",
     "shirt",
     "glasses",
@@ -13,7 +14,7 @@ export const founders = [
     0x169d94,
   ],
   [
-    "澄 · 设计",
+    tr("澄 · 设计"),
     "bob",
     "pinafore",
     "beret",
@@ -24,7 +25,7 @@ export const founders = [
     0xffaa23,
   ],
   [
-    "林 · 开发",
+    tr("林 · 开发"),
     "wave",
     "hoodie",
     "phones",
@@ -35,7 +36,7 @@ export const founders = [
     0x4ecabb,
   ],
   [
-    "夏 · 测试",
+    tr("夏 · 测试"),
     "twins",
     "pinafore",
     "bows",
@@ -46,7 +47,7 @@ export const founders = [
     0xffdf94,
   ],
   [
-    "宁 · 评审",
+    tr("宁 · 评审"),
     "bob",
     "blazer",
     "glasses",
@@ -57,7 +58,7 @@ export const founders = [
     0xe3a550,
   ],
   [
-    "周 · 运维",
+    tr("周 · 运维"),
     "curl",
     "jacket",
     "headset",
@@ -77,34 +78,34 @@ const portraitFaces = [
   ["peach", "crescent"],
 ];
 export const labels = {
-  long: "长直发",
-  clip: "蝴蝶发夹",
-  headband: "白色发带",
-  fox: "狐耳花簪",
-  peach: "团子脸",
-  heart: "心形脸",
-  oval: "鹅蛋脸",
-  soft: "浅笑",
-  grin: "开怀",
-  crescent: "月牙笑",
-  part: "侧分",
-  bob: "短波波",
-  wave: "蓬松短发",
-  twins: "双马尾",
-  curl: "卷发",
-  bun: "丸子头",
-  shirt: "衬衫",
-  pinafore: "背带装",
-  hoodie: "连帽衫",
-  blazer: "西装",
-  jacket: "工装",
-  glasses: "圆框眼镜",
-  beret: "贝雷帽",
-  straw: "遮阳草帽",
-  phones: "耳机",
-  bows: "发带",
-  headset: "耳麦",
-  studs: "耳钉",
+  long: tr("长直发"),
+  clip: tr("蝴蝶发夹"),
+  headband: tr("白色发带"),
+  fox: tr("狐耳花簪"),
+  peach: tr("团子脸"),
+  heart: tr("心形脸"),
+  oval: tr("鹅蛋脸"),
+  soft: tr("浅笑"),
+  grin: tr("开怀"),
+  crescent: tr("月牙笑"),
+  part: tr("侧分"),
+  bob: tr("短波波"),
+  wave: tr("蓬松短发"),
+  twins: tr("双马尾"),
+  curl: tr("卷发"),
+  bun: tr("丸子头"),
+  shirt: tr("衬衫"),
+  pinafore: tr("背带装"),
+  hoodie: tr("连帽衫"),
+  blazer: tr("西装"),
+  jacket: tr("工装"),
+  glasses: tr("圆框眼镜"),
+  beret: tr("贝雷帽"),
+  straw: tr("遮阳草帽"),
+  phones: tr("耳机"),
+  bows: tr("发带"),
+  headset: tr("耳麦"),
+  studs: tr("耳钉"),
 };
 
 export function appearance({ id, portrait }) {
@@ -162,7 +163,7 @@ export const wardrobe = {
   pants: [0x415577, 0x4f836e, 0x9a7964, 0x443744, 0x657385],
   accent: [0xffbe45, 0x38b9ab, 0xfe7350, 0xffead9, 0xba93e3],
 };
-labels.none = "无配饰";
+labels.none = tr("无配饰");
 const slots = Object.keys(wardrobe);
 export const choices = {
   face: ["peach", "heart", "oval"],
@@ -204,7 +205,7 @@ export function validStyle(style) {
 export const visitorProfile = {
   characterId: "lan",
   id: "local:visitor",
-  name: "我 · 漫游形象",
+  name: tr("我 · 漫游形象"),
   work: [],
   blocked: [],
 };

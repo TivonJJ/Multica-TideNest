@@ -328,7 +328,7 @@ export function conversationService(workspace, api, read, create) {
       if (!sid || data.fresh === true) {
         const created = await api("chat/sessions", {
           agent_id: id,
-          title: "ATM · 海滨办公室",
+          title: "TideNest · 海滨办公室",
         });
         if (
           created.workspace_id !== workspace ||

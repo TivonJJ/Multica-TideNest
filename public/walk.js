@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { dartLine } from "./darts.js";
 import { curb, destinations } from "./recreation.js";
 import { slope, eastSlope, lounges, approach } from "./bay.js";
@@ -55,16 +56,16 @@ export function streetView(camera, visitor) {
   return visitor ? visitor.z >= 12 : camera.z >= 12 && camera.y <= 5;
 }
 export function room({ x, z }) {
-  if (x < -15.7 && z > -19) return "西岸礁滩";
-  if (z >= curb - 3.6) return "椰林大道";
-  if (z > 9.2) return "花园长廊";
-  if (x > 4 && x < 7.5 && z < -10 && z >= slope.top) return "露天淋浴";
-  if (z <= slope.end) return "潮汐湾沙滩";
-  if (z < slope.top) return "海滨步道";
-  if (z < -8.35) return "海景露台";
-  if (x > 8) return z < 0 ? "会议室" : "灵感室";
-  if (x < -8) return z < 0 ? "咖啡吧" : "休息室";
-  return z > 5.3 ? "别墅入口" : "办公区";
+  if (x < -15.7 && z > -19) return tr("西岸礁滩");
+  if (z >= curb - 3.6) return tr("椰林大道");
+  if (z > 9.2) return tr("花园长廊");
+  if (x > 4 && x < 7.5 && z < -10 && z >= slope.top) return tr("露天淋浴");
+  if (z <= slope.end) return tr("潮汐湾沙滩");
+  if (z < slope.top) return tr("海滨步道");
+  if (z < -8.35) return tr("海景露台");
+  if (x > 8) return z < 0 ? tr("会议室") : tr("灵感室");
+  if (x < -8) return z < 0 ? tr("咖啡吧") : tr("休息室");
+  return z > 5.3 ? tr("别墅入口") : tr("办公区");
 }
 // Expand the obstacles by the visitor's half-width. The same clearance
 // applies to manual walking, jumping and every segment of a planned route.

@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { activity } from "./motion.js";
 import { seatPosition } from "./walk.js";
 
@@ -43,15 +44,15 @@ export const breaks = [
   place("sea", "sea", 2.32, -9.13, 0, -0.69, 1.05, true),
 ];
 export const labels = {
-  report: "当面汇报",
-  desk: "工位",
-  meeting: "开会",
-  coffee: "喝咖啡",
-  sofa: "休息",
-  sea: "看海",
-  walk: "行走",
-  rise: "起身",
-  sit: "入座",
+  report: tr("当面汇报"),
+  desk: tr("工位"),
+  meeting: tr("开会"),
+  coffee: tr("喝咖啡"),
+  sofa: tr("休息"),
+  sea: tr("看海"),
+  walk: tr("行走"),
+  rise: tr("起身"),
+  sit: tr("入座"),
 };
 const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 export function faceAngle(a, b) {

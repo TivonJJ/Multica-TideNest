@@ -3351,7 +3351,7 @@ body:has(#darts[open]) :is(.coastalHeader, #viewport > :not(canvas)) {
   color: #467069;
   font-size: 12px;
 }
-#memberList [data-state="阻塞"] small {
+#memberList :is([data-state="阻塞"], [data-state="Blocked"]) small {
   color: #b0481a;
 }
 #memberList i {
@@ -3392,3 +3392,5 @@ body:has(#darts[open]) :is(.coastalHeader, #viewport > :not(canvas)) {
     width: min(9.75vw, 37px);
   }
 }
+
+html:lang(en) #transcript .user::before { content: "Me  "; }

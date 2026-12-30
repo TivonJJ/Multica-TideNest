@@ -1,13 +1,14 @@
+import { tr } from "./i18n.js";
 import * as T from "three";
 import { streetView } from "./walk.js";
 import { nameDisplay } from "./name-display.js";
 
 const cries = {
-  cat: "喵呜～",
-  dog: "汪汪！",
-  lizard: "咔嗒、咔嗒",
-  gull: "啾——",
-  coach: "再来一局吧！",
+  cat: tr("喵呜～"),
+  dog: tr("汪汪！"),
+  lizard: tr("咔嗒、咔嗒"),
+  gull: tr("啾——"),
+  coach: tr("再来一局吧！"),
 };
 export function pickObject(camera, point, roots) {
   const ray = new T.Raycaster();
@@ -275,7 +276,7 @@ export function villaPicking({
       cry = target;
       clearTimeout(timer);
       bubble.textContent =
-        cries[kind] + (["cat", "dog"].includes(kind) ? " · 喂食" : "");
+        cries[kind] + (["cat", "dog"].includes(kind) ? tr(" · 喂食") : "");
       if (kind !== "coach") walk.effect(kind);
       timer = setTimeout(() => {
         cry = null;

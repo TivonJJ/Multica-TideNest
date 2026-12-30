@@ -10,6 +10,7 @@ const path = require("node:path");
   });
   try {
     const context = await browser.newContext({
+      locale: "zh-CN",
       viewport: { width: 1440, height: 900 },
       reducedMotion: "reduce",
     });

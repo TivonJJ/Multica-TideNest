@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 import { models } from "./cast-profiles.js";
 import { characters } from "./characters.js";
 import { icon } from "./coastal-ui.js";
@@ -57,7 +58,7 @@ export function fitting({ change, apply, invalidate, reduce }) {
     icon(
       "pausePose",
       paused ? "play" : "pause",
-      paused ? "播放动作" : "暂停动作",
+      paused ? tr("播放动作") : tr("暂停动作"),
     );
     $("pausePose").setAttribute("aria-pressed", paused);
     invalidate();
@@ -84,7 +85,7 @@ export function fitting({ change, apply, invalidate, reduce }) {
     b.onclick = () => say(Number(b.dataset.cue));
   function sync(active, vrm, locked, visitor) {
     const trial = !!selected;
-    $("styleLabel").textContent = vrm ? "成人 · 二次元" : "Q 版";
+    $("styleLabel").textContent = vrm ? tr("成人 · 二次元") : tr("Q 版");
     $("dress").setAttribute("aria-pressed", !trial);
     $("fitting").setAttribute("aria-pressed", trial);
     $("fittingRoom").hidden = !trial;
@@ -101,15 +102,15 @@ export function fitting({ change, apply, invalidate, reduce }) {
     $("sampleName").textContent = profile.name + " · " + profile.role;
     $("outfit").textContent = vrm
       ? profile.outfit
-      : "Q 版 · " + profile.name + "的默认装扮";
+      : tr("Q 版 · ") + profile.name + tr("的默认装扮");
     $("applyLook").disabled = locked || !active || visitor;
     $("applyLook").textContent =
-      active && !visitor ? "应用给 " + active.name : "应用给成员";
+      active && !visitor ? tr("应用给 ") + active.name : tr("应用给成员");
     $("applyHint").textContent = locked
-      ? "请先在成员造型中保存当前装扮。"
+      ? tr("请先在成员造型中保存当前装扮。")
       : !active || visitor
-        ? "请在成员造型中先选择一位员工。"
-        : "试穿不会改变绑定。应用后保留已有的 Q 版自定义装扮。";
+        ? tr("请在成员造型中先选择一位员工。")
+        : tr("试穿不会改变绑定。应用后保留已有的 Q 版自定义装扮。");
   }
   function enter(next) {
     if (next === "house") selected = null;

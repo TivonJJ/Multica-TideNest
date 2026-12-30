@@ -1,3 +1,4 @@
+import { tr } from "./i18n.js";
 // Separate player intent from the browser's actual lock. A menu temporarily
 // borrows the pointer. A browser Escape or explicit unlock revokes that intent.
 export function lookLock(canvas, active, blocked, stop) {
@@ -20,13 +21,13 @@ export function lookLock(canvas, active, blocked, stop) {
     pending = false;
     wanted = false;
     if (!active()) return;
-    hint.textContent = "鼠标未锁定 · 按 L 接管或拖动环视";
-    if (!canvas.requestPointerLock) return flash("请按住鼠标拖动环视");
+    hint.textContent = tr("鼠标未锁定 · 按 L 接管或拖动环视");
+    if (!canvas.requestPointerLock) return flash(tr("请按住鼠标拖动环视"));
     restore.hidden = false;
     flash(
       error?.name === "NotAllowedError"
-        ? "浏览器暂未允许接管 · 稍后按 L 重试"
-        : "可拖动环视 · 点击恢复或按 L",
+        ? tr("浏览器暂未允许接管 · 稍后按 L 重试")
+        : tr("可拖动环视 · 点击恢复或按 L"),
     );
   }
   function suspend(manual = false) {
@@ -74,8 +75,8 @@ export function lookLock(canvas, active, blocked, stop) {
       observedLock = true;
       pending = false;
       if (!active() || !wanted || blocked()) return suspend();
-      hint.textContent = "移动鼠标环视 · Esc / L 释放鼠标";
-      flash("E 互动　X 系统　Tab 释放鼠标");
+      hint.textContent = tr("移动鼠标环视 · Esc / L 释放鼠标");
+      flash(tr("E 互动　X 系统　Tab 释放鼠标"));
     } else {
       // Rapid open/close can deliver two identical unlock notifications.
       // Only a transition out of a confirmed lock counts as browser Escape.
@@ -88,9 +89,9 @@ export function lookLock(canvas, active, blocked, stop) {
         stop();
       }
       tip.hidden = true;
-      hint.textContent = "按 L 锁定鼠标 · 拖动环视";
+      hint.textContent = tr("按 L 锁定鼠标 · 拖动环视");
       if (borrowed && wanted) resume();
-      else if (!blocked()) flash("L 恢复环视 · I 退出漫游");
+      else if (!blocked()) flash(tr("L 恢复环视 · I 退出漫游"));
     }
   });
   // Covers keyboard, click, nested panels and programmatic dismissal.
