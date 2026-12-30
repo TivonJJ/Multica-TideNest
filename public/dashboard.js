@@ -145,7 +145,8 @@ function cards(items) {
 }
 function bars(bins, agenda) {
   const max = Math.max(1, ...bins.map((h) => h.rows.length));
-  return `<div class="bars">${bins
+  const empty = bins.every((h) => !h.rows.length);
+  return `<div class="bars">${empty ? '<span class="chartEmpty">' + glyph(agenda ? "clock" : "meeting") + (agenda ? "未来 24 小时暂无触发" : "近 12 小时暂无执行结果") + "</span>" : ""}${bins
     .map(({ start, rows, failed = 0 }, i) => {
       const time = date(new Date(start).toISOString());
       const label = agenda
@@ -180,7 +181,7 @@ function agendaSummary() {
     `<div class="panels agenda">
  <section><h2>触发分布<small>未来 24 小时 · 每 3 小时</small></h2>${bars(bins, true)}
  <small>按每项日程的下次触发统计 · ${date(data.updatedAt)} 起</small></section>
- <section><h2>即将执行<small>未来 24 小时</small></h2><div class="queue">${upcoming.map((r) => `<div><time>${date(r.nextRunAt)}</time>${link(r)}<span>${esc(name(r))}</span></div>`).join("") || "暂无即将触发的日程"}</div></section></div>`
+ <section><h2>即将执行<small>未来 24 小时</small></h2><div class="queue">${upcoming.map((r) => `<div><time>${date(r.nextRunAt)}</time>${link(r)}<span>${esc(name(r))}</span></div>`).join("") || '<span class="chartEmpty">' + glyph("calendar") + "暂无即将触发的日程</span>"}</div></section></div>`
   );
 }
 function summary() {
@@ -427,6 +428,11 @@ function render(route = false, events = []) {
     scene = v === "3d",
     agenda = v === "agenda",
     q = params();
+  $("connection").textContent =
+    (data.demo ? "演示" : data.sandbox ? "沙盒" : "团队") +
+    " · " +
+    data.agents.length +
+    " 人";
   $("scope").textContent =
     (data.demo ? "演示" : data.sandbox ? "atm-sandbox · 实时" : "当前工作区") +
     " · 只读" +
@@ -494,6 +500,7 @@ document.addEventListener("click", (e) => {
   if (b.dataset.tab) {
     reset();
     navigate(b.dataset.tab);
+    if (b.closest(".homeLinks")) window.scrollTo(0, 0);
     if (tab() !== "3d") render(true);
   } else if (b.dataset.key) {
     backFocus = b.dataset.key;
@@ -549,6 +556,10 @@ function sync() {
   $("sync").classList.toggle(
     "offline",
     !online || data?.stale || age > data?.pollSeconds * 2,
+  );
+  $("connection").classList.toggle(
+    "offline",
+    $("sync").classList.contains("offline"),
   );
   $("sync").textContent =
     (!online

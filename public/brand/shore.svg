@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 1024" fill="none">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#70c9d4"/><stop offset=".34" stop-color="#c7eee4"/><stop offset=".36" stop-color="#8dd9d0"/><stop offset=".68" stop-color="#9ce1ce"/><stop offset="1" stop-color="#ffe5bd" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="light" x2=".3" y2="1"><stop stop-color="#fff6bf"/><stop offset="1" stop-color="#ffd39f"/></linearGradient>
+  <path id="cloud" fill="#fffdf1" d="M0 40Q0 24 30 24C34 -3 90 -16 106 22Q152 14 157 42Q71 48 0 40"/>
+  <g id="palm" fill="#328f86">
+   <path d="M0 31Q38 -9 131 4L98 12 90 9 94 14 30 36Z"/>
+   <path d="M0 33Q50 2 130 53L95 51 82 42 86 51 24 43Z"/>
+   <path d="M0 30Q66 28 88 110L53 79 51 67 48 73 8 45Z"/>
+   <path d="M0 30Q41 55 16 133L6 106 10 84 3 92 -2 48Z"/>
+  </g>
+ </defs>
+ <rect width="1600" height="1024" fill="url(#sky)"/>
+ <circle cx="1288" cy="118" r="106" fill="#ffecc3" opacity=".26"/><circle cx="1288" cy="118" r="80" fill="url(#light)"/>
+ <g opacity=".48"><use xlink:href="#cloud" x="247" y="124"/><use xlink:href="#cloud" transform="translate(900 42) scale(1.3)"/><use xlink:href="#cloud" x="1325" y="102"/><use xlink:href="#cloud" x="10" y="245"/></g>
+ <path d="M0 366Q100 249 207 318T420 364M1600 364Q1523 238 1401 319T1130 364" fill="#79c4ae"/>
+ <g stroke="#fffde9" stroke-width="5" stroke-linecap="round" opacity=".65"><path d="M0 370H1600M11 435h59m19 0h15m1380 39h102M43 577h88m1412 5h90M0 620h61"/><path d="M1083 85q16 0 22 11 9-18 26-16m-343 8q14-1 20 8 5-12 22-12"/></g>
+ <g opacity=".5"><use xlink:href="#palm" transform="translate(-27 8) scale(1.75)"/><use xlink:href="#palm" transform="translate(1628 18) scale(-1.56 1.6)"/></g>
+ <path d="M0 770C370 634 519 899 875 789S1400 687 1600 756" stroke="#fffdf2" stroke-width="10" opacity=".7"/>
+</svg>

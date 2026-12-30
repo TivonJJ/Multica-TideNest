@@ -6,7 +6,7 @@ const pearl = 0xfffaf2,
   gold = 0xecbb73,
   ice = 0xc3d2f1,
   sole = 0xa57558,
-  skin = 0xffcfb4;
+  skin = 0xffdfd3;
 const tau = 2 * Math.PI;
 
 // Sections in millimetres from the ground to the cut edge of the ankle.

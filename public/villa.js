@@ -25,7 +25,15 @@ import { socialControls } from "./social.js";
 import { sunHat } from "./visitor-body.js";
 import { walkControls } from "./walk-controls.js";
 import { coast, seated } from "./coast.js";
-import { figure, animate, lightStatus, signal } from "./island.js";
+import { fitting, samples } from "./fitting.js";
+import {
+  figure,
+  animate,
+  lightStatus,
+  signal,
+  deskFurniture,
+  shapes,
+} from "./island.js";
 import {
   visitorProfile,
   currentStyle,
@@ -44,6 +52,7 @@ const host = $("viewport");
 const homeView = document.documentElement.classList.contains("home");
 const panel = $("officePanel");
 if (homeView) panel.popover = "auto";
+else $("seatGroups").after($("villaTools"));
 document
   .querySelector(homeView ? ".studioLink" : "#studioLink")
   .setAttribute("aria-current", "page");
@@ -102,6 +111,10 @@ function syncFullscreen() {
   $("expand").setAttribute("aria-pressed", String(on));
   icon("expand", on ? "shrink" : "expand", on ? "退出全屏 · Esc" : "界面全屏");
   host.classList.toggle("expanded", on || host.classList.contains("walking"));
+  if (!homeView) {
+    if (on) host.append($("villaTools"));
+    else $("seatGroups").after($("villaTools"));
+  }
 }
 document.addEventListener("fullscreenchange", syncFullscreen);
 async function toggleFullscreen() {
@@ -205,7 +218,31 @@ let agents = [],
   busy = false;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let invalidate = true;
-const solo = () => mode === "one" || mode === "face";
+const room = homeView
+  ? null
+  : fitting({
+      change: view,
+      apply(id) {
+        if (!active || busy || dirty || active === visitorProfile) return;
+        const saved = bindCharacters.assign(active, id);
+        draft = { ...currentStyle(active) };
+        $("dress").click();
+        controls();
+        if (!saved) $("identityHint").textContent = "角色仅本页有效";
+      },
+      invalidate: () => (invalidate = true),
+      reduce,
+    });
+if (room) {
+  mode = room.mode;
+  yaw = mode === "one" ? -0.26 : 0;
+  icon("resetPose", "reset", "重置镜头");
+  $("resetPose").onclick = () => {
+    yaw = 0;
+    size();
+  };
+}
+const solo = () => !["team", "house"].includes(mode);
 const roster = () => [...agents, ...examples];
 const inVilla = () => mode === "house" || walk.active;
 const life = routines(plan);
@@ -463,7 +500,10 @@ function refreshCast() {
 characterMode.addEventListener("change", refreshCast);
 bindPreferences();
 // A review link previews this tab only. User selections still persist.
-if (new URLSearchParams(location.search).get("characters") === "vrm") {
+if (
+  homeView &&
+  new URLSearchParams(location.search).get("characters") === "vrm"
+) {
   characterMode.value = "vrm";
   characterMode.addEventListener(
     "change",
@@ -484,7 +524,7 @@ const picking = villaPicking({
   camera,
   canvas,
   walk,
-  actors: () => actors,
+  actors: () => (room?.sample ? [] : actors),
   inVilla,
   solo,
   talk: (id, side) => reports.speak(id, undefined, side),
@@ -505,10 +545,16 @@ function size() {
   }
   const aspect = w / h;
   const span = Math.max(0.25, aspect);
+  const fit = Math.max(1, 1 + (620 - h) / 950);
   camera.fov = walk.active ? 68 : 34;
   camera.far =
     mode === "house" && !walk.active ? Math.max(150, 67 / span + 70) : 150;
+  camera.clearViewOffset();
   camera.aspect = aspect;
+  if (!inVilla()) {
+    const offset = Math.min(62, h * 0.14);
+    camera.setViewOffset(w, h, 0, -offset, w, h);
+  }
   camera.updateProjectionMatrix();
   orbit.enabled = mode === "house" && !walk.active;
   if (walk.active) {
@@ -527,20 +573,24 @@ function size() {
     orbit.update();
     scene.fog.near = distance + 6;
     scene.fog.far = distance + 55;
-  } else if (mode === "face") {
+  } else if (mode === "desk") {
+    const d = Math.max(4.56 * fit, 3.85 / span);
+    camera.position.set(d * 0.76, 1.05 + d * 0.29, d * 0.65);
+    camera.lookAt(0, 1.03, 0.31);
+  } else if (mode === "face" || mode === "talk") {
     const d = alternative
-      ? Math.max(1.32, 1.19 / span)
-      : Math.max(2.51, 2.45 / span);
+      ? Math.max(1.42 * fit, 1.08 / span)
+      : Math.max(2.54 * fit, 2.27 / span);
     camera.position.set(0, 1.68, d);
     camera.lookAt(0, 1.59, 0);
   } else {
     const distance = solo()
       ? alternative
-        ? Math.max(4.03, 2.59 / span)
-        : Math.max(5.25, 2.84 / span)
-      : Math.max(5.6, 11.92 / span);
+        ? Math.max(4.36 * fit, 2.59 / span)
+        : Math.max(5.31 * fit, 2.84 / span)
+      : Math.max(5.6, (room?.sample ? 15.35 : 11.92) / span);
     camera.position.set(0, 1.12 + distance * 0.029, distance);
-    camera.lookAt(0, 1.01, 0);
+    camera.lookAt(0, alternative ? 0.94 : 1.01, 0);
     scene.fog.near = distance + 2;
     scene.fog.far = distance + 52;
   }
@@ -577,8 +627,13 @@ function rebuild() {
   house.visible = inVilla();
   skies.enter(inVilla());
   house.getObjectByName("canopy").visible = walk.active && !walk.inspecting;
-  const all = roster();
-  const limit = inVilla() ? Math.min(Number(capacity.value), villaCapacity) : 6;
+  const preview = !inVilla() && room?.sample;
+  const all = preview ? samples : roster();
+  const limit = preview
+    ? all.length
+    : inVilla()
+      ? Math.min(Number(capacity.value), villaCapacity)
+      : 6;
   const start = Math.max(0, Math.floor(all.indexOf(active) / limit) * limit);
   const groups = $("seatGroups");
   groups.replaceChildren();
@@ -596,8 +651,8 @@ function rebuild() {
   }
   const group =
     !walk.active && solo()
-      ? active
-        ? [active]
+      ? preview || active
+        ? [preview || active]
         : []
       : all.slice(start, start + limit);
   if (inVilla()) {
@@ -608,7 +663,11 @@ function rebuild() {
     renderBoard();
   }
   for (const [i, a] of group.entries()) {
-    const style = a === active ? draft : currentStyle(a);
+    const style = preview
+      ? defaultStyle(a)
+      : a === active
+        ? draft
+        : currentStyle(a);
     let v;
     if (inVilla()) {
       const old = previousActors[i];
@@ -627,11 +686,18 @@ function rebuild() {
       root.position.set((i - (group.length - 1) / 2) * 1.127, 0, 0);
       people.add(root);
       v = figure(root, a.id, style, true);
-      accessories(v, style);
+      if (mode === "desk") {
+        Object.assign(
+          v,
+          deskFurniture(root, { id: a.id, side: 1, x: 0, z: 0 }),
+        );
+        shapes.soft(v.root, 0xf2c487, 0, 0.68, -0.67, 1.49, 0.12, 0.99);
+        shapes.soft(v.root, 0xe8b884, 0, 0.32, -0.72, 1.1, 0.65, 0.66);
+      } else if (mode !== "talk") accessories(v, style);
       if (a === visitorProfile) sunHat(v, style);
       v.motion = {
-        stand: 1,
-        phase: "pose",
+        stand: mode === "desk" ? 0 : 1,
+        phase: mode === "desk" ? "desk" : "pose",
         yaw: Math.PI + yaw,
         x: 0,
         z: 0,
@@ -644,8 +710,12 @@ function rebuild() {
     actors.push(v);
   }
   $("title").textContent = solo()
-    ? (active?.name ?? "暂无成员")
-    : (mode === "team" ? "团队合影" : "海滨别墅 · " + group.length + " 人") +
+    ? (preview?.name ?? active?.name ?? "暂无成员")
+    : (mode === "team"
+        ? preview
+          ? "角色合影"
+          : "团队合影"
+        : "海滨别墅 · " + group.length + " 人") +
       (all.length > limit
         ? "　" + (start / limit + 1) + " / " + Math.ceil(all.length / limit)
         : "");
@@ -654,28 +724,42 @@ function rebuild() {
       ? all.length > limit
         ? "单击看详情 · 双击面对面 · 选人换组"
         : "单击看详情 · 双击面对面 · 双击空白复位"
-      : "按住拖动旋转 · 双击复位";
+      : mode === "talk"
+        ? "移动鼠标引导视线"
+        : "按住拖动旋转 · 双击复位";
   refreshCast();
   host.dataset.count = String(actors.length);
   host.dataset.view = walk.active ? "walk" : mode;
   invalidate = true;
 }
 function view(next) {
+  room?.enter(next);
   mode = next;
   yaw = next === "one" ? -0.26 : 0;
-  for (const b of document.querySelectorAll("[data-view]"))
+  for (const b of host.querySelectorAll("nav button[data-view]"))
     b.setAttribute("aria-pressed", b.dataset.view === mode);
   size();
   rebuild();
 }
-for (const b of document.querySelectorAll("[data-view]"))
+for (const b of host.querySelectorAll("nav button[data-view]")) {
+  b.setAttribute("aria-pressed", b.dataset.view === mode);
   b.onclick = () => view(b.dataset.view);
+}
 canvas.onpointerdown = (e) => {
-  if (inVilla()) return;
+  if (inVilla() || mode === "talk") return;
   drag = e.clientX;
   canvas.setPointerCapture(e.pointerId);
 };
+canvas.onpointerleave = () => {
+  if (room) {
+    room.aim.x = room.aim.y = 0;
+  }
+};
 canvas.onpointermove = (e) => {
+  if (mode === "talk" && !inVilla()) {
+    room.aim.x = (e.offsetX * 2) / host.clientWidth - 1;
+    room.aim.y = (e.offsetY * 2) / host.clientHeight - 1;
+  }
   if (drag === undefined) return;
   yaw += (e.clientX - drag) * 0.012;
   drag = e.clientX;
@@ -690,10 +774,13 @@ canvas.ondblclick = () => {
 };
 let last = 0,
   lastShadow = 0;
+const focusPoint = new T.Vector3();
 renderer.setAnimationLoop((ms) => {
+  const previewing = !inVilla() && !closeUp.active;
+  const still = previewing ? room.paused : reduce.matches;
   if (
     document.hidden ||
-    (!invalidate && ((reduce.matches && !walk.moving) || ms - last < 32))
+    (!invalidate && ((still && !walk.moving) || ms - last < 32))
   )
     return;
   const dt = Math.min(0.12, (ms - last) / 1000);
@@ -732,11 +819,15 @@ renderer.setAnimationLoop((ms) => {
   }
   last = ms;
   invalidate = false;
+  const time = previewing ? room.frame(dt) : still ? 1 : ms / 1000;
   for (const v of actors) {
-    if (!inVilla()) v.motion.yaw = Math.PI + yaw;
-    animate(v, reduce.matches ? 1 : ms / 1000, reduce.matches ? 0 : 1 / 30);
+    if (!inVilla()) {
+      v.motion.yaw = Math.PI + yaw;
+      if (mode === "desk") v.root.rotation.y = v.motion.yaw;
+    }
+    animate(v, time, still ? 0 : 1 / 30);
     if (inVilla()) v.body.position.y += ground(v.motion.z, v.motion.x);
-    else if (!v.cast) pose(v);
+    else if (!v.cast && mode !== "desk" && mode !== "talk") pose(v);
   }
   if (inVilla() && !closeUp.active) {
     social.update(walk.canGreet, dt);
@@ -744,8 +835,14 @@ renderer.setAnimationLoop((ms) => {
   }
   // Sample the shared rig only after gestures and facial cues have settled.
   for (const v of actors) {
-    if (!closeUp.active || v.agent.id !== closeUp.memberId)
-      v.cast?.pose(reduce.matches ? 1 : ms / 1000);
+    if (previewing && mode === "talk") room.rehearse(v);
+    else if (!closeUp.active || v.agent.id !== closeUp.memberId)
+      v.cast?.pose(time);
+    if (previewing && (mode === "talk" || mode === "face")) {
+      (v.cast?.head ?? v.head).getWorldPosition(focusPoint);
+      camera.position.y = focusPoint.y + 0.07;
+      camera.lookAt(0, focusPoint.y + (v.cast?.key === "yuki" ? 0.045 : 0), 0);
+    }
     v.alignHand?.();
     v.alignHand = undefined;
   }
@@ -825,34 +922,36 @@ founders.forEach(([name], portrait) => {
   );
 });
 function syncIdentity() {
-  const visible = !homeView && !!active;
+  room?.sync(
+    active,
+    characterMode.value === "vrm",
+    busy || dirty,
+    active === visitorProfile,
+  );
+  const visible = !homeView && !room.sample && !!active;
   $("identity").hidden = !visible;
-  $("editor").hidden = !visible || (characterMode.value === "vrm" && !dirty);
+  $("editor").hidden = !visible || characterMode.value === "vrm";
   if (!visible) return;
-  $("studioMode").value = characterMode.value;
-  $("studioMode").disabled = busy || dirty;
   $("characterPreset").disabled = busy || dirty || active === visitorProfile;
   $("characterPreset").value = active.characterId;
   $("toneRow").hidden = active === visitorProfile || active.trial;
   $("memberTone").value = voiceProfile(active.id).tone;
   $("identityHint").textContent =
-    active === visitorProfile
-      ? "漫游主角为岚。Q 版可单独搭配服装。"
-      : active.trial
-        ? "模拟成员 · 仅本页有效"
-        : dirty
-          ? "保存或重置当前装扮后再换角色。"
-          : "角色和语气自动保存在本机。Q 版优先使用已保存的装扮。";
+    dirty && characterMode.value === "vrm"
+      ? "Q 版装扮尚未保存，请在系统设置切回 Q 版继续编辑。"
+      : active === visitorProfile
+        ? "漫游主角为岚。Q 版可单独搭配服装。"
+        : active.trial
+          ? "模拟成员 · 仅本页有效"
+          : dirty
+            ? "保存或重置当前装扮后再换角色。"
+            : "角色和语气自动保存在本机。Q 版优先使用已保存的装扮。";
 }
 for (const [id, c] of Object.entries(characters)) {
   $("characterPreset").add(
     new Option(c.name + " · " + (c.gender === "female" ? "女" : "男"), id),
   );
 }
-$("studioMode").onchange = () => {
-  characterMode.value = $("studioMode").value;
-  characterMode.dispatchEvent(new Event("change"));
-};
 $("characterPreset").onchange = () => {
   if (!active || active === visitorProfile || busy || dirty) return;
   const saved = bindCharacters.assign(active, $("characterPreset").value);
@@ -1046,6 +1145,8 @@ const events = new EventSource("/api/events");
 events.onerror = () => {
   connected = false;
   $("loadScene").textContent = "连接中断，正在重试…";
+  // Samples do not depend on the workspace stream.
+  if (initial && room?.sample && !actors.length) rebuild();
   talk.sync(false);
   reports.list();
   $("teamPing").hidden = true;
@@ -1111,4 +1212,4 @@ events.onmessage = (e) => {
   if (locate && member) talk.open(member.id, undefined, undefined, true);
   if (locate && !member) $("tip").textContent = "未找到该成员，已回到当前分组";
 };
-if (homeView) size();
+size();

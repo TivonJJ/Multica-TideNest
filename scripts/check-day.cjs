@@ -68,7 +68,8 @@ const path = require("node:path");
         });
     };
     const vrm = process.env.CHARACTERS === "vrm";
-    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
+    if (vrm) await p.addInitScript(() => localStorage.setItem("atm.coast.characters", "vrm"));
+    await p.goto(url + "/villa.html");
     await p.waitForFunction(() => window.feed?.onmessage);
     const agents = ["乔", "小夏", "周", "桃子", "禾", "黎", "朵"].map(
       (name, i) => ({

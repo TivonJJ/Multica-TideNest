@@ -9,10 +9,11 @@ const path = require("node:path");
     args: ["--mute-audio"],
   });
   try {
-    const p = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       reducedMotion: "reduce",
     });
+    const p = await context.newPage();
     const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
     const errors = [],
@@ -254,13 +255,31 @@ const path = require("node:path");
       "q",
     );
     // Explicit changes follow the member across both renderers and reloads.
-    await p.goto(url + "/villa.html?characters=vrm");
+    await p.goto(url + "/villa.html");
+    await p.waitForSelector("#viewport[data-characters=q]");
+    assert.equal(await p.locator("#studioMode").count(), 0);
+    assert.ok(await p.isHidden("#villaTools"));
+    // A settings change on the agenda must reach open tabs and new visits.
+    const dashboard = await context.newPage();
+    await dashboard.goto(url + "/dashboard.html#v=work");
+    await dashboard.click(".mast [data-tab=agenda]");
+    await dashboard.click("#audio-settings");
+    await dashboard.click("button[data-section=characters]");
+    await dashboard.selectOption("#characterMode", "vrm");
+    await dashboard.keyboard.press("Escape");
     await p.waitForSelector("#viewport[data-characters=vrm]");
+    await dashboard.close();
     const selected = await p.inputValue("#members");
-    await p.selectOption("#characterPreset", "yuki");
+    const previous = await p.inputValue("#characterPreset");
+    await p.click("#fitting");
+    await p.click("[data-id=yuki]");
+    assert.equal(await p.inputValue("#characterPreset"), previous);
+    assert.ok(await p.isHidden("#villaTools"));
+    await p.click("#applyLook");
+    assert.equal(await p.inputValue("#characterPreset"), "yuki");
     await p.selectOption("#memberTone", "calm");
     await shot("studio-yuki");
-    await p.selectOption("#studioMode", "q");
+    await mode("q");
     await p.waitForSelector("#viewport[data-characters=q]");
     assert.equal((await p.evaluate(() => window.identities()))[0][1], "yuki");
     await p.reload();
@@ -270,7 +289,7 @@ const path = require("node:path");
     assert.equal(await p.inputValue("#characterPreset"), "yuki");
     await p.selectOption("#characterPreset", "jin");
     assert.equal(await p.inputValue("#memberTone"), "calm");
-    await p.selectOption("#studioMode", "vrm");
+    await mode("vrm");
     await p.waitForSelector("#viewport[data-characters=vrm]");
     assert.equal((await p.evaluate(() => window.memberStyles()))[0][1], "瑾");
     await shot("studio-jin");

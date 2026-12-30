@@ -23,7 +23,8 @@ const path = require("node:path");
     const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
     const vrm = process.env.CHARACTERS === "vrm";
-    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
+    if (vrm) await p.addInitScript(() => localStorage.setItem("atm.coast.characters", "vrm"));
+    await p.goto(url + "/villa.html");
     if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     const wait = (view) =>
       p.waitForSelector('#viewport[data-view="' + view + '"]');

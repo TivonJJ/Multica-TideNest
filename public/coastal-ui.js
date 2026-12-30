@@ -1,5 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const paths = {
+  house: '<path d="M2 11 12 3l10 8M5 9v11h5v-6h4v6h5V9"/>',
+  board:
+    '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9v6m4-6v3m4-3v5"/>',
+  shirt: '<path d="m8 3-6 3 2 6 3-1v10h10V11l3 1 2-6-6-3a4 4 0 0 1-8 0Z"/>',
+  reset: '<path d="M3 4v6h6M3 10a9 9 0 1 1 2.3 8"/>',
+  play: '<path d="M7 4v16l13-8z"/>',
   route:
     '<circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-2.8 6.2-6.2 2.8 2.8-6.2z"/>',
   wheel:
@@ -79,9 +85,15 @@ function preferences() {
       el.value = value;
       el.dispatchEvent(new Event(el.options ? "change" : "input"));
     }
-    try {
-      apply(localStorage.getItem(key));
-    } catch {}
+    const restore = () => {
+      try {
+        apply(localStorage.getItem(key));
+      } catch {}
+    };
+    restore();
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) restore();
+    });
     el.addEventListener(el.options ? "change" : "input", () => {
       try {
         localStorage.setItem(key, el.value);
@@ -94,6 +106,11 @@ function preferences() {
 }
 
 export function settings(villa) {
+  const links = document.querySelectorAll(".homeLinks :is(a,button)");
+  const symbolsByPage = ["house", "board", "calendar", "shirt"];
+  links.forEach((link, i) =>
+    link.insertAdjacentHTML("afterbegin", glyph(symbolsByPage[i])),
+  );
   const dialog = $(villa ? "mix" : "sounds"),
     form = dialog.querySelector("form");
   const button = villa ? "settingsButton" : "audio-settings";
@@ -123,7 +140,7 @@ export function settings(villa) {
     </select></label>
     <p id="characterStatus" role="status"></p>
     <p>八位角色各有 Q 版和二次元造型，按成员固定在本机。漫游、对话和新通知跟随画风。Q 版自定义装扮会保留。</p>
-    <a href="/cast.html?view=team">去试衣间看合影 ↗</a>
+    <a href="/villa.html?view=team&amp;try=rui">在形象工作室看合影 ↗</a>
   </fieldset>`;
   content.append(sky, characters, audio, radio);
   form.append(tabs, content);

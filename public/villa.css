@@ -2662,20 +2662,378 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
 #ideaForm .primary {
   margin-bottom: 0;
 }
-.cast-preview {
+
+/* Dressing room and crew controls */
+html.home main,
+html:not(.home) main {
+  height: 100dvh;
+}
+html:not(.home) main {
+  grid-template-columns: minmax(0, 1fr) clamp(344px, 30vw, 412px);
+  background: linear-gradient(
+    160deg,
+    #a3d9d2,
+    #d2e5d4 43%,
+    #f8e0be 80%,
+    #f3c99f
+  );
+}
+html:not(.home) #viewport {
+  background: transparent;
+}
+#viewport nav,
+#studioTabs {
+  background: var(--glass-sea);
+  border: 1px solid #dbfff960;
+  box-shadow: var(--float-shadow);
+  border-radius: 20px;
+  gap: 3px;
+  padding: 5px 6px 7px;
+  backdrop-filter: blur(14px);
+}
+#viewport nav {
+  top: var(--hud-clear);
+  z-index: 3;
+}
+#viewport nav button,
+#studioTabs button {
+  background: none;
+  color: #fff9e7;
+  padding: 8px 15px;
+  border-radius: 14px;
+  font-weight: 650;
+}
+#viewport nav button:hover,
+#studioTabs button:hover {
+  background: #ffffff21;
+}
+#viewport nav button[aria-pressed="true"],
+#studioTabs button[aria-pressed="true"] {
+  color: white;
+  background: var(--lagoon);
+  box-shadow: var(--on-shadow);
+}
+#viewport .caption {
+  top: auto;
+  bottom: 22px;
+  left: 20px;
+  max-width: calc(100% - 148px);
+  background: var(--glass-sea);
+  box-shadow: var(--float-shadow);
+  color: #fff7db;
+  border: 1px solid #fff5d76b;
+  border-radius: 18px;
+  padding: 9px 16px;
+}
+#viewport .caption small {
   display: block;
-  margin: 12px 0;
-  background: #194a45;
+}
+#poseTools {
+  display: flex;
+  gap: 7px;
+}
+#poseTools .gameIcon {
+  height: 33px;
+  width: 35px;
   border-radius: 12px;
-  color: #fff1cb;
-  padding: 10px;
-  font-size: 13px;
-  text-align: center;
-  text-decoration: none;
 }
-.cast-preview:hover {
-  background: #0b7065;
+#poseTools svg {
+  width: 18px;
+  height: 18px;
 }
-.home .cast-preview {
+#viewport[data-view="house"] + aside #poseTools {
   display: none;
+}
+#officePanel:not([popover]),
+.home #officePanel {
+  background: linear-gradient(160deg, #fffdf3, #fff8e7 67%, #ffefd1);
+  border: 2px solid #fffcf0;
+  border-radius: 25px;
+  box-shadow: var(--card-shadow);
+  padding: 19px;
+  color: #194843;
+}
+#officePanel:not([popover]) {
+  min-width: 0;
+  margin: var(--hud-clear) 18px 19px 0;
+  overscroll-behavior: contain;
+}
+.home #officePanel {
+  top: var(--hud-clear);
+  right: 83px;
+  max-height: calc(100dvh - var(--hud-clear) - 12px);
+}
+#studioHead,
+#studioTabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+#studioHead h1 {
+  font-size: 19px;
+  margin: 0;
+  letter-spacing: 1px;
+}
+#styleLabel {
+  font-weight: 700;
+  font-size: 12px;
+  color: #166d62;
+  background: #d9efe2;
+  box-shadow: inset 0 2px 3px #155e5920;
+  border-radius: 16px;
+  padding: 5px 11px;
+}
+#studioTabs button {
+  flex: 1;
+  padding: 7px;
+}
+#officePanel select {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2325635b' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E")
+      right 10px center no-repeat,
+    #fffdf3;
+  border: 1px solid #d8d8b9;
+  padding: 9px 31px 9px 12px;
+  border-radius: 13px;
+  appearance: none;
+  box-shadow:
+    inset 0 2px 4px #76581b1b,
+    0 1px 0 white;
+  text-overflow: ellipsis;
+  color: #254f49;
+  font-weight: 550;
+}
+#officePanel button:not(.swatch, .gameIcon):not(#studioTabs button) {
+  border-radius: 13px;
+  font-weight: 650;
+  background: var(--shell);
+  box-shadow: var(--key-shadow);
+  color: #275951;
+  border: 1px solid #f6e2b7;
+}
+#officePanel button:is(:hover, :focus-visible):not(:disabled) {
+  filter: brightness(1.04);
+}
+#officePanel
+  :is(button[aria-pressed="true"], #save, #applyLook, #contact):not(
+    .swatch,
+    .gameIcon
+  ):not(#studioTabs button) {
+  color: white;
+  background: var(--lagoon);
+  box-shadow: var(--on-shadow);
+  border-color: #68d7ba;
+}
+#officePanel .row {
+  gap: 9px;
+}
+#officePanel #trial {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 13px 0 0;
+}
+#officePanel #trial button {
+  flex: auto;
+  padding: 6px 10px;
+}
+#officePanel #identity:not([hidden]),
+#officePanel #profile,
+#lines:not([hidden]) {
+  padding: 13px;
+  border-radius: 17px;
+  background: #e6f1e5;
+  border: 1px solid #c8dfce;
+  box-shadow: inset 0 2px 4px #2353470e;
+}
+#officePanel #identity:not([hidden]) {
+  margin: 15px 0 0;
+}
+#officePanel #identity .row label {
+  min-width: 4em;
+}
+#contactTools label {
+  font-size: 13px;
+}
+#officePanel #showNames {
+  margin: 0 4px 0 0;
+}
+#officePanel fieldset {
+  margin-top: 17px;
+}
+#officePanel legend {
+  font-size: 13px;
+  letter-spacing: 0.6px;
+  padding-bottom: 9px;
+}
+#officePanel fieldset div {
+  gap: 8px;
+}
+#officePanel fieldset button {
+  padding: 6px 10px;
+}
+#officePanel .swatch {
+  width: 26px;
+  height: 26px;
+  box-shadow:
+    inset 0 2px 4px #27160430,
+    0 1px #fff;
+}
+#officePanel footer {
+  bottom: -19px;
+  padding: 12px 0 16px;
+  background: #fff5df;
+  box-shadow: 0 -9px 12px #fff5dfe8;
+  border-color: #e9d6ad;
+}
+#officePanel.trying :is(#memberRow, #trial, #contactTools, #seatGroups) {
+  display: none;
+}
+#officePanel h2 {
+  font-size: 16px;
+  margin: 0 0 10px;
+}
+#cast {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+#cast button {
+  padding: 10px 0;
+}
+#cast button:before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--tone);
+  margin-right: 5px;
+  box-shadow:
+    0 0 0 1px #23463540,
+    inset 0 2px 2px #fff7;
+}
+#profile,
+#applyLook,
+#lines {
+  margin-block: 15px;
+}
+#officePanel #profile h2 {
+  margin-bottom: 4px;
+}
+#officePanel p {
+  margin: 0;
+  font-size: 14px;
+}
+#applyLook {
+  width: 100%;
+  margin-top: 0;
+  overflow-wrap: anywhere;
+}
+#lines div {
+  display: flex;
+  gap: 9px;
+  margin: 13px 0;
+}
+#lines button {
+  flex: 1;
+  font-size: 13px;
+}
+@media (max-width: 1000px) {
+  #viewport nav button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 760px) {
+  html:not(.home) main {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(264px, 53dvh) minmax(0, 1fr);
+  }
+  html:not(.home) #viewport:not(.conversing, .inSession, .expanded) {
+    height: 100%;
+    position: relative;
+    z-index: 1;
+  }
+  #officePanel:not([popover]) {
+    margin: 0 8px 10px;
+    padding: 14px;
+    overflow: auto;
+  }
+  #viewport nav {
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 12px);
+    padding: 4px 5px 6px;
+    border-radius: 15px;
+  }
+  #viewport nav button {
+    font-size: 12px;
+    padding: 6px min(2.35vw, 13px);
+    border-radius: 11px;
+  }
+  #viewport .caption {
+    left: 10px;
+    bottom: 12px;
+    padding: 6px 11px;
+    border-radius: 13px;
+  }
+  #viewport .caption small {
+    display: none;
+  }
+  #poseTools .gameIcon {
+    width: 31px;
+    height: 30px;
+  }
+  #officePanel #studioHead {
+    gap: 5px;
+  }
+  #studioHead,
+  #studioTabs {
+    margin-bottom: 10px;
+  }
+  #studioHead h1 {
+    font-size: 17px;
+  }
+  #officePanel footer {
+    bottom: -14px;
+  }
+  .home #officePanel {
+    right: 10px;
+  }
+}
+@media (max-width: 760px) and (max-height: 530px) {
+  html:not(.home) main {
+    grid-template-rows: 100%;
+    grid-template-columns: 55% 45%;
+  }
+  #officePanel:not([popover]) {
+    margin-top: var(--hud-clear);
+  }
+  #viewport nav button {
+    padding: 5px;
+  }
+  #viewport .caption {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  html:not(.home)
+    #viewport:not([data-view="house"], [data-view="team"], .conversing, .walking, .inSession)
+    > canvas {
+    mask-image: linear-gradient(90deg, black 92%, transparent);
+  }
+}
+@media (max-width: 760px) {
+  #viewport .caption {
+    max-width: calc(100% - 24px);
+  }
+}
+@media (max-width: 360px) {
+  #studioHead h1 {
+    font-size: 15px;
+  }
+  #styleLabel {
+    padding-inline: 6px;
+  }
 }

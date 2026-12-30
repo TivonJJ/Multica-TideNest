@@ -324,16 +324,23 @@ export function refineFace(vrm, id) {
   });
   for (const m of vrm.materials) {
     if (!m.isMToonMaterial || m.isOutline) continue;
+    const porcelain =
+      p === faces.yuki && m.name.endsWith("_SKIN")
+        ? "col=mix(col,vec3(1.,.89,.902),.29*smoothstep(.18,.64,col.r));"
+        : "";
     const detail = m.name.includes("EyeIris")
       ? eyes(p)
       : m.name.includes("Face_00_SKIN")
         ? skin(p)
         : null;
-    if (!detail) continue;
+    if (!detail && !porcelain) continue;
     const end = "gl_FragColor = vec4( col, diffuseColor.a );";
     const at = m.fragmentShader.lastIndexOf(end);
     if (at >= 0)
       m.fragmentShader =
-        m.fragmentShader.slice(0, at) + detail + m.fragmentShader.slice(at);
+        m.fragmentShader.slice(0, at) +
+        porcelain +
+        (detail ?? "") +
+        m.fragmentShader.slice(at);
   }
 }

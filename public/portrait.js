@@ -22,8 +22,13 @@ export function photoStudio() {
         "varying vec3 point; void main(){point=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       fragmentShader: `varying vec3 point; void main(){
  float glow=exp(-.014*point.x*point.x-.053*(point.y-1.)*(point.y-1.));
- vec3 color=mix(vec3(.91,.724,.595),vec3(1.,.899,.789),glow);
- color-=vec3(.03,.057,.065)*exp(-.6*point.z*point.z);
+ float sky=smoothstep(.02,3.4,point.y);
+ vec3 color=mix(vec3(.945,.815,.668),vec3(.57,.805,.795),sky);
+ color=mix(color,vec3(1.,.966,.885),.68*pow(glow,3.));
+ color-=vec3(.036,.052,.065)*exp(-.6*point.z*point.z);
+ float rim=length(point.xz);
+ color+=vec3(.05,.053,.031)*(1.-smoothstep(.003,.014,abs(rim-1.29)));
+ color+=vec3(.042,.036,.019)*(1.-smoothstep(.006,.018,abs(rim-1.24)));
  gl_FragColor=vec4(color,1.);}`,
     }),
   );

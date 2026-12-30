@@ -123,7 +123,8 @@ window.fixture = {
       });
     });
     const vrm = process.env.CHARACTERS === "vrm";
-    await p.goto(url + "/villa.html" + (vrm ? "?characters=vrm" : ""));
+    if (vrm) await p.addInitScript(() => localStorage.setItem("atm.coast.characters", "vrm"));
+    await p.goto(url + "/villa.html");
     await p.waitForFunction(() => window.feed?.onmessage);
     const agents = ["乔", "澄", "林", "夏", "宁", "周", "悠", "安", "苏"].map(
       (name, i) => ({

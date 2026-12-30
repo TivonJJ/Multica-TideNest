@@ -50,10 +50,12 @@
     <main>
       <section id="viewport">
         <nav aria-label="视角">
-          <button data-view="face">特写</button
-          ><button data-view="one" aria-pressed="true">单人</button
-          ><button data-view="team">团队合影</button
-          ><button data-view="house">海滨别墅</button>
+          <button data-view="one" aria-pressed="true">全身</button>
+          <button data-view="face">特写</button>
+          <button data-view="desk">工位</button>
+          <button data-view="talk">对话</button>
+          <button data-view="team">合影</button>
+          <button data-view="house">别墅</button>
         </nav>
         <div id="villaTools" role="group" aria-label="场景操作">
           <button id="sceneSettings" aria-haspopup="dialog"></button>
@@ -197,7 +199,39 @@
         </div>
       </section>
       <aside id="officePanel" aria-label="成员与工位">
-        <div class="row">
+        <div id="studioHead">
+          <h1>形象工作室</h1>
+          <span id="styleLabel"></span>
+          <div id="poseTools">
+            <button id="resetPose"></button>
+            <button id="pausePose" aria-pressed="false"></button>
+          </div>
+        </div>
+        <div id="studioTabs" role="group" aria-label="工作室">
+          <button id="dress" aria-pressed="true">成员造型</button>
+          <button id="fitting" aria-pressed="false">试衣间</button>
+        </div>
+        <section id="fittingRoom" hidden>
+          <h2>试穿角色</h2>
+          <div id="cast"></div>
+          <div id="profile">
+            <h2 id="sampleName"></h2>
+            <p id="outfit"></p>
+          </div>
+          <button id="applyLook">应用给当前成员</button>
+          <small id="applyHint"></small>
+        </section>
+        <section id="lines" hidden>
+          <h2>对话演练</h2>
+          <p id="demoLine" aria-live="polite"></p>
+          <div>
+            <button data-cue="0">问候</button>
+            <button data-cue="1">进度</button>
+            <button data-cue="2">鼓励</button>
+          </div>
+          <small>本地演练，不会发送消息。</small>
+        </section>
+        <div class="row" id="memberRow">
           <label for="members">成员</label
           ><select id="members"></select>
         </div>
@@ -221,15 +255,7 @@
           <button id="add">＋ 试增成员</button
           ><button id="clear" hidden>移除模拟成员</button>
         </div>
-        <a href="/cast.html" class="cast-preview">海滨试衣间 · 3D 角色样板 ↗</a>
         <section id="identity" hidden>
-          <div class="row">
-            <label for="studioMode">画风</label>
-            <select id="studioMode">
-              <option value="q">Q 版</option>
-              <option value="vrm">成人比例 · 二次元</option>
-            </select>
-          </div>
           <div class="row">
             <label for="characterPreset">角色</label>
             <select id="characterPreset"></select>

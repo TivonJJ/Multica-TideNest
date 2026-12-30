@@ -442,7 +442,34 @@ function jewels(vrm) {
   waist.add(assemble());
 }
 
+// The two ear surfaces share the first 273 vertices of the pinned hair mesh.
+// Rotate around each root, tapering displacement into the hairline. The inner
+// and outer material must always use the same weights on each actor.
+function earShapes(mesh) {
+  const geometry = mesh.geometry;
+  const pos = geometry.attributes.position;
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = [-1, 1].map((side) => {
+    const delta = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
+    for (let i = 0; i < 273; i++) {
+      const x = pos.getX(i) * side,
+        y = pos.getY(i);
+      if (x <= 0) continue;
+      const angle = 0.31 * T.MathUtils.smoothstep(y, 1.554, 1.653);
+      const u = x - 0.073,
+        v = y - 1.567;
+      const c = Math.cos(angle) - 1,
+        s = Math.sin(angle);
+      delta.setXYZ(i, side * (u * c + v * s), v * c - u * s, 0.46 * v * s);
+    }
+    return delta;
+  });
+  mesh.updateMorphTargets();
+  return mesh.morphTargetInfluences;
+}
+
 export function snow(vrm) {
+  const ears = [];
   const seen = new Set();
   vrm.scene.traverse((o) => {
     if (!o.isSkinnedMesh) return;
@@ -477,6 +504,7 @@ export function snow(vrm) {
         pos.setXYZ(i, x * (1 + 0.066 * t), y - 0.09 * t, z - 0.019 * t);
       }
     }
+    ears.push(earShapes(o));
   });
   for (const m of vrm.materials) {
     if (!m.isMToonMaterial) continue;
@@ -553,6 +581,25 @@ export function snow(vrm) {
     return plume;
   });
   return (t, sit, mode, step, actor, bend) => {
+    const mood = actor?.head.userData.mood;
+    const response =
+      mood === "hurt" || mood === "worried"
+        ? 0.6
+        : mood === "joy" || mood === "shock"
+          ? -0.32
+          : 0;
+    for (let i = 0; i < 2; i++) {
+      const phase = (t + i * 0.16) % 5.4;
+      const twitch =
+        Math.exp(-(((phase - 2.14) / 0.093) ** 2)) -
+        0.38 * Math.exp(-(((phase - 2.32) / 0.12) ** 2));
+      const tilt =
+        response +
+        0.13 * Math.sin(t * 2.13 + i) +
+        (mode === "talk" ? 0.84 : 0.65) * twitch;
+      for (const weights of ears)
+        weights[i] = T.MathUtils.clamp(tilt, -0.48, 1);
+    }
     gatherHair(sit);
     drape(sit, step, t, bend);
     // Fold the plumes to either side before the hips reach the seat.
