@@ -6,6 +6,7 @@ import { bayNotices } from "./bay-notices.js";
 import { visitor, room, stops } from "./walk.js";
 
 export function walkControls({
+  ensureVilla,
   castPool,
   portrait,
   pick,
@@ -38,7 +39,7 @@ export function walkControls({
   }
   const notices = bayNotices(scene, camera, actors, audio, simulate, portrait);
   const tour = host.querySelector(".tour");
-  const roof = house.getObjectByName("canopy");
+  let roof;
   let visit,
     third = false;
   const keys = new Set(),
@@ -142,6 +143,8 @@ export function walkControls({
   }
   function start(event) {
     if (player) return;
+    ensureVilla();
+    roof = house.getObjectByName("canopy");
     visit = beachVisit(audio.effect);
     body.reset();
     body.dress(visitorStyle());

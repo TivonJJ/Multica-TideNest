@@ -49,7 +49,7 @@ export function palm(parent, x, z, k) {
     }
   }
 }
-export function coast(scene) {
+export function coast(scene, house = new T.Group(), plan = {}) {
   scene.background = new T.Color(0x9fe3ff);
   scene.fog = new T.Fog(0xd5f7ff, 20, 74);
   const sky = new T.SphereGeometry(105, 32, 32);
@@ -196,7 +196,7 @@ export function coast(scene) {
       0.184,
       0.417,
     );
-  const house = group(scene, 0, 0, 0);
+  scene.add(house);
   const traffic = avenue(house, land);
   const water = resort(house, land);
   const creatures = wildlife(land);
@@ -269,7 +269,6 @@ export function coast(scene) {
   }
   const rooms = interiors(house);
   const islands = workIslands(house);
-  const plan = {};
   let seats = -1;
   function furnish(count) {
     const n = Math.min(count, villaCapacity);

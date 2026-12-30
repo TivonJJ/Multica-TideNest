@@ -91,6 +91,7 @@ const path = require("node:path");
       await p.waitForSelector("#cast [data-id=" + id + "][aria-pressed=true]", {
         timeout: 20000,
       });
+      await p.waitForSelector("#viewport[data-characters=vrm]");
       for (const mode of ["one", "face", "desk", "talk"]) {
         await p.click("button[data-view=" + mode + "]");
         assert.equal(await p.isVisible("#lines"), mode === "talk");
@@ -241,7 +242,9 @@ const path = require("node:path");
       console.log(id, "ok");
     }
     await p.click("button[data-view=team]");
-    await p.waitForSelector("#viewport[data-count='8'][data-view=team]");
+    await p.waitForSelector(
+      "#viewport[data-characters=vrm][data-count='8'][data-view=team]",
+    );
     await shot("team");
     await p.click("[data-id=lan]");
     await p.waitForSelector("#cast [data-id=lan][aria-pressed=true]");

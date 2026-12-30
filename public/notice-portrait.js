@@ -59,7 +59,7 @@ export function noticePortrait(renderer, members, castPool) {
       studio.remove(body);
     }
   }
-  return (card, item) => {
+  return async (card, item) => {
     card.querySelector(".noticeFace")?.remove();
     const agent = members().find((a) => a.id === item.agentId);
     if (!agent) return;
@@ -75,9 +75,21 @@ export function noticePortrait(renderer, members, castPool) {
     photo.className = "noticeFace";
     photo.dataset.mood = mood;
     try {
+      // A studio notification can reference a member outside the preview.
+      const pool = castPool?.();
+      const pending = pool?.prepare([agent.characterId]);
+      if (pending) {
+        card.prepend(photo);
+        await pending;
+        if (photo.parentNode !== card || pool !== castPool()) {
+          photo.remove();
+          return;
+        }
+      }
       photo.src = thumbnail(agent, mood);
       card.prepend(photo);
     } catch {
+      photo.remove();
       // Notifications and audio remain available during graphics context loss.
     }
   };

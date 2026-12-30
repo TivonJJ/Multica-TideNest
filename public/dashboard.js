@@ -58,17 +58,8 @@ const tone = (r) =>
           ["running", "active", "working"].includes(r.status)
         ? "good"
         : "";
-const date = (t) =>
-  Date.parse(t)
-    ? new Date(t).toLocaleString("zh-CN", {
-        timeZone: $("zone").value,
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })
-    : "未知";
+let dateFormat;
+const date = (t) => (Date.parse(t) ? dateFormat.format(new Date(t)) : "未知");
 const elapsed = (t) =>
   Date.parse(t)
     ? Math.max(
@@ -124,7 +115,11 @@ const link = (r) =>
 const badge = (r) => `<b class="${tone(r)}">${status(r)}</b>`;
 function navigate(v, extra = {}) {
   const q = new URLSearchParams({ v, ...extra });
-  location.hash = q.toString();
+  // Clicks render immediately. Only history traversal should render again
+  // via hashchange.
+  const hash = "#" + q;
+  if (location.hash !== hash) history.pushState(null, "", hash);
+  else history.replaceState(null, "", hash);
 }
 let slices;
 function slice(id, label, items) {
@@ -406,9 +401,23 @@ async function studio() {
     console.error(e);
   }
 }
-function render(route = false, events = []) {
-  if (!data) return;
-  m = dashboard(data, $("zone").value);
+let indexedSnapshot, indexedZone;
+function indexSnapshot() {
+  const zone = $("zone").value;
+  if (indexedSnapshot === data && indexedZone === zone) return;
+  if (indexedZone !== zone) {
+    dateFormat = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: zone,
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+  indexedZone = zone;
+  indexedSnapshot = data;
+  m = dashboard(data, zone);
   for (const r of m.runs) r.type = "run";
   const issues = m.issues.map((i) => ({ ...i, type: "issue" }));
   m.needs = m.needs.map((i) => ({ ...i, type: "issue" }));
@@ -424,6 +433,10 @@ function render(route = false, events = []) {
       status: a.state,
     })),
   ];
+}
+function render(route = false, events = []) {
+  if (!data) return;
+  indexSnapshot();
   const v = tab(),
     scene = v === "3d",
     agenda = v === "agenda",
@@ -501,7 +514,7 @@ document.addEventListener("click", (e) => {
     reset();
     navigate(b.dataset.tab);
     if (b.closest(".homeLinks")) window.scrollTo(0, 0);
-    if (tab() !== "3d") render(true);
+    render(true);
   } else if (b.dataset.key) {
     backFocus = b.dataset.key;
     const q = params();

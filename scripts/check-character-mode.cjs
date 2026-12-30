@@ -295,7 +295,7 @@ const path = require("node:path");
     await shot("studio-jin");
     assert.deepEqual(errors, []);
     // A failed download must leave the entire Q cast available.
-    await p.route("**/models/cast/mei.vrm", (route) => route.abort());
+    await p.route("**/models/cast/yuki.vrm", (route) => route.abort());
     await p.reload();
     await p.waitForFunction(() =>
       document.getElementById("characterStatus").textContent.includes("失败"),
@@ -304,6 +304,10 @@ const path = require("node:path");
       (await p.evaluate(() => window.memberStyles())).every((v) => !v[1]),
     );
     assert.equal(await p.inputValue("#characterMode"), "q");
+    assert.equal(
+      await p.evaluate(() => localStorage.getItem("atm.coast.characters")),
+      "vrm",
+    );
     console.log("Q 版按需加载检查、二次元成员和对话、刷新恢复与切回通过");
   } finally {
     await browser.close();

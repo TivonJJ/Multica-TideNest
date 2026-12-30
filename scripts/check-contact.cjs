@@ -310,9 +310,9 @@ window.fixture = {
     if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     assert.equal(await p.isChecked("#showNames"), false);
     await p.click("[data-view=house]");
-    await p.waitForFunction(
-      () => document.querySelector("#viewport").dataset.count === "8",
-    );
+    // The studio resolved only the selected actor. Wait for the villa cast
+    // before projecting and clicking individual animals on the canvas.
+    await p.waitForSelector(`#viewport[data-view=house][data-count="8"][data-characters=${vrm ? "vrm" : "q"}]`);
     await p.evaluate(
       () =>
         new Promise((r) =>

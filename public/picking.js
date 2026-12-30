@@ -44,11 +44,16 @@ export function villaPicking({
   const privateView = () =>
     inVilla() &&
     streetView(camera.position, walk.active ? walk.position : null);
-  scene.traverse((o) => {
-    if (o.userData.workDisplay) workDisplays.push(o);
-    if (o.userData.animal || o.userData.station) interactables.push(o);
-  });
-  const boards = interactables.filter((o) => o.userData.station);
+  const boards = [];
+  let indexed = false;
+  function indexScene() {
+    scene.traverse((o) => {
+      if (o.userData.workDisplay) workDisplays.push(o);
+      if (o.userData.animal || o.userData.station) interactables.push(o);
+      if (o.userData.station) boards.push(o);
+    });
+    indexed = true;
+  }
   const sight = new T.Raycaster();
   function behindBoard(head) {
     if (!walk.active || !boards.length) return false;
@@ -115,6 +120,7 @@ export function villaPicking({
     };
   }
   function frame(active, held) {
+    if (!indexed && inVilla()) indexScene();
     camera.updateMatrixWorld();
     const outside = privateView();
     for (const screen of workDisplays) screen.visible = !outside;

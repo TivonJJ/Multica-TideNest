@@ -135,23 +135,51 @@ function attach(v, template, key, onDispose) {
   };
 }
 
-export async function createCast() {
-  const results = await Promise.allSettled(
-    names.map((id) => (id === "sport" ? loadCast("lan", true) : loadCast(id))),
-  );
-  const templates = new Map(results.map((r, i) => [names[i], r.value]));
+export function createCast(compile) {
+  const templates = new Map(),
+    pending = new Map();
   const members = new Set(),
     temporary = new Set();
+  let disposed = false;
   function dispose() {
+    disposed = true;
     for (const list of [members, temporary])
       for (const v of list) v.cast.dispose();
-    for (const template of templates.values()) template?.dispose();
+    for (const template of templates.values()) template.dispose();
     templates.clear();
   }
-  const failed = results.find((r) => r.status === "rejected");
-  if (failed) {
-    dispose();
-    throw failed.reason;
+  // Reuse an in-flight parse when the user changes lenses or returns to a
+  // model. A late completion may populate the cache, never the live scene.
+  function load(id) {
+    if (pending.has(id)) return pending.get(id);
+    const work = (id === "sport" ? loadCast("lan", true) : loadCast(id))
+      .then(async (template) => {
+        // Keep materials alive until Three finishes checking the programs,
+        // even if the user switches back to Q while compilation is pending.
+        try {
+          if (!disposed) await compile(template.root);
+          if (!disposed) templates.set(id, template);
+        } finally {
+          if (!templates.has(id)) template.dispose();
+        }
+      })
+      .finally(() => pending.delete(id));
+    pending.set(id, work);
+    return work;
+  }
+  // The villa can summon any member or the swimmer synchronously. The
+  // studio needs just the visible cast. Drop queued work for old selections.
+  function prepare(ids = names, current = () => true) {
+    const queue = [...new Set(ids)].filter((id) => !templates.has(id));
+    if (!queue.length) return null;
+    async function next() {
+      while (queue.length && current() && !disposed) {
+        await load(queue.shift());
+        if (queue.length)
+          await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+    return Promise.all([next(), next()]);
   }
   function bind(v, key, list) {
     if (v.cast?.key === key) return;
@@ -169,5 +197,5 @@ export async function createCast() {
     bind(v, key, temporary);
     v.cast?.pose(t);
   }
-  return { sync, present, dispose };
+  return { prepare, sync, present, dispose };
 }

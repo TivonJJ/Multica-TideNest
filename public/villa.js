@@ -90,8 +90,17 @@ const canvas = renderer.domElement;
 host.append(canvas);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(34, 1, 0.05, 150);
-const villa = coast(scene);
-const { house, plan } = villa;
+// Keep stable references for controls, but do not build the coast, furniture
+// or navigation mesh when opening a portrait or a fitting-room bookmark.
+const house = new T.Group(),
+  plan = {};
+let villa, playback;
+function ensureVilla() {
+  if (villa) return;
+  villa = coast(scene, house, plan);
+  if (playback) villa.play(...playback);
+}
+if (homeView) ensureVilla();
 const orbit = new OrbitControls(camera, canvas);
 orbit.enabled = false;
 orbit.screenSpacePanning = false;
@@ -246,10 +255,13 @@ const solo = () => !["team", "house"].includes(mode);
 const roster = () => [...agents, ...examples];
 const inVilla = () => mode === "house" || walk.active;
 const life = routines(plan);
-const skies = skyControls(villa.climateModel, () => {
-  renderer.shadowMap.needsUpdate = true;
-  invalidate = true;
-});
+const skies = skyControls(
+  () => villa?.climateModel,
+  () => {
+    renderer.shadowMap.needsUpdate = true;
+    invalidate = true;
+  },
+);
 const visitorStyle = () =>
   active === visitorProfile ? draft : currentStyle(visitorProfile);
 const closeUp = dialogueView({
@@ -352,10 +364,12 @@ function openRoom(id) {
   else rooms.open(id);
 }
 const walk = walkControls({
+  ensureVilla,
   castPool,
   portrait,
   onPlayback(track, progress) {
-    villa.play(track, progress);
+    playback = [track, progress];
+    villa?.play(track, progress);
     invalidate = true;
   },
   openRoom,
@@ -431,7 +445,7 @@ function renderBoard() {
   } catch {}
   const model = teamSpace(memberSnapshot, zone);
   rooms.sync(model);
-  villa.report(model, !available(), display);
+  villa?.report(model, !available(), display);
 }
 const meeting = roundtable({
   actors: () => actors,
@@ -453,49 +467,57 @@ const meeting = roundtable({
 const characterMode = $("characterMode"),
   characterStatus = $("characterStatus");
 let alternative,
-  loadingCast = false;
-function refreshCast() {
-  const enabled = characterMode.value === "vrm";
+  castRevision = 0;
+function castState(state, note = "") {
+  const resize = host.dataset.characters !== state;
+  host.dataset.characters = state;
+  host.setAttribute("aria-busy", String(state === "loading"));
+  characterStatus.textContent = note;
+  if (resize && state !== "loading" && !inVilla() && !closeUp.active) size();
+  renderer.shadowMap.needsUpdate = true;
+  invalidate = true;
+}
+async function refreshCast() {
+  const revision = ++castRevision;
+  const current = () => revision === castRevision;
   syncIdentity();
-  function changed(state, note = "") {
-    if (host.dataset.characters !== state && !inVilla() && !closeUp.active)
-      size();
-    host.dataset.characters = state;
-    characterStatus.textContent = note;
-    renderer.shadowMap.needsUpdate = true;
-    invalidate = true;
-  }
-  if (!enabled) {
+  if (characterMode.value !== "vrm") {
     alternative?.dispose();
     alternative = null;
-    changed("q");
+    castState("q");
     return;
   }
-  if (alternative) {
-    alternative.sync(closeUp.remote ? [...actors, closeUp.remote] : actors);
-    changed("vrm", "已启用二次元造型");
-    return;
+  const loading = () => castState("loading", "正在加载角色造型…");
+  try {
+    if (!alternative) {
+      loading();
+      const { createCast } = await import("./villa-cast.js");
+      if (!current()) return;
+      alternative = createCast((model) =>
+        renderer.compileAsync(model, camera, inVilla() ? scene : studio),
+      );
+    }
+    const visible = closeUp.remote ? [...actors, closeUp.remote] : actors;
+    const keys = inVilla()
+      ? undefined
+      : visible.map((v) => v.agent.characterId);
+    const pending = alternative.prepare(keys, current);
+    if (pending) {
+      loading();
+      await pending;
+      if (!current()) return;
+    }
+    alternative.sync(visible);
+    castState("vrm", "已启用二次元造型");
+  } catch (error) {
+    if (!current()) return;
+    console.warn("二次元角色加载失败", error);
+    // Network errors must not overwrite the user's preference in other tabs.
+    characterMode.value = "q";
+    refreshCast();
+    characterStatus.textContent =
+      "造型加载失败，本页暂用 Q 版。可再次选择重试。";
   }
-  changed("loading", "正在加载角色造型…");
-  if (loadingCast) return;
-  loadingCast = true;
-  import("./villa-cast.js")
-    .then((m) => m.createCast())
-    .then((pool) => {
-      loadingCast = false;
-      alternative = pool;
-      refreshCast();
-    })
-    .catch((error) => {
-      loadingCast = false;
-      alternative?.dispose();
-      alternative = null;
-      if (characterMode.value !== "vrm") return;
-      console.warn("二次元角色加载失败", error);
-      characterMode.value = "q";
-      characterMode.dispatchEvent(new Event("change"));
-      changed("q", "造型加载失败，已恢复 Q 版。可再次选择重试。");
-    });
 }
 characterMode.addEventListener("change", refreshCast);
 bindPreferences();
@@ -533,10 +555,14 @@ const picking = villaPicking({
 function size() {
   const w = host.clientWidth,
     h = host.clientHeight;
-  renderer.setSize(w, h);
+  // Changing lenses must not clear or reallocate an unchanged drawing buffer.
+  const resized =
+    canvas.width !== Math.floor(w * renderer.getPixelRatio()) ||
+    canvas.height !== Math.floor(h * renderer.getPixelRatio());
+  if (resized) renderer.setSize(w, h);
   if (ao) {
     const scale = Math.min(renderer.getPixelRatio(), 1600 / Math.max(w, h));
-    ao.setSize(Math.round(w * scale), Math.round(h * scale));
+    if (resized) ao.setSize(Math.round(w * scale), Math.round(h * scale));
     ao.updateGtaoMaterial(
       mode === "house"
         ? { radius: 1.24, thickness: 1.29 }
@@ -591,8 +617,6 @@ function size() {
       : Math.max(5.6, (room?.sample ? 15.35 : 11.92) / span);
     camera.position.set(0, 1.12 + distance * 0.029, distance);
     camera.lookAt(0, alternative ? 0.94 : 1.01, 0);
-    scene.fog.near = distance + 2;
-    scene.fog.far = distance + 52;
   }
   invalidate = true;
 }
@@ -626,7 +650,8 @@ function rebuild() {
   actors = [];
   house.visible = inVilla();
   skies.enter(inVilla());
-  house.getObjectByName("canopy").visible = walk.active && !walk.inspecting;
+  if (villa)
+    house.getObjectByName("canopy").visible = walk.active && !walk.inspecting;
   const preview = !inVilla() && room?.sample;
   const all = preview ? samples : roster();
   const limit = preview
@@ -682,10 +707,23 @@ function rebuild() {
       }
       lightStatus(v, signal(a)[1]);
     } else {
-      const root = new T.Group();
+      const key = JSON.stringify([
+        a.id,
+        style,
+        mode === "desk" || mode === "talk" ? mode : "standing",
+      ]);
+      const existing = previousActors.find((old) => old.previewKey === key);
+      const root = existing?.body.parent ?? new T.Group();
       root.position.set((i - (group.length - 1) / 2) * 1.127, 0, 0);
       people.add(root);
+      if (existing) {
+        existing.agent = a;
+        existing.studioMode = mode;
+        actors.push(existing);
+        continue;
+      }
       v = figure(root, a.id, style, true);
+      v.previewKey = key;
       if (mode === "desk") {
         Object.assign(
           v,
@@ -733,6 +771,7 @@ function rebuild() {
   invalidate = true;
 }
 function view(next) {
+  if (next === "house") ensureVilla();
   room?.enter(next);
   mode = next;
   yaw = next === "one" ? -0.26 : 0;
@@ -780,6 +819,7 @@ renderer.setAnimationLoop((ms) => {
   const still = previewing ? room.paused : reduce.matches;
   if (
     document.hidden ||
+    host.dataset.characters === "loading" ||
     (!invalidate && ((still && !walk.moving) || ms - last < 32))
   )
     return;

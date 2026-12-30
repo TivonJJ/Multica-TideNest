@@ -47,13 +47,14 @@ function hangOutfit(rack, v, style) {
   }
 }
 export function visitorBody(scene, house, camera, play, castPool) {
-  const rack = house.getObjectByName("pool-outfit");
+  let rack;
   const root = group(scene, 0, 0, 0);
   root.visible = false;
   const activities = activityModels(root, castPool);
   const carry = carryRig(root, play, castPool);
   let regular, water, signature, wardrobe;
   function dress(style) {
+    rack ??= house.getObjectByName("pool-outfit");
     const key = JSON.stringify(style);
     if (signature === key) return;
     if (regular) {

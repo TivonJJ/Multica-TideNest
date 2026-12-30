@@ -6,7 +6,7 @@
 
 1. `characters.js` 的 `characterRegistry` 用 Agent ID 记住角色。先恢复已有分配，再把新成员分给当前用量最少的造型。手动选择会更新本机分配，并通知同源打开的其他页面。模拟成员不写入存储。
 2. `cast.js` 读取该角色的 Q 版默认装扮，用户已保存的搭配优先。角色预设决定二次元模型。切换画风时，Q 版的详细装扮不会被覆盖。主理人的二次元形象固定为岚。
-3. `villa.js` 在启用二次元风格时动态导入 `villa-cast.js`。同一套模板共享几何和材质，成员分别持有骨骼、表情权重和发丝惯性。加载失败时释放模板并退回 Q 版。
+3. `villa.js` 在启用二次元风格时动态导入 `villa-cast.js`。同一套模板共享几何和材质，成员分别持有骨骼、表情权重和发丝惯性。加载失败时释放模板，本页暂用 Q 版，保留系统画风偏好。
 4. 工位、漫游、对话和会议都使用原有角色状态。每帧先执行移动、坐姿和交互，再把同一组关节动作交给 `cast-motion.js` 转到 VRM 骨骼。手部道具和接触点最后按当前手骨的世界位置对齐。镜头、座位、任务、声音和权限属于原来的场景逻辑。
 
 ## 形象工作室
@@ -14,6 +14,8 @@
 看板、日程、别墅和工作室都从「系统设置 → 角色」读取画风。同源标签页通过 storage 事件同步，从浏览器历史恢复时重新读取偏好。工作室的「成人 · 二次元」或「Q 版」标签只显示当前设置。首页旧链接的 `?view=house&characters=vrm` 仍可临时预览，工作室忽略该参数。
 
 `/villa.html?try=yuki&view=talk` 进入雪的对话演练。旧 `/cast.html?id=yuki&view=talk` 会自动跳转。`fitting.js` 管理本地试穿名单、表情、视线、播放和暂停，预览和成员共用同一个画布。试穿不会改动成员。点击「应用给成员」才写入角色绑定，保留已有的 Q 版装扮和个人语气。未保存的装扮会阻止应用。场景工具只在别墅视角提供。
+
+工作室只加载当前镜头里的模型，首次进入别墅或漫游时才构建建筑、海岸、碰撞和完整的互动角色池。全身、特写和合影可复用同一位成员的站姿模型。加载期间暂停场景绘制，导航仍可用。切换角色或画风时只允许最新选择更新画面。新模型在首次显示前通过 Three.js 异步编译着色器。
 
 成人版雪的模型缩放为 1.058。脸和身体的肤色提亮只应用于雪。左右耳的形变固定耳根，两个耳尖分别跟随时间和表情。在「对话」里点「进度」和「鼓励」可对比耳朵姿态。
 
@@ -52,6 +54,7 @@ export NODE_PATH="$(npm root -g)" PORT=3163 HEADED=0
 node scripts/check-cast.cjs
 node scripts/check-vrm.cjs
 node scripts/check-character-mode.cjs
+node scripts/check-studio-loading.cjs
 for style in q vrm; do
   for scene in walk contact day bay recreation life; do
     CHARACTERS="$style" node "scripts/check-$scene.cjs" || exit 1

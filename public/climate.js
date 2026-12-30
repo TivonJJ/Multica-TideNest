@@ -204,7 +204,7 @@ function rainSound() {
     );
   };
 }
-export function skyControls(model, redraw) {
+export function skyControls(getModel, redraw) {
   const $ = (id) => document.getElementById(id);
   const time = $("dayTime"),
     weather = $("weather"),
@@ -214,7 +214,8 @@ export function skyControls(model, redraw) {
   function update(event) {
     const day =
       time.value === "auto" ? period(new Date().getHours()) : time.value;
-    model.set(day, weather.value);
+    const model = getModel();
+    model?.set(day, weather.value);
     $("skyLabel").textContent =
       { day: "白天", night: "夜晚", dawn: "清晨", dusk: "日落" }[day] +
       " · " +
@@ -225,7 +226,7 @@ export function skyControls(model, redraw) {
         weather.value !== "clear" &&
         document.hasFocus() &&
         !document.hidden,
-      model.storm,
+      model?.storm,
       event?.target === sound && sound.checked,
     );
     redraw();
