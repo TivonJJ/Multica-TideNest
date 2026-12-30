@@ -57,7 +57,8 @@ export function dailyBrief(messages, available, visit) {
     const stamp =
       new Date(now).toLocaleString(locale) +
       " · " +
-      (limited ? tr("部分记录") : tr("仅当前快照"));
+      (limited ? tr("部分记录") : tr("仅当前快照")) +
+      (available() ? "" : " · " + tr("连接中断或快照过期，暂停定位"));
     $("digestDate").textContent = stamp;
     const next = JSON.stringify([
       date,
@@ -141,7 +142,7 @@ export function dailyBrief(messages, available, visit) {
     $("gather").click();
   };
   return (data) => {
-    snapshot = data;
+    if (data && (!data.stale || !snapshot)) snapshot = data;
     draw();
   };
 }

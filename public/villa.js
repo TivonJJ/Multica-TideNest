@@ -1370,7 +1370,7 @@ events.onerror = () => {
   // Samples do not depend on the workspace stream.
   if (initial && room?.sample && !actors.length) rebuild();
   talk.sync(false);
-  reports.list();
+  reports.disconnected();
   $("teamPing").hidden = true;
   meeting.sync();
   if (inVilla()) {

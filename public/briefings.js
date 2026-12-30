@@ -61,6 +61,12 @@ export function briefings({
     nextCheck = 0;
   const visited = new Set();
   const digest = dailyBrief(messages, available, visit);
+  window.addEventListener("storage", (event) => {
+    if (!messages.refreshRead(event.key)) return;
+    queue = queue.filter((item) => item.demo || messages.isNew(item));
+    list();
+    redraw();
+  });
   function simulate(item) {
     queue = queue.filter((i) => !i.demo);
     queue.unshift({
@@ -254,7 +260,7 @@ export function briefings({
     for (const e of changes) {
       if (!e.done && e.kind !== "blocked") continue;
       const item = items.find((i) => i.id === e.id);
-      if (item && !queue.includes(item)) {
+      if (item && messages.isNew(item) && !queue.includes(item)) {
         visited.delete(item.id);
         queue.push(item);
       }
@@ -324,5 +330,9 @@ export function briefings({
     panel.showModal();
     list();
   };
-  return { sync, speak, update, simulate, list };
+  function disconnected() {
+    list();
+    digest();
+  }
+  return { sync, speak, update, simulate, disconnected };
 }

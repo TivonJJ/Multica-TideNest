@@ -116,3 +116,40 @@ test("workshop limits the material shared and checks receipt and speaker", () =>
     "",
   );
 });
+
+test("another tab cannot revive read items or overwrite a more recent snapshot", () => {
+  const storage = store();
+  const snap = (n, scope = "A") => ({
+    binding: { scope },
+    agents: [{ id: "a" }],
+    updatedAt: new Date(1e12 + n * 1000).toISOString(),
+    issues: Array.from({ length: n }, (_, i) => ({
+      id: String(i),
+      agentId: "a",
+      status: "in_review",
+      updatedAt: new Date(1e12 + (i + 1) * 1000).toISOString(),
+    })),
+  });
+  const a = inbox(storage),
+    b = inbox(storage);
+  for (const tab of [a, b]) tab.sync(snap(0), []);
+  for (const tab of [a, b]) tab.sync(snap(1), []);
+  assert.equal(a.count, 1);
+  a.mark();
+  b.sync(snap(2), []);
+  assert.deepEqual(
+    b.list("unread").map((r) => r.id),
+    ["1"],
+  );
+  a.mark();
+  const c = inbox(storage);
+  c.sync(snap(2), []);
+  assert.equal(c.count, 1);
+  b.mark();
+  assert.equal(c.refreshRead("tidenest.inbox.v1.B"), false);
+  assert.equal(c.refreshRead("tidenest.inbox.v1.A"), true);
+  assert.equal(c.count, 0);
+  a.sync(snap(2, "B"), []);
+  assert.equal(a.count, 0);
+  assert.ok(storage().getItem("tidenest.inbox.v1.B"));
+});

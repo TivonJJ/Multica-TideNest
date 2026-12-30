@@ -142,6 +142,9 @@ const path = require("node:path");
       await locked(true);
     }
     console.log("manual & re-entry OK");
+    // Rapid lock/unlock stress above can exhaust Chromium's short-term
+    // pointer lock budget. Start the pet interaction at a human cadence.
+    await p.waitForTimeout(3200);
     await p.evaluate(() => window.placePet("cat"));
     await waitForText("橘猫");
     await p.keyboard.down("e");
