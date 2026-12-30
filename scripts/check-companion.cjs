@@ -68,6 +68,16 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.click("#briefs");
     await p.click("#openDigest");
     assert.equal(await p.locator("#digestNumbers b").count(), 3);
+    await p.evaluate(() => window.feed.onerror());
+    assert.ok(await p.isDisabled("#digestMeet"));
+    assert.match(await p.innerText("#digestDate"), /Offline/);
+    assert.equal(await p.locator("#digestItems button:enabled").count(), 0);
+    await p.evaluate(
+      (d) => window.feed.onmessage({ data: JSON.stringify(d) }),
+      data,
+    );
+    assert.ok(await p.isEnabled("#digestMeet"));
+    assert.doesNotMatch(await p.innerText("#digestDate"), /Offline/);
     const [brief] = await Promise.all([
       p.waitForEvent("download"),
       p.click("#digestExport"),

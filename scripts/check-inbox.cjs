@@ -9,11 +9,12 @@ const path = require("node:path");
     args: ["--mute-audio"],
   });
   try {
-    const p = await browser.newPage({
+    const context = await browser.newContext({
       locale: "zh-CN",
       viewport: { width: 1366, height: 820 },
       reducedMotion: "reduce",
     });
+    const p = await context.newPage();
     const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
     const errors = [];
@@ -42,7 +43,9 @@ const path = require("node:path");
     await p.waitForSelector(".taskBody b + p");
     assert.doesNotMatch(await p.innerText(".taskBody"), /未提供成果/);
     await p.click("#talkClose");
+    // The synthetic clock predates the live demo. Give it a clean baseline.
     await p.addInitScript(() => {
+      localStorage.removeItem("tidenest.inbox.v1.demo");
       window.EventSource = class {
         constructor() {
           window.feed = this;
@@ -79,7 +82,7 @@ const path = require("node:path");
       dispatchedAt: at(1),
       startedAt: at(2),
     };
-    const feed = (n, state, stale = false) => {
+    const feed = (n, state, stale = false, page = p) => {
       const current = {
         ...issue,
         status: state,
@@ -108,7 +111,7 @@ const path = require("node:path");
           : [],
         recent: state ? [{ ...run, status: "failed", completedAt: at(5) }] : [],
       };
-      return p.evaluate(
+      return page.evaluate(
         (d) => window.feed.onmessage({ data: JSON.stringify(d) }),
         data,
       );
@@ -181,9 +184,40 @@ const path = require("node:path");
       await p.locator('.taskActions button:text("给出决策")').count(),
       0,
     );
+    // A second view of the same workspace must respect a read from the first.
+    await p.click("#talkClose");
+    await feed(13, "in_review");
+    const other = await context.newPage();
+    other.on("pageerror", (e) => errors.push(e.message));
+    other.on("request", (r) => {
+      if (r.method() !== "GET") errors.push(r.method());
+    });
+    await other.addInitScript(() => {
+      window.EventSource = class {
+        constructor() {
+          window.feed = this;
+        }
+      };
+    });
+    await other.goto(url);
+    await other.waitForFunction(() => window.feed?.onmessage);
+    await feed(13, "in_review", false, other);
+    await other.click("#briefs");
+    await other.click('[data-kind="unread"]');
+    assert.ok(await other.locator("#reportList button").count());
+    await p.click("#briefs");
+    await p.click("#markAll");
+    await other.waitForFunction(
+      () => document.querySelector("#briefs").dataset.count === "0",
+    );
+    await feed(14, "in_review", false, other);
+    assert.equal(await other.locator("#reportList button").count(), 0);
+    await other.close();
+    await feed(15, "in_review");
+    assert.equal(await p.getAttribute("#briefs", "data-count"), "0");
     assert.deepEqual(errors, []);
     console.log(
-      "消息角标、筛选、跨组定位、任务日志、草稿保护、成果追问、断线、窄屏和全部已读通过",
+      "消息角标、筛选、跨组定位、任务日志、草稿保护、成果追问、断线、窄屏、全部已读和跨页同步通过",
     );
   } finally {
     await browser.close();

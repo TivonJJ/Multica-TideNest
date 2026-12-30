@@ -13,52 +13,80 @@ export const messageKey = (item) =>
 // Only event identities and a timestamp survive a reload. A status change is a
 // different message. Never imply that a successful run closed its issue.
 export function inbox(storage) {
-  let key, saved, awaySince;
-  function restore(data) {
-    const scope = data.demo ? "demo" : data.binding?.scope;
-    if (!scope || !storage) return;
-    key = "tidenest.inbox.v1." + scope;
+  let key, awaySince, last;
+  let previous = new Set(),
+    unread = new Set(),
+    records = [];
+
+  function stored() {
+    if (!storage || !key) return;
     try {
       const row = JSON.parse(storage().getItem(key));
       if (
-        !row ||
-        !Number.isFinite(row.at) ||
-        !Array.isArray(row.unread) ||
-        !Array.isArray(row.known) ||
-        row.at > Date.parse(data.updatedAt)
+        Number.isFinite(row?.at) &&
+        Array.isArray(row.unread) &&
+        Array.isArray(row.known)
       )
-        return;
-      previous = new Set(row.known);
-      unread = new Set(row.unread);
-      awaySince = row.at;
+        return row;
     } catch {}
   }
-  function save() {
-    if (!key || !Number.isFinite(last)) return;
+
+  // A read in another tab wins for events both tabs have seen. An absent
+  // event is not evidence of a read (a tab might be a snapshot behind).
+  function mergeRead(row) {
+    if (!row || !unread.size) return false;
+    const pending = new Set(row.unread);
+    const before = unread.size;
+    for (const id of row.known) if (!pending.has(id)) unread.delete(id);
+    return before !== unread.size;
+  }
+
+  function save(marked) {
+    if (!key || !storage || !Number.isFinite(last)) return;
     try {
-      const state = JSON.stringify({
-        at: last,
-        known: [...previous].slice(-512),
-        unread: [...unread].slice(-512),
-      });
-      if (saved !== state) storage().setItem(key, state);
-      saved = state;
+      const row = stored();
+      if (row?.at > last) {
+        // An older tab may mark its own items, never newer arrivals.
+        if (!marked?.size) return;
+        row.unread = row.unread.filter((id) => !marked.has(id));
+        storage().setItem(key, JSON.stringify(row));
+        return;
+      }
+      mergeRead(row);
+      const known = records.slice(0, 512).map(messageKey);
+      storage().setItem(
+        key,
+        JSON.stringify({
+          at: last,
+          known,
+          unread: known.filter((id) => unread.has(id)),
+        }),
+      );
     } catch {}
   }
-  let previous = new Set(),
-    unread = new Set(),
-    records = [],
-    last;
+
   function sync(data, changes, reset) {
     const stamp = Date.parse(data.updatedAt);
-    if (stamp < last || data.stale) return [];
+    const scope = data.demo ? "demo" : data.binding?.scope;
+    const nextKey = scope ? "tidenest.inbox.v1." + scope : undefined;
+    if (key !== nextKey) {
+      key = nextKey;
+      last = awaySince = undefined;
+      previous.clear();
+      unread.clear();
+      records = [];
+    }
+    if (!Number.isFinite(stamp) || stamp < last || data.stale) return [];
     const first = last === undefined;
-    if (first) restore(data);
-    const silent =
-      reset ||
-      !Number.isFinite(stamp) ||
-      !Number.isFinite(last) ||
-      stamp - last > 90000;
+    if (first) {
+      const row = stored();
+      if (row && row.at <= stamp) {
+        previous = new Set(row.known);
+        unread = new Set(row.unread);
+        awaySince = row.at;
+      }
+    }
+    const silent = reset || first || stamp - last > 90000;
     last = stamp;
     const members = new Map(data.agents.map((a) => [a.id, a.name]));
     const tasks = (data.issues ?? []).filter(
@@ -141,7 +169,7 @@ export function inbox(storage) {
       (a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0),
     );
     save();
-    return fresh;
+    return fresh.filter(isNew);
   }
   const isNew = (i) => unread.has(messageKey(i));
   return {
@@ -153,10 +181,15 @@ export function inbox(storage) {
     get count() {
       return unread.size;
     },
+    refreshRead(changedKey) {
+      if (!key || changedKey !== key) return false;
+      const row = stored();
+      return !!row && row.at >= last && mergeRead(row);
+    },
     mark(item) {
-      if (item) unread.delete(messageKey(item));
-      else unread.clear();
-      save();
+      const marked = item ? new Set([messageKey(item)]) : new Set(unread);
+      for (const id of marked) unread.delete(id);
+      save(marked);
     },
     list(filter = "all") {
       return records
