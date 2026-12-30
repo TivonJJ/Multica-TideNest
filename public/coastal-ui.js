@@ -151,12 +151,13 @@ export function settings(villa) {
   sky.innerHTML = weatherFields + `<fieldset>
     <legend>${tr("3D 画面")}</legend>
     <label>${tr("画质")}<select id="graphicsQuality">
+      <option value="auto">${tr("自动画质")}</option>
       <option value="eco">${tr("节能")}</option>
       <option value="balanced">${tr("均衡")}</option>
       <option value="high" selected>${tr("高清")}</option>
       <option value="ultra">${tr("极致")}</option>
     </select></label>
-    <small>${tr("节能和均衡关闭接触阴影。节能还会降低全景刷新率。")}</small>
+    <small>${tr("自动画质根据全景流畅度调整。节能和均衡关闭接触阴影，节能还会降低全景刷新率。")}</small>
     <label>${tr("走廊地毯")}<select id="carpetColor">
       <option value="sand">${tr("暖沙")}</option>
       <option value="mint">${tr("薄荷绿")}</option>

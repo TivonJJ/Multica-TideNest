@@ -1,3 +1,4 @@
+import { packScenery } from "./scenery.js";
 import * as T from "three";
 import { shapes } from "./island.js";
 import { beachY, lounges, tables, slope, eastSlope, ground } from "./bay.js";
@@ -35,6 +36,7 @@ function parasol(parent, x, z, color) {
     box(edge, oak, 0, -0.032, 0.8, 0.029, 0.029, 1.75).rotation.x = 0.38;
   }
   post(roof, oak, 0, 0.36, 0, 0.14, 0.14);
+  packScenery(roof, { distance: 12 });
 }
 function chair(parent, bed, i) {
   const p = group(parent, bed.x, beachY, bed.z);
@@ -67,6 +69,7 @@ function chair(parent, bed, i) {
   cushion(-0.47, 0.37, 1.43, 0);
   const back = cushion(0.65, 0.71, 1.08, -0.73);
   soft(back, cream, 0, 0.14, 0.354, 0.76, 0.17, 0.29);
+  // Keep the angled chair cushions separate for accurate walkable bounds.
   const side = i ? 1 : -1;
   parasol(p, side * 0.97, 0.62, tint);
   const spot = tables[i],
@@ -204,11 +207,12 @@ export function beachscape(house, land, palm) {
       oval(land, 0x839b83, x, -0.76, z + 1.4, 6.1, 2.17, 4.2);
     }
   }
+  const pebbles = group(land, 0, 0, 0);
   for (let i = 0; i < 130; i++) {
     const x = 11.76 * Math.sin(i * 2.72),
       z = -23.75 - (i % 17) * 0.047;
     const a = oval(
-      land,
+      pebbles,
       [0xfff1d5, 0xe88e5b, 0xad7759][i % 3],
       x,
       beachY,
@@ -220,6 +224,7 @@ export function beachscape(house, land, palm) {
     a.rotation.y = i;
     a.castShadow = false;
   }
+  packScenery(pebbles, { small: true });
   // Crests roll toward the sand. The foam follows the same curved shoreline.
   const surf = new T.PlaneGeometry(coastWidth, 7.5, segments, 36);
   surf.rotateX(-Math.PI / 2);

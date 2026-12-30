@@ -1,3 +1,4 @@
+import { packScenery } from "./scenery.js";
 import { tr } from "./i18n.js";
 import * as T from "three";
 import { turntable } from "./turntable.js";
@@ -127,6 +128,7 @@ function library(p, x, z) {
       0.305,
     );
   }
+  packScenery(unit);
 }
 function studio(p) {
   soft(p, 0xb2d5bd, 11.14, 0.014, 3.87, 5.56, 0.023, 5.49);
@@ -603,6 +605,7 @@ export function workIslands(p) {
       disc(d, i % 2 ? coral : teal, side * 0.24, 0.833, -0.55, 0.14, 0.185);
       disc(d, 0x7e4934, side * 0.24, 0.929, -0.55, 0.12, 0.008);
     }
+    packScenery(d);
     return d;
   });
   const nooks = [-1, 1].map((s) => {

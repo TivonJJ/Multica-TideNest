@@ -1,3 +1,4 @@
+import { packScenery } from "./scenery.js";
 import * as T from "three";
 import { shapes } from "./island.js";
 const { mesh, box, soft, oval, round, group } = shapes;
@@ -99,6 +100,7 @@ function vault(parent) {
       8.46 - lip(x),
     );
   }
+  packScenery(canopy);
   section((x) => lip(x) - 0.32, lip, shell, 0, 0.315);
   section(lip, (x) => lip(x) + 0.008, brass, -0.305, 0.063);
   glow(section(lip, (x) => lip(x) + 0.01, shell, -0.27, 0.023));
@@ -188,6 +190,7 @@ export function flowers(p, x, z, k) {
       oval(bloom, shell, 0, 0.05, 0, 0.093, 0.061, 0.093);
     }
   }
+  packScenery(root, { distance: 7 });
 }
 export function pavilion(p) {
   vault(p);
