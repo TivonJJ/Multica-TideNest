@@ -1,3 +1,4 @@
+import { renderLoop } from "./render-loop.js";
 import { characterRegistry } from "./characters.js";
 import { nameDisplay } from "./name-display.js";
 import { currentStyle } from "./cast.js";
@@ -516,7 +517,7 @@ export function createOffice(host, { onSelect }) {
     if (snapshot) update(snapshot);
     dirty = true;
   });
-  renderer.setAnimationLoop(draw);
+  renderLoop(renderer, draw);
   return {
     update,
     focus,

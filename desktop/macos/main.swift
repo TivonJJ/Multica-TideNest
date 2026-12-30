@@ -25,11 +25,26 @@ func service(at directory: URL, port: Int) throws -> Process {
     "HOST": "127.0.0.1", "PORT": String(port), "TIDENEST_SPEECH_DISABLED": "1",
     "LOOK_FILE": directory.appendingPathComponent("data/looks.json").path,
   ]
+  if !testing { p.environment?["TIDENEST_MAC_EVENTS"] = "1" }
   return p
 }
 
 // Test the packaged runtime without opening a window or reading a user's workspace.
 func selfTest() throws {
+  precondition(WindowMode.resolve(visible: false, mini: true) == .hidden)
+  precondition(WindowMode.resolve(visible: true, mini: true) == .mini)
+  precondition(WindowMode.resolve(visible: true, mini: false) == .main)
+  precondition(OfficeEvent(line: "TIDENEST_EVENT:blocked") == .blocked)
+  precondition(OfficeEvent(line: "TIDENEST_EVENT:blocked:private") == nil)
+  for enabled in [false, true] {
+    for focused in [false, true] {
+      for muted in [false, true] {
+        let post = OfficeEvent.failure.shouldPost(enabled: enabled, focused: focused, muted: muted)
+        precondition(post == (enabled && !focused && !muted))
+      }
+    }
+  }
+  print("OK: window modes, notification categories, opt-in and mute policy")
   let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: tmp) }
   precondition(trusted(URL(string: address)) && !trusted(URL(string: "https://example.org")))
@@ -66,7 +81,7 @@ func selfTest() throws {
     }
   }
   if CommandLine.arguments.contains("--webview") {
-    // Use a detached view with an ephemeral store. No NSWindow or audio output.
+    // Use an ephemeral store. No visible window or audio output.
     NSApplication.shared.setActivationPolicy(.prohibited)
     let host = Host()
     host.process = process
@@ -112,6 +127,30 @@ func selfTest() throws {
       print("Detached WebKit failed:", result, "chimes", host.chimes, "reports", host.reports)
       throw URLError(.cannotLoadFromNetwork)
     }
+    // Exercise the real close delegate without activating or presenting a window.
+    host.window = NSWindow(
+      contentRect: host.web.frame, styleMask: [.titled, .closable],
+      backing: .buffered, defer: false)
+    host.window.isReleasedWhenClosed = false
+    host.window.delegate = host
+    host.window.contentView = host.web
+    precondition(!host.windowShouldClose(host.window))
+    precondition(!host.applicationShouldTerminateAfterLastWindowClosed(NSApp))
+    precondition(!host.window.isVisible && process.isRunning)
+    let afterClose = try Data(contentsOf: URL(string: base + "/api/office")!)
+    precondition(afterClose.count > 100)
+    host.pendingInbox = true
+    host.deliverInbox()
+    var opened = false
+    host.web.evaluateJavaScript("document.getElementById('reports').open") { value, _ in
+      opened = value as? Bool == true
+    }
+    let limit = Date().addingTimeInterval(4)
+    while !opened && Date() < limit {
+      RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+    }
+    guard opened else { throw URLError(.cannotDecodeContentData) }
+    print("OK: close hides, child remains available, native inbox action opens reports")
     print(
       "OK: hidden WKWebView, WebGL villa, simulated blocker delivered one chime and one voice request"
     )
@@ -122,6 +161,9 @@ func selfTest() throws {
 final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
   WKScriptMessageHandlerWithReply, WKUIDelegate, WKDownloadDelegate
 {
+  lazy var resident = Resident()
+  var pendingInbox = false
+  var miniItem: NSMenuItem?
   let audio = Audio(root: sounds)
   var process: Process?
   var window: NSWindow!
@@ -178,6 +220,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     window.contentView = web
     window.center()
     menu()
+    setupResident()
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
     do {
@@ -191,16 +234,25 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       try child.run()
       DispatchQueue.global().async { [weak self] in
         guard let output = self?.output else { return }
-        // Wait for this child to bind the port. Never attach to an existing listener.
+        // Drain all complete lines, including events after the ready line.
+        var buffer = Data()
+        var ready = false
         while true {
-          let line = output.fileHandleForReading.availableData
-          if line.isEmpty { break }
-          if String(decoding: line, as: UTF8.self).contains(address + " ") {
-            DispatchQueue.main.async {
-              guard self?.process?.isRunning == true else { return }
-              self?.web.load(URLRequest(url: URL(string: address + "/")!))
+          let chunk = output.fileHandleForReading.availableData
+          if chunk.isEmpty { break }
+          buffer.append(chunk)
+          while let end = buffer.firstIndex(of: 10) {
+            let line = String(decoding: buffer[..<end], as: UTF8.self)
+            buffer.removeSubrange(...end)
+            if !ready && line.contains(address + " ") {
+              ready = true
+              DispatchQueue.main.async { [weak self] in
+                guard self?.process?.isRunning == true else { return }
+                self?.web.load(URLRequest(url: URL(string: address + "/")!))
+              }
+            } else if ready, let event = OfficeEvent(line: line) {
+              DispatchQueue.main.async { [weak self] in self?.receive(event) }
             }
-            break
           }
         }
       }
@@ -229,8 +281,9 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       edit.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
     }
     let view = add("Window")
-    view.addItem(withTitle: "Mini window", action: #selector(toggle(_:)), keyEquivalent: "p")
-      .keyEquivalentModifierMask = [.command, .shift]
+    miniItem = view.addItem(
+      withTitle: "Mini window", action: #selector(toggle(_:)), keyEquivalent: "p")
+    miniItem?.keyEquivalentModifierMask = [.command, .shift]
     view.addItem(
       withTitle: "Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f"
     ).keyEquivalentModifierMask = [.control, .command]
@@ -248,15 +301,16 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       window.level = .normal
       window.setFrame(frame, display: true, animate: true)
       original = nil
-      item.state = .off
+      miniItem?.state = .off
     } else {
       original = window.frame
       window.level = .floating
       window.setFrame(
         NSRect(x: area.maxX - 488, y: area.maxY - 538, width: 468, height: 518), display: true,
         animate: true)
-      item.state = .on
+      miniItem?.state = .on
     }
+    syncMode()
   }
   func failed() {
     guard !quitting else { return }
@@ -268,9 +322,10 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     alert.runModal()
     NSApp.terminate(nil)
   }
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   func applicationWillTerminate(_ notification: Notification) {
     quitting = true
+    resident.removeShortcut()
     audio.reset()
     if let p = process, p.isRunning { p.terminate() }
   }
@@ -299,6 +354,14 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
         }
       }
       replyHandler(true, nil)
+      return
+    }
+    if !testing && resident.muted {
+      // Acknowledge muted requests so the Web player does not fall back to audio.
+      replyHandler(true, nil)
+      if body["action"] as? String == "voice", let id = body["id"] as? Int {
+        audio.didEnd?(id)
+      }
       return
     }
     replyHandler(audio.handle(body), nil)

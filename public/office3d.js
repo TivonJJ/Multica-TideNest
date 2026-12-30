@@ -1,3 +1,4 @@
+import { renderLoop } from "./render-loop.js";
 // Cena 3D do escritório: prédio com fachada, rua e jardim; por dentro, uma
 // sala de trabalho por máquina (mesas em ilhas por squad), a copa para quem
 // está ocioso, a sala de pendências para os bloqueados e a sala dos
@@ -2027,7 +2028,7 @@ export function createOffice(host, { onWork = () => {}, onSelect, onSelectSchedu
   const clock = new THREE.Clock();
   let last = 0;
   let paused = false; // visão 3D escondida (Lista, Agenda, Histórico): não desenha
-  renderer.setAnimationLoop(() => {
+  renderLoop(renderer, () => {
     if (paused) return;
     const t = clock.getElapsedTime();
     const dt = Math.min(0.1, t - last);

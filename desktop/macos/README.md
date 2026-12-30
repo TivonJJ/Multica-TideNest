@@ -1,4 +1,4 @@
-# TideNest for macOS · 2.0 preview
+# TideNest for macOS · 2.1 preview
 
 Use the [Web client](../../README.md) with no Swift toolchain, or build this optional desktop host. Both load the same Three.js villa, VRM and chibi characters, work views, mini-games and local Node service. Changes made in the shared modules appear in the next Mac build.
 
@@ -21,8 +21,14 @@ The self-test reads a bundled reaction, decodes each chime, starts an isolated d
 
 ## Controls and data
 
+[中文使用说明与验证范围](../../docs/tidenest/25-desktop.md)
+
+- Closing the window keeps the app running. Use the waves icon in the menu bar or the Dock to reopen it. The menu offers the inbox, a floating window, native mute, optional login launch and an optional global ⌥⌘T shortcut. Keep the app in a stable location for login launch.
+- Background system notifications are opt-in. The local service emits only an event category through its output pipe. Demo and baseline snapshots stay silent. No task titles or people appear in the OS alert. Click to open the message center.
+- Hidden windows stop the Three.js render loop. Mini mode skips contact shading and caps pixel ratio without overwriting saved preferences.
+
 - **⇧⌘P** switches between the main window and a compact floating window. **⌃⌘F** toggles macOS full screen. **⌘Q** quits and stops the app's local service.
 - The host reserves `127.0.0.1:3176` and only attaches after its own child process has started. Another instance on this port prevents launch. Keep the Web server on a different port.
 - The first launch uses demo data. For read-only access, sign in to the Multica CLI separately and open Settings → Characters → Workspace. The app looks for the CLI in standard system directories, /opt/homebrew/bin, /usr/local/bin and ~/.local/bin. Binding information lives under ~/Library/Application Support/TideNest/data. The Web browser and desktop host keep separate preferences. For sandbox chat, task writes and live Azure synthesis, use the Web launch modes.
-- The native audio path handles alert tones, packaged speech clips and installed system voices. Playback can continue after focus changes. Incoming events still depend on the local server and WebKit scheduling. Radio and environmental sounds use the shared Web player. Quitting or sleeping the Mac interrupts delivery.
+- The native audio path handles alert tones, packaged speech clips and installed system voices. Playback can continue after focus changes. System notifications use local service events directly. Speech requests still rely on WebKit scheduling. Radio and environmental sounds use the shared Web player. Quitting or sleeping the Mac interrupts delivery.
 - The native window uses WKWebView and WebGL. Desktop graphics performance needs measurement on the target hardware. This preview does not include a Metal renderer, Windows package, system notification delivery after quit, or a background daemon.

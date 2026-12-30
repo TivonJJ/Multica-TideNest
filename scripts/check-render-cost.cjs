@@ -47,7 +47,7 @@ const assert = require("node:assert/strict");
            info.reset();
            renderView(scene);
            return {members:actors.length, style:host.dataset.characters,
-             quality:$("graphicsQuality").value, ao:!!(ao && quality.aoWidth),
+             quality:$("graphicsQuality").value, ao:!!(ao && quality.aoWidth && window.tideWindowMode !== "mini"),
              calls:info.render.calls, triangles:info.render.triangles};
          } finally {
            info.reset();
@@ -101,6 +101,25 @@ const assert = require("node:assert/strict");
       const after = await p.evaluate(() => window.overviewLens());
       assert.ok(after.every((v, i) => Math.abs(v - before[i]) < 1e-6));
     }
+    const mode = (value) => p.evaluate((value) => {
+      window.tideWindowMode = value;
+      window.dispatchEvent(new Event("tidenest-window"));
+    }, value);
+    await mode("mini");
+    await p.setViewportSize({ width: 468, height: 490 });
+    await p.waitForFunction(() => document.querySelector("#viewport canvas").width <= 468);
+    const mini = await p.evaluate(() => window.measureVilla());
+    assert.equal(mini.ao, false);
+    assert.equal(mini.quality, "auto");
+    await mode("hidden");
+    await mode("main");
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.waitForFunction(() => document.querySelector("#viewport canvas").width > 468);
+    const restored = await p.evaluate(() => window.overviewLens());
+    assert.ok(restored.every((v, i) => Math.abs(v - before[i]) < 1e-6));
+    const full = await p.evaluate(() => window.measureVilla());
+    assert.equal(full.quality, "auto");
+    console.log("Mini / restored overview submissions", mini.calls, full.calls);
     await p.reload();
     await p.waitForSelector("#names button");
     assert.equal(await p.inputValue("#graphicsQuality"), "auto");

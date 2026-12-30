@@ -1,45 +1,9 @@
 import { tr } from "./i18n.js";
 import * as T from "three";
-import { monitor, names } from "./events.js";
+import { bayMonitor, names } from "./events.js";
 import { seatPosition } from "./walk.js";
 
-// A successful run is not a completed issue. Require an observed transition
-// in consecutive fresh snapshots, never infer it from missing history.
-export function bayMonitor() {
-  const read = monitor();
-  let previous = new Map(),
-    last;
-  return (data, reset = false) => {
-    const at = Date.parse(data.updatedAt);
-    if (!Number.isFinite(at) || at < last) return [];
-    const silent =
-      reset || data.stale || last === undefined || at - last > 90000;
-    const changes = read(data, silent).filter((e) => e.kind !== "start");
-    const current = new Map();
-    for (const issue of data.issues ?? []) {
-      if (!issue.id) continue;
-      current.set(issue.id, issue.status);
-      if (
-        !silent &&
-        data.historyAvailable !== false &&
-        issue.status === "done" &&
-        ["blocked", "in_review"].includes(previous.get(issue.id))
-      ) {
-        changes.push({
-          kind: "success",
-          id: issue.id,
-          agentId: issue.agentId,
-          done: true,
-        });
-      }
-    }
-    previous = current;
-    last = at;
-    const rank = (e) =>
-      e.kind === "failure" ? 0 : e.kind === "blocked" ? 1 : e.done ? 2 : 3;
-    return changes.sort((a, b) => rank(a) - rank(b));
-  };
-}
+export { bayMonitor };
 
 const $ = (id) => document.getElementById(id);
 export function bayNotices(scene, camera, actors, audio, onDemo, portrait) {

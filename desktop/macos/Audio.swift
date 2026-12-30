@@ -68,8 +68,10 @@ final class Audio: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
       speech.stopSpeaking(at: .immediate)
     }
   }
-  func reset() {
+  func reset(notify: Bool = false) {
+    let previous = active
     stop()
+    if notify, let previous { didEnd?(previous) }
     sound?.stop()
     sound = nil
   }

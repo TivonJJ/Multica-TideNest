@@ -38,7 +38,7 @@ npm run demo
 
 Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. The interface follows your browser. Chinese locales use Simplified Chinese, and other locales default to English. Use the language menu next to the Settings title to override this choice. **Try this first** — press **I** to walk, **G** to pick a destination and **E** to interact. Double-click a teammate in the overview for a close-up.
 
-**Prefer a Mac app?** The [optional macOS preview](desktop/macos/README.md) adds a floating window and native alerts and speech. The Web version works independently.
+**Prefer a Mac app?** The [optional macOS preview](desktop/macos/README.md) adds menu bar residency, a floating window, opt-in system notifications and native speech. The Web version works independently.
 
 ### Good news reaches the beach
 

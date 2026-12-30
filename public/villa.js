@@ -1,3 +1,4 @@
+import { renderLoop } from "./render-loop.js";
 import { carpet, decorate, personalize, photos } from "./lifestyle.js";
 import { adaptiveQuality, renderQuality } from "./render-quality.js";
 import { localizeDemo } from "./demo-language.js";
@@ -298,7 +299,7 @@ function renderView(world) {
     return;
   }
   renderer.render(world, camera);
-  if (!ao || !quality.aoWidth || walk.active) return;
+  if (!ao || !quality.aoWidth || walk.active || window.tideWindowMode === "mini") return;
   const skip = [];
   world.traverseVisible((obj) => {
     if (obj.material?.transparent) {
@@ -698,7 +699,7 @@ graphics.addEventListener("change", () => {
 function resizeBuffer(qualityChanged = false) {
   const w = host.clientWidth,
     h = host.clientHeight;
-  const ratio = Math.min(devicePixelRatio, quality.pixelRatio);
+  const ratio = Math.min(devicePixelRatio, window.tideWindowMode === "mini" ? 1 : quality.pixelRatio);
   if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
   // Changing lenses must not clear or reallocate an unchanged drawing buffer.
   const resized =
@@ -706,7 +707,7 @@ function resizeBuffer(qualityChanged = false) {
     canvas.height !== Math.floor(h * renderer.getPixelRatio());
   if (resized) renderer.setSize(w, h);
   if (ao) {
-    const scale = Math.min(ratio, quality.aoWidth / Math.max(w, h));
+    const scale = window.tideWindowMode === "mini" ? 0 : Math.min(ratio, quality.aoWidth / Math.max(w, h));
     if (resized || qualityChanged)
       ao.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
   }
@@ -773,6 +774,13 @@ function size() {
   }
   invalidate = true;
 }
+// WebKit reports native window modes independently of DOM resize events.
+// Keep the user's orbit and quality preference when docking the Mac window.
+window.addEventListener("tidenest-window", () => {
+  if (window.tideWindowMode === "hidden") return;
+  resizeBuffer(true);
+  renderer.shadowMap.needsUpdate = invalidate = true;
+});
 new ResizeObserver(() => {
   if (closeUp.active || meeting.session) {
     invalidate = true;
@@ -781,8 +789,18 @@ new ResizeObserver(() => {
   if (
     canvas.clientWidth !== host.clientWidth ||
     canvas.clientHeight !== host.clientHeight
-  )
+  ) {
+    const preserve = window.tideWindowMode && orbit.enabled && !walk.active;
+    const position = preserve && camera.position.clone();
+    const target = preserve && orbit.target.clone();
     size();
+    if (preserve && orbit.enabled) {
+      camera.position.copy(position);
+      orbit.target.copy(target);
+      orbit.maxDistance = Math.max(orbit.maxDistance, position.distanceTo(target));
+      orbit.update();
+    }
+  }
 }).observe(host);
 const capacity = $("capacity");
 try {
@@ -968,7 +986,7 @@ canvas.ondblclick = () => {
 let last = 0,
   lastShadow = 0;
 const focusPoint = new T.Vector3();
-renderer.setAnimationLoop((ms) => {
+renderLoop(renderer, (ms) => {
   if (walk.playingDarts) {
     if (!document.hidden) walk.renderDarts(ms, renderer);
     invalidate = true;
@@ -978,7 +996,8 @@ renderer.setAnimationLoop((ms) => {
   const still = previewing ? room.paused : reduce.matches;
   const overview = !previewing && !walk.active && !closeUp.active && !meeting.session && !social.stage && !social.menu;
   const background = overview && !document.hasFocus();
-  const interval = background ? 110 : overview ? quality.idleInterval : 32;
+  const normal = background ? 110 : overview ? quality.idleInterval : 32;
+  const interval = overview && window.tideWindowMode === "mini" ? Math.max(normal, 66) : normal;
   if (
     document.hidden ||
     host.dataset.characters === "loading" ||
@@ -990,7 +1009,7 @@ renderer.setAnimationLoop((ms) => {
   )
     return;
   if (graphics.value === "auto") {
-    const next = adaptive.sample(ms, overview && !background && !still);
+    const next = adaptive.sample(ms, overview && !background && !still && window.tideWindowMode !== "mini");
     if (next) {
       quality = next;
       resizeBuffer(true);
@@ -1083,6 +1102,9 @@ renderer.setAnimationLoop((ms) => {
       if (actor) actor.body.visible = visible;
     }
   }
+}, () => {
+  invalidate = true;
+  last = performance.now();
 });
 function button(text, onclick) {
   const b = document.createElement("button");

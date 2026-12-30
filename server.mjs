@@ -7,6 +7,7 @@
 // atual de cada agente. Histórico e ações ficam em actions.mjs, atrás de
 // login. Instruções, env, MCP e skills nunca saem do servidor.
 
+import { desktopChanges } from "./desktop-changes.mjs";
 import { speechService } from "./speech-service.mjs";
 import { sandboxChat } from "./sandbox-chat.mjs";
 import { sandboxCast, wardrobeStore, savePortrait } from "./sandbox-cast.mjs";
@@ -125,6 +126,11 @@ const acks = {
 // All polling, meeting state, caches and event streams belong to one binding.
 async function createOffice(selection) {
   let stopped = false;
+  // A separate monitor per binding. The native host drains stdout even while
+  // WebKit is hidden. Never forward workspace content to the lock screen.
+  const desktop = local && process.env.TIDENEST_MAC_EVENTS === "1"
+    ? desktopChanges((kind) => console.log("TIDENEST_EVENT:" + kind))
+    : null;
   const DEMO = local ? !selection : demoMode;
   const binding = local ? selection?.binding ?? null : pinnedBinding;
   const multica = DEMO ? createDemoCli() : selection?.read ?? (sandbox ? reader() : reader({ ...process.env, MULTICA_BIN: process.env.MULTICA_BIN || "multica" }));
@@ -463,6 +469,7 @@ async function createOffice(selection) {
   function broadcast() {
     if (!snapshot) return;
     const { updatedAt, ...rest } = officeBody();
+    if (!stopped && desktop) desktop({ updatedAt, ...rest });
     const sig = JSON.stringify(rest);
     if (sig === lastSent) return;
     lastSent = sig;
@@ -594,6 +601,7 @@ async function createOffice(selection) {
     clients, officeBody, handleActions, conversations, speech, wardrobe, broadcast,
     async prepare() { snapshot = await buildSnapshot(); },
     start() {
+      if (snapshot && desktop) desktop(officeBody());
       heartbeat = setInterval(() => {
         for (const res of clients) res.write(": ping\n\n");
       }, 25_000).unref();
