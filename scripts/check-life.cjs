@@ -300,7 +300,7 @@ const path = require("node:path");
     await p.waitForSelector("#greet:visible");
     assert.match(await p.innerText("#greet"), /林.*工位/);
     await p.click("#greet");
-    await extra("carry");
+    await extra("hug");
     await p.click("#route");
     await p.click("[data-stop=pool]");
     await p.waitForSelector("[data-stop=pool][aria-pressed=true]", {

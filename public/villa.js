@@ -57,10 +57,83 @@ document
   .querySelector(homeView ? ".studioLink" : "#studioLink")
   .setAttribute("aria-current", "page");
 const bindPreferences = settings(true);
+if (homeView) {
+  const section = $("characterMode").closest("section");
+  const prefs = document.createElement("fieldset");
+  prefs.id = "memberPreferences";
+  prefs.innerHTML = "<legend>成员与工位</legend>";
+  $("myLook").hidden = $("contact").hidden = true;
+  for (const node of [
+    $("memberRow"),
+    $("identity"),
+    $("layout"),
+    $("contactTools"),
+    $("trial"),
+  ]) {
+    for (const b of node.querySelectorAll("button")) b.type = "button";
+    prefs.append(node);
+  }
+  section.append(prefs);
+  panel.setAttribute("aria-label", "员工列表");
+  const directory = document.createElement("section");
+  directory.id = "directory";
+  directory.innerHTML = `<h2>员工列表 <small id="memberCount"></small></h2>
+    <input id="memberSearch" type="search" autocomplete="off" placeholder="搜索成员、角色或状态" aria-label="搜索员工">
+    <div id="memberList"></div>`;
+  panel.prepend(directory);
+  $("memberSearch").oninput = renderDirectory;
+}
+function renderDirectory() {
+  if (!homeView) return;
+  const query = $("memberSearch").value.trim().toLowerCase();
+  const rows = roster().map((a) => [
+    a.id,
+    a.name,
+    characters[a.characterId]?.name ?? "",
+    signal(a)[0],
+  ]);
+  const list = $("memberList");
+  const key = JSON.stringify([rows, query, active?.id]);
+  if (key === directoryKey) return;
+  directoryKey = key;
+  const result = rows.filter(([, name, role, state]) =>
+    [name, role, state].some((s) => s.toLowerCase().includes(query)),
+  );
+  $("memberCount").textContent = query
+    ? result.length + " / " + rows.length
+    : rows.length + " 人";
+  const offset =
+    document.activeElement === $("memberSearch") ? 0 : list.scrollTop;
+  list.replaceChildren(
+    ...result.map(([id, name, role, state]) => {
+      const b = button("", () => {
+        const agent = roster().find((m) => m.id === id);
+        if (!agent) return;
+        panel.hidePopover();
+        select(agent);
+        talk.open(id, undefined, undefined, true);
+      });
+      b.innerHTML =
+        "<span></span><strong></strong><small></small><i aria-hidden='true'>›</i>";
+      b.children[0].textContent = role || "·";
+      b.children[1].textContent = name;
+      b.children[2].textContent = state;
+      b.title = name;
+      b.dataset.member = id;
+      b.dataset.state = state;
+      if (active?.id === id) b.setAttribute("aria-current", "true");
+      return b;
+    }),
+  );
+  if (!result.length) list.textContent = query ? "没有匹配的员工" : "暂无成员";
+  list.scrollTop = offset;
+}
+let directoryKey;
 for (const args of [
   ["walk", "walk", "沉浸漫游 · I"],
   ["expand", "expand", "界面全屏"],
-  ["panelToggle", "members", "成员与工位"],
+  ["walkExpand", "expand", "界面全屏"],
+  ["panelToggle", "members", "员工列表"],
   ["briefs", "bell", "消息中心"],
   ["gather", "meeting", "海景会议室"],
   ["studioMix", "radio", "潮汐电台 · M"],
@@ -117,8 +190,10 @@ const fullscreen = () => document.fullscreenElement === root;
 let fallback = false;
 function syncFullscreen() {
   const on = fullscreen() || fallback;
-  $("expand").setAttribute("aria-pressed", String(on));
-  icon("expand", on ? "shrink" : "expand", on ? "退出全屏 · Esc" : "界面全屏");
+  for (const id of ["expand", "walkExpand"]) {
+    $(id).setAttribute("aria-pressed", String(on));
+    icon(id, on ? "shrink" : "expand", on ? "退出全屏" : "界面全屏");
+  }
   host.classList.toggle("expanded", on || host.classList.contains("walking"));
   if (!homeView) {
     if (on) host.append($("villaTools"));
@@ -144,7 +219,7 @@ async function toggleFullscreen() {
   }
   syncFullscreen();
 }
-$("expand").onclick = toggleFullscreen;
+$("expand").onclick = $("walkExpand").onclick = toggleFullscreen;
 window.addEventListener("keydown", (e) => {
   if (
     e.key === "Escape" &&
@@ -363,6 +438,7 @@ let previous,
   layoutChanged = false;
 function openRoom(id) {
   if (id === "radio") $(walk.active ? "soundButton" : "studioMix").click();
+  else if (id === "darts") walk.playDarts();
   else rooms.open(id);
 }
 const walk = walkControls({
@@ -974,9 +1050,9 @@ function syncIdentity() {
     busy || dirty,
     active === visitorProfile,
   );
-  const visible = !homeView && !room.sample && !!active;
+  const visible = (homeView || !room.sample) && !!active;
   $("identity").hidden = !visible;
-  $("editor").hidden = !visible || characterMode.value === "vrm";
+  $("editor").hidden = homeView || !visible || characterMode.value === "vrm";
   if (!visible) return;
   $("characterPreset").disabled = busy || dirty || active === visitorProfile;
   $("characterPreset").value = active.characterId;
@@ -1015,6 +1091,7 @@ $("memberTone").onchange = () => {
 };
 function controls() {
   syncIdentity();
+  renderDirectory();
   $("clear").hidden = !examples.length;
   $("myLook").disabled = busy;
   $("add").disabled = busy || examples.length >= 36;

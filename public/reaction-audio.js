@@ -81,7 +81,7 @@ export function reactionPlayer($) {
   }
   async function play(name, agent, kind, preview = false) {
     if (!preview && !$("reactions").checked) return;
-    if (!volume() || document.hidden || !document.hasFocus()) return;
+    if (!volume()) return;
     stop();
     const { local, azure, speed } = reactionClip(name, agent, kind);
     const usePack = $("reactionSource").value === "azure" && azure;
@@ -105,9 +105,6 @@ export function reactionPlayer($) {
   $("reactionVolume").oninput = () => {
     if (active) active.volume = volume();
   };
-  window.addEventListener("blur", stop);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
-  });
+  window.addEventListener("pagehide", stop);
   return play;
 }

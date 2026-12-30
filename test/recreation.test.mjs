@@ -261,7 +261,7 @@ test("三只动物持续在沙滩与办公室的空闲通道活动，路线不�
   }
   assert.deepEqual(seen, new Set(["cat", "dog", "lizard"]));
 });
-test("下水、冲洗、打球和躺椅共用泳装，退出恢复自选造型", () => {
+test("下水、冲洗、打球用泳装，躺椅保留自选造型", () => {
   const scene = new T.Scene();
   const { house } = coast(scene);
   const rack = house.getObjectByName("pool-outfit");
@@ -276,7 +276,8 @@ test("下水、冲洗、打球和躺椅共用泳装，退出恢复自选造型",
     draw(p);
     assert.ok(visit.use("e", p));
     draw(p);
-    assert.ok(swim?.visible && !casual?.visible);
+    assert.equal(swim.visible, dest !== "beach");
+    assert.equal(casual.visible, dest === "beach");
     assert.equal(!!scene.getObjectByName("volley-rival"), dest === "volley");
     assert.equal(rack.visible, dest === "pool" || dest === "terrace");
     assert.equal(

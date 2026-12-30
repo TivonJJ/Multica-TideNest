@@ -33,6 +33,8 @@ export function dialogueView({
   let id,
     remote,
     start,
+    leaving,
+    exitTimer,
     lastFrame,
     mood,
     fadeTimer,
@@ -41,6 +43,12 @@ export function dialogueView({
     original;
   const dimensions = new T.Vector2();
   function focus(agent) {
+    if (leaving) {
+      start = performance.now() - progress(performance.now()) * 570;
+      clearTimeout(exitTimer);
+      leaving = null;
+      host.classList.remove("departing");
+    }
     if (!original) {
       original = [host.clientWidth, host.clientHeight];
       host.classList.add("conversing");
@@ -81,7 +89,28 @@ export function dialogueView({
       );
   });
   panel.addEventListener("pointerleave", () => pointer.set(0, 0));
-  function close() {
+  function progress(now) {
+    return T.MathUtils.clamp(
+      leaving ? leaving.from - (now - leaving.at) / 570 : (now - start) / 570,
+      0,
+      1,
+    );
+  }
+  function close(immediate = false) {
+    if (!original) return;
+    if (immediate || reduce.matches || document.hidden) return finish();
+    if (leaving) return;
+    const at = performance.now(),
+      from = progress(at);
+    leaving = { at, from };
+    host.classList.add("departing");
+    exitTimer = setTimeout(finish, from * 570);
+    redraw();
+  }
+  function finish() {
+    clearTimeout(exitTimer);
+    leaving = null;
+    host.classList.remove("departing");
     if (!original) return;
     clearTimeout(fadeTimer);
     host.classList.remove("conversing");
@@ -108,9 +137,7 @@ export function dialogueView({
     const compact = w <= 720 && h > w;
     const still = reduce.matches;
     const t = still ? 0 : ms / 1000;
-    const enter = still
-      ? 1
-      : 1 - Math.pow(1 - Math.min(1, Math.max(0, ms - start) / 570), 3);
+    const enter = still ? 1 : 1 - Math.pow(1 - progress(ms), 3);
     const age = (ms - responseAt) / 1000;
     const speaking = !still && age >= 0 && age < duration / 1000;
     const speech = speaking ? mouthLevel(age, duration / 1000) : 0;

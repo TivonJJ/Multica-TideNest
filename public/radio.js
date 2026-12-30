@@ -213,7 +213,7 @@ export function villaAudio(onPlayback, selected) {
   trial.onclick = () => playEffect($("audition").value);
   function playEffect(name) {
     if (document.hidden || !document.hasFocus()) return;
-    if (name === "volley" || name === "spike") {
+    if (name === "volley" || name === "spike" || name === "dart") {
       // A short, damped impact. Keep it on the effects slider, independent
       // of notification tones and radio volume.
       const level = Number($("fxVolume").value) / 100;
@@ -225,15 +225,20 @@ export function villaAudio(onPlayback, selected) {
         const gain = context.createGain(),
           hit = context.createOscillator();
         const spike = name === "spike";
-        hit.frequency.setValueAtTime(spike ? 210 : 158, now);
-        hit.frequency.exponentialRampToValueAtTime(62, now + 0.093);
+        const dart = name === "dart";
+        if (dart) hit.type = "triangle";
+        hit.frequency.setValueAtTime(dart ? 535 : spike ? 210 : 158, now);
+        hit.frequency.exponentialRampToValueAtTime(
+          62,
+          now + (dart ? 0.037 : 0.093),
+        );
         gain.gain.setValueAtTime(level * (spike ? 0.5 : 0.32), now);
         gain.gain.exponentialRampToValueAtTime(0.00001, now + 0.145);
         hit.connect(gain).connect(context.destination);
         hit.start(now);
         hit.stop(now + 0.15);
       } catch {
-        $("soundStatus").textContent = "击球音效暂不可用。";
+        $("soundStatus").textContent = "动作音效暂不可用。";
       }
       return;
     }

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { shapes } from "./island.js";
-import { beachY, lounges, tables, slope, ground } from "./bay.js";
+import { beachY, lounges, tables, slope, eastSlope, ground } from "./bay.js";
 
 const { box, soft, oval, mesh, group, round } = shapes;
 const cream = 0xfff1d2,
@@ -151,26 +151,30 @@ function sand(parent) {
 }
 export function beachscape(house, land, palm) {
   sand(land);
-  const step = (slope.top - slope.end) / 14;
-  for (let j = 0; j < 14; j++) {
-    const z = slope.top - (j + 0.5) * step;
-    box(
-      land,
-      j % 3 ? 0xd9a169 : 0xe1b780,
-      slope.x,
-      ground(z) - 0.057,
-      z,
-      2 * slope.half,
-      0.114,
-      step - 0.006,
-    ).rotation.x = -Math.atan(-beachY / (slope.top - slope.end));
+  for (const ramp of [slope, eastSlope]) {
+    const step = (ramp.top - ramp.end) / 14;
+    for (let j = 0; j < 14; j++) {
+      const z = ramp.top - (j + 0.5) * step;
+      box(
+        land,
+        j % 3 ? 0xd9a169 : 0xe1b780,
+        ramp.x,
+        ground(z) - 0.057,
+        z,
+        2 * ramp.half,
+        0.114,
+        step - 0.006,
+      ).rotation.x = -Math.atan(-beachY / (ramp.top - ramp.end));
+    }
+    for (const s of [-1, 1]) {
+      for (const z of [-12.81, -14.4, -15.94]) {
+        const x = ramp.x + s * (ramp.half - 0.04);
+        post(land, oak, x, ground(z) + 0.16, z, 0.113, 0.73);
+        post(land, cream, x, ground(z) + 0.51, z, 0.136, 0.086);
+      }
+    }
   }
   for (const s of [-1, 1]) {
-    for (const z of [-12.81, -14.4, -15.94]) {
-      const x = slope.x + s * 1.61;
-      post(land, oak, x, ground(z) + 0.16, z, 0.113, 0.73);
-      post(land, cream, x, ground(z) + 0.51, z, 0.136, 0.086);
-    }
     for (const [x, z, k] of [
       [9.63, -18.74, 1.48],
       [10.62, -20.12, 0.94],

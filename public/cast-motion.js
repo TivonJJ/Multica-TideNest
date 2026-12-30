@@ -140,7 +140,7 @@ export function applyMotion(
       "XZY",
     );
     joint("LowerArm").rotation.set(
-      0,
+      actor.resting && !(i && actor.cupHeld) ? sign * 0.84 : 0,
       -sign * elbow.rotation.x,
       elbow.rotation.z,
     );

@@ -4,6 +4,7 @@ import { avenue } from "./avenue.js";
 import { resort } from "./resort.js";
 import { beachscape } from "./beach.js";
 import { resident, conference } from "./villa-life.js";
+import { mountDarts } from "./darts.js";
 import { floorPlan, seatPosition, villaCapacity } from "./walk.js";
 import { interiors, workIslands } from "./interior.js";
 import { pavilion } from "./pavilion.js";
@@ -181,7 +182,7 @@ export function coast(scene, house = new T.Group(), plan = {}) {
   for (const s of [-1, 1]) {
     if (s > 0) palm(land, s * 17.94, -5.9, 2.18);
     palm(land, s * 17.91, 4.62, 1.72);
-    palm(land, s * 10.36, s < 0 ? -13.5 : -12.28, 1.43);
+    palm(land, s < 0 ? -10.36 : 12, s < 0 ? -13.5 : -12.28, 1.43);
   }
   const deck = group(scene, 0, 0, 0);
   soft(deck, cream, 0, -0.319, -0.15, 30.73, 0.54, 18.44);
@@ -203,6 +204,7 @@ export function coast(scene, house = new T.Group(), plan = {}) {
   creatures(0);
   const waves = beachscape(house, land, palm);
   pavilion(house);
+  mountDarts(house);
   const lounge = group(house, -5.04, 0, 2.25);
   // Sofa and coffee counter
   soft(lounge, 0xe9ce99, -6.15, 0.01, 1.45, 4.83, 0.018, 4.12);
@@ -210,7 +212,7 @@ export function coast(scene, house = new T.Group(), plan = {}) {
   soft(lounge, green, -7.68, 0.18, 1.43, 1.39, 0.27, 3.8);
   soft(lounge, green, -8.24, 0.67, 1.43, 0.36, 1.08, 3.81);
   for (let i = -1; i <= 1; i++) {
-    soft(
+    const cushion = soft(
       lounge,
       0xffe8be,
       -7.51,
@@ -219,7 +221,13 @@ export function coast(scene, house = new T.Group(), plan = {}) {
       1.22,
       0.16,
       1.17,
-    ).name = "sofa-seat";
+    );
+    cushion.name = "sofa-seat";
+    cushion.userData.restSeat = {
+      kind: "sofa",
+      height: 0.45,
+      yaw: -Math.PI / 2,
+    };
     soft(
       lounge,
       i ? gold : green,
@@ -243,7 +251,15 @@ export function coast(scene, house = new T.Group(), plan = {}) {
   soft(cafe, 0x335453, -7.43, 1.65, -1.95, 0.73, 0.76, 0.68);
   for (let i = -1; i <= 1; i++) {
     cylinder(cafe, cream, -6.17 + i * 0.95, 0.44, -0.97, 0.09, 0.88);
-    cylinder(cafe, gold, -6.17 + i * 0.95, 0.87, -0.97, 0.61, 0.16);
+    cylinder(
+      cafe,
+      gold,
+      -6.17 + i * 0.95,
+      0.87,
+      -0.97,
+      0.61,
+      0.16,
+    ).userData.restSeat = { kind: "stool", height: 0.95, yaw: 0 };
   }
   const meeting = group(house, 4.94, 0, -4.55);
   soft(meeting, 0xa3c8b2, 6.1, 0.01, 0.43, 5.1, 0.02, 5.1);
@@ -253,6 +269,11 @@ export function coast(scene, house = new T.Group(), plan = {}) {
   for (const place of conference) {
     const chair = group(house, place.x, 0, place.z);
     chair.userData.solid = true;
+    chair.userData.restSeat = {
+      kind: "conference",
+      height: 0.485,
+      yaw: place.yaw,
+    };
     chair.rotation.y = place.yaw;
     soft(chair, green, 0, 0.39, 0, 0.83, 0.19, 0.82);
     soft(chair, green, 0, 0.72, 0.34, 0.84, 0.8, 0.17);
@@ -286,7 +307,23 @@ export function coast(scene, house = new T.Group(), plan = {}) {
       } else obj.children.forEach(collect);
     }
     collect(house);
-    Object.assign(plan, floorPlan(footprints, n));
+    const furniture = [];
+    house.traverseVisible((obj) => {
+      if (!obj.userData.restSeat) return;
+      const { x, z } = obj.getWorldPosition(new T.Vector3());
+      furniture.push({ x, z, ...obj.userData.restSeat });
+    });
+    for (let i = 0; i < n; i++) {
+      const { x, z } = seatPosition(i);
+      furniture.push({
+        x,
+        z,
+        yaw: (Math.sign(x) * Math.PI) / 2,
+        kind: "desk",
+        height: 0.485,
+      });
+    }
+    Object.assign(plan, floorPlan(footprints, n), { furniture });
     return true;
   }
   furnish(6);

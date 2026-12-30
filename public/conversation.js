@@ -59,7 +59,7 @@ export function conversation({
     const swap = $("toggleView");
     swap.title = on ? "进入面对面对话" : "打开成员抽屉";
     swap.setAttribute("aria-label", swap.title);
-    if (on) view.close();
+    if (on) view.close(true);
     else if (selected()) view.focus(selected());
     drawer.reset();
     historyMode(false);

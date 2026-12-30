@@ -6,7 +6,8 @@ const icons = {
     "M2 8l5-3 6 1 4-1 5 4-2 7-3 1-3 3-4-1-6-4z M13 6l-5 5q1 3 5 0l6 5 M13 15l3 3",
   cheer: "M12 21 3 12C-2 4 7 1 12 7 17 1 26 4 21 12Z",
   hug: "M3 10c0-5 5-6 9-2 4-4 9-3 9 2 0 4-6 8-9 10-3-2-9-6-9-10ZM1 14l5 6m17-6-5 6",
-  stroke: "M5 7Q12 2 19 7M3 4l2 3 3-1M4 16a8 7 0 1 1 16 0 8 7 0 1 1-16 0M8 16l1-1 1 1m4 0 1-1 1 1M11 19h2",
+  stroke:
+    "M5 7Q12 2 19 7M3 4l2 3 3-1M4 16a8 7 0 1 1 16 0 8 7 0 1 1-16 0M8 16l1-1 1 1m4 0 1-1 1 1M11 19h2",
   kiss: "M2 13l6-5q2-1 4 1 2-2 4-1l6 5q-10 12-20 0Zm0 0q5-2 10 0 5-2 10 0",
   carry: "M3 11l4-4m-4 4 4 4m14-4-4-4m4 4-4 4M12 22V8m-4 4 4-4 4 4M6 3h12",
   duel: "M3 3l4 1 13 13-3 3L4 7ZM14 18l5-5M21 3l-4 1-4 4m-4 5-5 5 2 2 5-5m6-4 3-4 1-4M4 13l6 6",
@@ -21,6 +22,7 @@ const icons = {
   table: "M3 4v7h15m-6-6 6 6-6 6M4 20h16",
   drink: "M5 4h14l-2 17H7ZM7 10h11",
   use: "M12 2v20M2 12h20",
+  walkExpand: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5",
   walkSettings: "M12 3l9 5v9l-9 5-9-5V8ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   walkNames: "M3 5h18v14H3zM6 10h12M6 14h7",
   walkBriefs: "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 21h4",
@@ -85,6 +87,10 @@ export function actionWheel(panel, cancel) {
               walkNames: "姓名",
               perspective: "切换人称",
               walkSettings: "设置",
+              walkExpand:
+                target.getAttribute("aria-pressed") === "true"
+                  ? "退出全屏"
+                  : "全屏",
             }[target.id] ?? target.textContent.trim().split(/\s+/)[0];
           b.disabled = target.disabled;
           b.dataset.tool = target.id;
@@ -183,8 +189,8 @@ export function actionWheel(panel, cancel) {
       else if (code === "Enter" || code === "Space") {
         if (index >= 0) buttons[index].click();
         else cancel();
-      } else if (/^Digit[1-9]$/.test(code))
-        buttons[Number(code.at(-1)) - 1]?.click();
+      } else if (/^Digit[0-9]$/.test(code))
+        buttons[(Number(code.at(-1)) || 10) - 1]?.click();
       else return false;
       return true;
     },

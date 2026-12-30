@@ -43,7 +43,7 @@ export function cues(reply) {
   function say(id, kind) {
     stop();
     reply(1600, kind);
-    if (!enabled || document.hidden || !document.hasFocus()) return;
+    if (!enabled) return;
     const voices = synth
       .getVoices()
       .filter((v) => v.localService && /^zh/i.test(v.lang));
@@ -88,6 +88,6 @@ export function cues(reply) {
     button.setAttribute("aria-label", button.title);
     if (enabled) say(document.getElementById("recipient").value, "test");
   };
-  window.addEventListener("blur", stop);
+  window.addEventListener("pagehide", stop);
   return { say, stop };
 }

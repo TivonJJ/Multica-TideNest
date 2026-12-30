@@ -42,7 +42,10 @@ const path = require("node:path");
       };
     });
     const vrm = process.env.CHARACTERS === "vrm";
-    if (vrm) await p.addInitScript(() => localStorage.setItem("atm.coast.characters", "vrm"));
+    if (vrm)
+      await p.addInitScript(() =>
+        localStorage.setItem("atm.coast.characters", "vrm"),
+      );
     await p.goto(url + "/villa.html");
     if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     await p.waitForSelector("#viewport[data-view=one]");
@@ -149,7 +152,9 @@ const path = require("node:path");
     await p.keyboard.press("v");
     await shot("first");
     await p.keyboard.press("r");
-    await p.waitForSelector("#drink", { state: "hidden" });
+    await p.waitForFunction(() =>
+      document.querySelector("#drink").textContent.includes("坐起"),
+    );
     await p.keyboard.press("n");
     await p.waitForSelector("#inspection:visible");
     await shot("office");

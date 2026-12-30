@@ -85,6 +85,7 @@ function armchair(p, x, z, yaw, color) {
   const root = group(p, x, 0, z);
   root.userData.solid = true;
   root.rotation.y = yaw;
+  root.userData.restSeat = { kind: "chair", height: 0.635, yaw: yaw + Math.PI };
   disc(root, oak, 0, 0.21, 0, 0.77, 0.41);
   soft(root, color, 0, 0.49, 0, 1, 0.29, 0.86);
   soft(root, color, 0, 0.87, -0.379, 1.04, 0.98, 0.23).rotation.x = -0.13;
@@ -215,15 +216,20 @@ function seaside(p) {
     );
   {
     const s = 1;
-    for (const x of [8.1, 9.4]) {
+    for (const x of [9.12, 10.37]) {
       const bed = group(p, s * x, 0, -11.16);
       bed.rotation.y = -s * 0.15;
       bed.userData.solid = true;
+      bed.userData.restSeat = {
+        kind: "deck",
+        height: 0.406,
+        yaw: bed.rotation.y,
+      };
       soft(bed, oak, 0, 0.144, 0, 0.855, 0.274, 2.14);
       soft(bed, cream, 0, 0.316, 0, 0.833, 0.181, 2.08);
       soft(bed, teal, 0, 0.52, 0.648, 0.82, 0.16, 0.79).rotation.x = -0.41;
     }
-    disc(p, oak, s * 10.43, 1.29, -10.93, 0.089, 2.59);
+    disc(p, oak, s * 11.2, 1.29, -10.93, 0.089, 2.59);
     for (let i = 0; i < 12; i++) {
       const g = new T.ConeGeometry(
         1.41,
@@ -234,9 +240,9 @@ function seaside(p) {
         (i * Math.PI) / 6,
         Math.PI / 6,
       );
-      mesh(p, g, i % 2 ? cream : gold, s * 10.43, 2.42, -10.93, 1, 1, 1);
+      mesh(p, g, i % 2 ? cream : gold, s * 11.2, 2.42, -10.93, 1, 1, 1);
     }
-    disc(p, oak, s * 10.43, 2.72, -10.93, 0.15, 0.18);
+    disc(p, oak, s * 11.2, 2.72, -10.93, 0.15, 0.18);
   }
 }
 
@@ -526,7 +532,16 @@ export function interiors(p) {
   flowers(p, 2.63, 6.21, 1.23);
   soft(p, teal, 4.59, 0.348, 6.54, 2.74, 0.694, 0.99);
   for (let j = -1; j <= 1; j++)
-    soft(p, cream, 4.59 + j * 0.87, 0.74, 6.54, 0.854, 0.17, 0.96);
+    soft(
+      p,
+      cream,
+      4.59 + j * 0.87,
+      0.74,
+      6.54,
+      0.854,
+      0.17,
+      0.96,
+    ).userData.restSeat = { kind: "bench", height: 0.825, yaw: Math.PI };
   const flock = decor(p, 0, 0, 0);
   for (let i = 0; i < 6; i++) {
     const bird = group(

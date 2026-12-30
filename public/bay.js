@@ -1,6 +1,7 @@
 import { recreation } from "./recreation.js";
 // Metres in villa space. The sand meets the foot of the boardwalk at -16.
 export const slope = { x: -5.45, top: -12.72, end: -16, half: 1.65 };
+export const eastSlope = { ...slope, x: 8.04, half: 0.88 };
 export const beachY = -0.36;
 export function ground(z, x = 0) {
   if (x <= -7.48 && z >= -12.3 && z <= -10.52)
@@ -34,12 +35,55 @@ export const approach = (bed) => ({
 
 // Keep the walking position at the safe point beside a lounger. Reclining
 // changes only the pose, so standing up never lands inside the furniture.
-export function beachVisit(play) {
+export function beachVisit(play, plan, actors = () => []) {
   const sports = recreation(play);
   let bed = -1,
     cup = "counter",
     sip = 0,
-    previous;
+    previous,
+    selected,
+    pose,
+    reclined = false;
+  let furniture,
+    available = lounges;
+  function seats() {
+    if (furniture !== plan?.furniture) {
+      furniture = plan?.furniture;
+      available = lounges.concat(furniture ?? []);
+    }
+    return available;
+  }
+  const lounger = (q) => !q.kind || q.kind === "deck";
+  const wide = (q) => q.kind === "sofa" || q.kind === "bench";
+  const occupied = (q) =>
+    actors().some(
+      ({ motion: m, agent }) =>
+        agent?.state !== "offline" &&
+        [m?.at, m?.goal, m].some((pt) => pt && near(q, pt, 0.64)),
+    );
+  const canStretch = (q) =>
+    !wide(q) || !plan.furniture.some((s) => s.kind === q.kind && occupied(s));
+  function rest(p, lie) {
+    reclined = lie;
+    pose = selected;
+    if (lie && wide(selected)) {
+      const row = plan.furniture.filter((s) => s.kind === selected.kind);
+      pose = {
+        ...row[Math.floor(row.length / 2)],
+        yaw: selected.kind === "bench" ? -Math.PI / 2 : 0,
+      };
+      if (selected.kind === "sofa") pose.x += 0.24;
+    }
+    p.yaw = pose.yaw;
+    p.pitch = lie ? -0.25 : -0.17;
+    play("fabric");
+  }
+  function stand(p) {
+    bed = -1;
+    pose = selected = undefined;
+    reclined = false;
+    Object.assign(p, previous);
+  }
   const near = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) <= r;
   function actions(p) {
     const face = (q, r) =>
@@ -47,18 +91,59 @@ export function beachVisit(play) {
       p.pitch < 0.55 &&
       (q.x - p.x) * -Math.sin(p.yaw) + (q.z - p.z) * -Math.cos(p.yaw) >
         0.45 * Math.hypot(q.x - p.x, q.z - p.z);
-    const chair = bed >= 0 ? bed : lounges.findIndex((q) => face(q, 1.88));
-    const table = bed >= 0 ? bed : tables.findIndex((q) => face(q, 1.42));
-    const spot = face(counter, 1.72) ? "counter" : table >= 0 ? table : null;
+    const list = seats();
+    let chair = bed,
+      best = Infinity;
+    if (bed < 0)
+      list.forEach((q, i) => {
+        if (!face(q, lounger(q) ? 1.88 : 1.68)) return;
+        // Aim below the counter to select a stool instead of the coffee.
+        if (q.kind === "stool" && face(counter, 1.72) && p.pitch > -0.39)
+          return;
+        const dx = q.x - p.x,
+          dz = q.z - p.z,
+          d = Math.hypot(dx, dz);
+        const score =
+          d + 1.55 * (1 + (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / d);
+        if (score >= best || occupied(q)) return;
+        if (q.kind && plan?.visible && !plan.visible(p, q)) return;
+        best = score;
+        chair = i;
+      });
+    const table =
+      bed >= 0
+        ? bed < tables.length
+          ? bed
+          : -1
+        : tables.findIndex((q) => face(q, 1.42));
+    const spot = (bed >= 0 ? selected.kind === "stool" : face(counter, 1.72))
+      ? "counter"
+      : table >= 0
+        ? table
+        : null;
     const transfer = spot !== null && (cup === spot || cup === "hand");
     const move = transfer ? (cup === "hand" ? "放下咖啡" : "拿起咖啡") : null;
     return {
       chair,
       spot,
-      primary: bed >= 0 ? "起身" : chair >= 0 ? "躺下" : move,
+      primary:
+        bed >= 0
+          ? "起身"
+          : chair >= 0
+            ? lounger(list[chair])
+              ? "躺下"
+              : "坐下"
+            : move,
       secondary: chair >= 0 ? move : null,
       drink: cup === "hand",
     };
+  }
+  function posture() {
+    if (bed < 0) return null;
+    if (reclined) return "坐起";
+    if (!canStretch(selected)) return null;
+    if (lounger(selected) || wide(selected)) return "躺下";
+    return selected.kind === "stool" ? "放松" : "靠躺";
   }
   // The keyboard and the HUD share one set of context-dependent actions.
   function commands(p) {
@@ -68,7 +153,7 @@ export function beachVisit(play) {
       e:
         (bed < 0 ? sports.choices(p).e : null) ??
         (a.drink && a.chair < 0 ? null : a.primary),
-      f: a.drink ? (sip ? "品尝中…" : "喝一口") : null,
+      f: a.drink ? (sip ? "品尝中…" : "喝一口") : posture(),
       r:
         a.secondary ??
         (a.drink
@@ -94,19 +179,20 @@ export function beachVisit(play) {
       play("cup");
       return true;
     }
-    if (key === "f" && a.drink && !sip) {
+    if (bed >= 0 && !sip && (key === "space" || (key === "f" && !a.drink))) {
+      if (!reclined && !canStretch(selected)) return false;
+      rest(p, !reclined);
+    } else if (key === "f" && a.drink && !sip) {
       sip = 1.35;
       play("sip");
     } else if (key === "e" && a.chair >= 0) {
       if (bed >= 0) {
-        bed = -1;
-        Object.assign(p, previous);
+        stand(p);
       } else {
         bed = a.chair;
         previous = { yaw: p.yaw, pitch: p.pitch };
-        p.yaw = lounges[bed].yaw;
-        p.pitch = -0.31;
-        play("fabric");
+        selected = seats()[bed];
+        rest(p, lounger(selected));
       }
     } else if (
       !sip &&
@@ -122,6 +208,21 @@ export function beachVisit(play) {
     sports,
     actions,
     use,
+    checkSeat(p) {
+      if (
+        selected &&
+        ((selected.kind && !plan?.furniture.includes(selected)) ||
+          occupied(selected))
+      )
+        stand(p);
+      else if (reclined && !canStretch(selected)) rest(p, false);
+    },
+    get seat() {
+      return pose;
+    },
+    get reclined() {
+      return reclined;
+    },
     get bed() {
       return bed;
     },

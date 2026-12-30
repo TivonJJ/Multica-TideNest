@@ -1,5 +1,6 @@
+import { dartLine } from "./darts.js";
 import { curb, destinations } from "./recreation.js";
-import { slope, lounges, approach } from "./bay.js";
+import { slope, eastSlope, lounges, approach } from "./bay.js";
 // Fill two widely spaced seats per island, then the middle and ends.
 // Each index stays put as the visible group grows.
 export const villaCapacity = 20;
@@ -11,6 +12,7 @@ export function seatPosition(i) {
 }
 export const stops = {
   ...destinations,
+  darts: dartLine,
   avenue: { x: 0, z: curb - 1.37, yaw: Math.PI - 0.79, pitch: -0.035 },
   entry: { x: 0, z: 7.85, yaw: 0, pitch: -0.08 },
   lounge: { x: -9.55, z: 5.82, yaw: 0.56, pitch: -0.17 },
@@ -35,7 +37,7 @@ export function room({ x, z }) {
   if (x < -15.7 && z > -19) return "西岸礁滩";
   if (z >= curb - 3.6) return "椰林大道";
   if (z > 9.2) return "花园长廊";
-  if (x > 4 && z < -10 && z >= slope.top) return "露天淋浴";
+  if (x > 4 && x < 7.5 && z < -10 && z >= slope.top) return "露天淋浴";
   if (z <= slope.end) return "潮汐湾沙滩";
   if (z < slope.top) return "海滨步道";
   if (z < -8.35) return "海景露台";
@@ -71,7 +73,7 @@ export function floorPlan(footprints, seats) {
     { left: -24, right: -13.93, back: -2.25, front: curb },
     { left: -15.94, right: -9.45, back: 8.03, front: curb },
     { left: 9.45, right: 16, back: 8.03, front: curb },
-    { left: 7.48, right: 16, back: slope.end, front: -8.05 },
+    { left: 11.22, right: 16, back: slope.end, front: -8.05 },
     // The pool and the rest of the deck have no access to the sand.
     {
       left: -16,
@@ -81,6 +83,12 @@ export function floorPlan(footprints, seats) {
     },
     {
       left: slope.x + slope.half - margin,
+      right: eastSlope.x - eastSlope.half + margin,
+      back: slope.end,
+      front: slope.top,
+    },
+    {
+      left: eastSlope.x + eastSlope.half - margin,
       right: 16,
       back: slope.end,
       front: slope.top,
@@ -99,11 +107,16 @@ export function floorPlan(footprints, seats) {
       )
     );
   }
+  const partitions = walls
+    .slice(0, footprints.length)
+    .filter((w, i) => footprints[i].max.y > 1.52);
   function clear(a, b) {
-    if (!free(b)) return false;
+    return free(b) && unblocked(a, b, walls);
+  }
+  function unblocked(a, b, obstacles) {
     const dx = b.x - a.x,
       dz = b.z - a.z;
-    for (const w of walls) {
+    for (const w of obstacles) {
       let start = 0,
         end = 1;
       if (dx === 0) {
@@ -181,7 +194,7 @@ export function floorPlan(footprints, seats) {
       }
     }
   }
-  return { free, clear, route };
+  return { free, clear, route, visible: (a, b) => unblocked(a, b, partitions) };
 }
 
 export function visitor(plan, reduceMotion = false) {

@@ -1,8 +1,9 @@
+import { dartGame, dartLine } from "./darts.js";
 import { walkBack } from "./villa-life.js";
 import { lookLock } from "./look-lock.js";
 import { petVisit } from "./pet-visit.js";
 import { nearestPool } from "./recreation.js";
-import { beachVisit, lounges } from "./bay.js";
+import { beachVisit } from "./bay.js";
 import { visitorBody } from "./visitor-body.js";
 import { villaAudio } from "./radio.js";
 import { bayNotices } from "./bay-notices.js";
@@ -38,6 +39,7 @@ export function walkControls({
   );
   const body = visitorBody(scene, house, camera, audio.effect, castPool);
   const carry = body.carry;
+  let darts;
   let priorView = false;
   function endCarry(result) {
     if (result) {
@@ -159,6 +161,7 @@ export function walkControls({
           "walkGather",
           "walkSettings",
           "leave",
+          "walkExpand",
         ]
       : ["use", "drink", "table", "spike"];
     const options = ids.map($).filter((b) => !b.hidden);
@@ -214,7 +217,7 @@ export function walkControls({
     if (player) return;
     ensureVilla();
     roof = house.getObjectByName("canopy");
-    visit = beachVisit(audio.effect);
+    visit = beachVisit(audio.effect, plan, actors);
     visit.pet = pet;
     body.reset();
     body.dress(visitorStyle());
@@ -276,6 +279,13 @@ export function walkControls({
   function nearby(p) {
     if (pet.active || visit.sports.activity || carry.active || visit.bed >= 0)
       return;
+    if (
+      Math.abs(p.x - dartLine.x) < 1.62 &&
+      Math.abs(p.z - dartLine.z) < 1.06 &&
+      Math.cos(p.yaw) < -0.35
+    )
+      return ["darts", "玩飞镖"];
+    if (visit.actions(p).chair >= 0) return;
     if (Math.abs(p.x + 10.84) < 1.68 && p.z > 0.5 && p.z < 2.9)
       return ["radio", "选择唱片"];
     if (room(p) === "灵感室") return ["ideas", "讨论灵感"];
@@ -327,7 +337,7 @@ export function walkControls({
           style: partner.style,
         };
     }
-    if (key === "e" && visit.bed >= 0) notices.arrive();
+    if (key === "e" && visit.bed >= 0 && !visit.seat.kind) notices.arrive();
     if (before !== visit.sports.activity || key === "e") pause();
     changed = true;
     return true;
@@ -533,6 +543,11 @@ export function walkControls({
       if (!e.repeat) use("spike");
       return;
     }
+    if (e.code === "Space" && visit.bed >= 0) {
+      e.preventDefault();
+      if (!e.repeat) use("space");
+      return;
+    }
     if (e.code === "Space" && e.target.closest?.("button")) return;
     if (visit.bed >= 0) return;
     if (moves.includes(e.code)) {
@@ -570,7 +585,7 @@ export function walkControls({
   window.addEventListener("blur", () => {
     cancelPress();
     pause();
-    social.reset();
+    if (social.menu) social.close();
   });
   document.addEventListener("visibilitychange", () => {
     cancelPress();
@@ -657,6 +672,7 @@ export function walkControls({
     changed = false;
     last = ms;
     const p = player.position;
+    visit.checkSeat(p);
     const sport = visit.sports.activity;
     if (
       carry.active &&
@@ -712,7 +728,7 @@ export function walkControls({
     if (sport?.type === "pool")
       p.pitch = Math.max(-0.64, Math.min(0.48, p.pitch));
     if (!third && visit.bed >= 0) {
-      const yaw = lounges[visit.bed].yaw;
+      const yaw = visit.seat.yaw;
       p.yaw = yaw + Math.max(-1.42, Math.min(1.42, p.yaw - yaw));
       p.pitch = Math.max(-0.97, Math.min(0.65, p.pitch));
     }
@@ -734,10 +750,7 @@ export function walkControls({
       : carry.active
         ? {
             f:
-              carry.active.kind === "carry" &&
-              !carry.active.flight &&
-              !carry.active.landing &&
-              nearestPool(p)
+              !carry.active.flight && !carry.active.landing && nearestPool(p)
                 ? "抛进泳池"
                 : null,
             r: carry.active.flight || carry.active.landing ? null : "放下",
@@ -771,7 +784,9 @@ export function walkControls({
             fishing: "西岸垂钓",
           }[sport.type]
         : visit.bed >= 0
-          ? "伞下躺椅"
+          ? !visit.seat.kind
+            ? "伞下躺椅"
+            : room(p) + (visit.reclined ? " · 休憩" : " · 就座")
           : room(p)) + (goal ? "　→　" + goal.textContent : "");
     if ($("location").textContent !== title) $("location").textContent = title;
     const routeTip = title + " · 带路 G";
@@ -784,6 +799,15 @@ export function walkControls({
   }
   return {
     leave,
+    playDarts() {
+      if (player) {
+        if (pet.active || carry.active || visit.sports.activity || notices.open)
+          return;
+        release();
+      }
+      darts ??= dartGame(audio.effect);
+      darts();
+    },
     petMenu,
     forTalk() {
       cancelPress();

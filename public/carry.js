@@ -82,8 +82,7 @@ export function carryRig(parent, play, castPool) {
   }
   function toss(p) {
     const pool = nearestPool(p);
-    if (!held || held.kind === "hug" || held.landing || held.flight || !pool)
-      return false;
+    if (!held || held.landing || held.flight || !pool) return false;
     const yaw = Math.atan2(p.x - pool.x, p.z - pool.z);
     held.flight = { pool, time: 0, yaw };
     return true;
@@ -168,7 +167,25 @@ export function carryRig(parent, play, castPool) {
       l.shoulder.rotation.x = 1.03 + 0.9 * kick;
       l.elbow.rotation.x = 0.65;
     });
-    if (held.kind === "hug") {
+    // Unfold from the cradle through the wind-up before releasing the guest.
+    const transfer = flight ? step(t, 0, 0.36) : 0;
+    if (held.kind === "hug" && transfer < 1) {
+      const joints = flight
+        ? [
+            actor.body,
+            ...[v, actor].flatMap((a) =>
+              a.limbs.flatMap((l) => [
+                l.hip,
+                l.knee,
+                l.ankle,
+                l.shoulder,
+                l.elbow,
+              ]),
+            ),
+          ]
+        : [];
+      const raised = joints.map((j) => j.quaternion.clone());
+      const launch = flight && actor.body.position.clone();
       const { response } = held;
       const adult = !!castPool?.();
       const bob = reduce
@@ -223,11 +240,15 @@ export function carryRig(parent, play, castPool) {
         a.shoulder.rotation.z = (i ? 1 : -1) * 0.17;
         a.elbow.rotation.x = 1.22 + (i ? 0.1 : -0.16);
       }
+      if (flight) {
+        actor.body.position.lerp(launch, transfer);
+        joints.forEach((j, i) => j.quaternion.slerp(raised[i], transfer));
+      }
     }
     const down = held.landing
       ? step(held.landing.time, 0, 0.61)
       : step(t, 2.05, 2.91);
-    held.supportWeight = lift * (1 - down);
+    held.supportWeight = lift * (1 - down) * (1 - transfer);
     const origin = held.origin;
     if (origin && lift < 1 && !flight) {
       const turn = root
@@ -305,7 +326,7 @@ export function carryRig(parent, play, castPool) {
     advance,
     render,
     support(v) {
-      if (held?.kind !== "hug") return;
+      if (held?.kind !== "hug" || !held.supportWeight) return;
       for (const side of [0, 1]) {
         const contact = root.localToWorld(
           new T.Vector3(
@@ -335,11 +356,12 @@ export function carryRig(parent, play, castPool) {
     status(p) {
       if (!held) return "";
       if (held.landing) return "轻轻放下 " + held.name;
-      if (held.kind === "hug")
+      if (held.kind === "hug" && !held.flight)
         return (
           held.name +
           " · " +
-          (held.age < 3 ? held.response.hug : "抱着走 · R 放下")
+          (held.age < 3 ? held.response.hug : "抱着走 · R 放下") +
+          (nearestPool(p) ? " · F 抛进泳池" : "")
         );
       if (held.flight)
         return held.flight.splashed

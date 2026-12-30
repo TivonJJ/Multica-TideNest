@@ -68,7 +68,10 @@ test("拿杯、喝咖啡、躺下、在边桌取放和起身共享同一只杯�
     assert.ok(visit.use("r", p));
     assert.equal(visit.cup, i);
     assert.equal(visit.actions(p).drink, false);
-    assert.ok(!visit.use("f", p));
+    assert.equal(visit.commands(p).f, "坐起");
+    assert.ok(visit.use("f", p));
+    assert.equal(visit.reclined, false);
+    assert.equal(visit.cup, i);
     assert.ok(visit.use("e", p));
     assert.deepEqual(p, landing);
     assert.equal(visit.actions(stops.cafe).primary, null);
@@ -85,9 +88,11 @@ test("拿杯、喝咖啡、躺下、在边桌取放和起身共享同一只杯�
     "fabric",
     "cup",
     "fabric",
+    "fabric",
     "cup",
     "fabric",
     "cup",
+    "fabric",
     "fabric",
     "cup",
     "cup",

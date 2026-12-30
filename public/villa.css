@@ -3096,3 +3096,250 @@ html:not(.home) #viewport {
     padding-inline: 6px;
   }
 }
+
+#darts {
+  width: min(94vw, 560px);
+  padding: 18px 22px;
+  border: 1px solid #61958b;
+  border-radius: 25px;
+  background: radial-gradient(ellipse at 50% 35%, #23635d, #092c30);
+  box-shadow:
+    0 6px #062328,
+    0 22px 56px #001b24a6;
+  color: #fff1cf;
+  text-align: center;
+}
+#darts::backdrop {
+  background: #0c222998;
+  backdrop-filter: blur(6px);
+}
+#darts header {
+  display: flex;
+  position: static;
+  background: none;
+  border: 0;
+  height: auto;
+  padding: 0;
+  align-items: center;
+  gap: 16px;
+  color: inherit;
+}
+#darts header div:first-child {
+  text-align: left;
+  margin-right: auto;
+}
+#darts h2 {
+  font-size: 20px;
+  margin: 0;
+}
+#darts small {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #87d7c3;
+}
+#darts strong {
+  font-size: 26px;
+  color: #ffc66a;
+}
+#darts button {
+  font-weight: 700;
+  background: #ffe9bd;
+  border: 0;
+  color: #16473e;
+  border-radius: 14px;
+  padding: 8px 14px;
+  box-shadow: 0 3px #b27b46;
+}
+#darts header button {
+  font-size: 22px;
+  line-height: 1;
+  padding: 8px 12px;
+}
+.dartStage {
+  position: relative;
+  width: min(100%, max(185px, calc(100dvh - 255px)));
+  aspect-ratio: 1;
+  margin: 12px auto;
+  overflow: hidden;
+}
+#darts canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+  cursor: crosshair;
+  touch-action: none;
+}
+.dartStage i,
+.dartHits span {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.dartStage i {
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 2px #06232891,
+    inset 0 0 0 1px #06232891;
+  width: 17px;
+  height: 17px;
+}
+.dartHits span {
+  width: 10px;
+  height: 10px;
+  background: #ffcc59;
+  border: 2px solid #062328;
+}
+.dartHits span::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 2px;
+  width: 3px;
+  height: 25px;
+  transform: rotate(35deg);
+  transform-origin: bottom;
+  background: white;
+  box-shadow: 0 -7px 0 2px #ff9a43;
+}
+.dartMeter {
+  height: 10px;
+  border-radius: 8px;
+  position: relative;
+  margin: 14px 8%;
+  background: linear-gradient(
+    90deg,
+    #0a2426,
+    #449a89 61%,
+    #ffbf53 61% 75%,
+    #449a89 75%,
+    #0a2426
+  );
+}
+.dartMeter b {
+  position: absolute;
+  top: -4px;
+  width: 5px;
+  height: 18px;
+  background: white;
+  border-radius: 6px;
+  transform: translateX(-50%);
+}
+#darts p {
+  font-size: 13px;
+  margin: 8px 0;
+  color: #b3d5ce;
+}
+
+#directory h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+#memberCount {
+  color: #42736b;
+  font-size: 13px;
+}
+#memberSearch {
+  width: 100%;
+  padding: 10px 12px;
+  color: #183e3d;
+  background: #eeefe5;
+  border: 1px solid #ccd9cd;
+  border-radius: 12px;
+  font: inherit;
+}
+#memberList {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  max-height: min(55dvh, calc(100dvh - 300px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 4px 5px 1px;
+}
+.home #officePanel #memberList button[data-member] {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto 10px;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  width: 100%;
+  padding: 9px;
+  border-radius: 15px;
+  border: 1px solid #b9d2c45e;
+  color: #18423e;
+  background: #ffffffa6;
+  box-shadow: 0 2px #345e4621;
+}
+.home
+  #officePanel
+  #memberList
+  button[data-member]:is(:hover, :focus-visible, [aria-current]) {
+  background: #def2e8;
+  border-color: #94cabb;
+}
+#memberList span {
+  color: #fdf1ce;
+  font-weight: 700;
+  text-align: center;
+  line-height: 32px;
+  border-radius: 12px;
+  background: linear-gradient(#399c8e, #106456);
+}
+#memberList strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+#memberList small {
+  color: #467069;
+  font-size: 12px;
+}
+#memberList [data-state="阻塞"] small {
+  color: #b0481a;
+}
+#memberList i {
+  font-size: 22px;
+  color: #527772;
+  font-style: normal;
+}
+#memberPreferences .row:not([hidden]) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#memberPreferences .row label {
+  margin: 0;
+  min-width: 68px;
+}
+#memberPreferences select {
+  width: auto;
+  flex: 1;
+  min-width: 105px;
+}
+#memberPreferences #contactTools {
+  margin-top: 12px;
+}
+#memberPreferences #identityHint {
+  color: #38665c;
+}
+#memberPreferences #trial button {
+  padding: 8px 12px;
+}
+#viewport.departing {
+  pointer-events: none;
+}
+@media (max-width: 490px) {
+  .tour .walkTools {
+    gap: clamp(3px, 1.1vw, 6px);
+    padding-inline: 4px;
+  }
+  .tour .walkTools button.gameIcon {
+    width: min(9.75vw, 37px);
+  }
+}
