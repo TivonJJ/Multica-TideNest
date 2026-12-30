@@ -1,3 +1,4 @@
+import { followWeather } from "./local-weather.js";
 import { bindSound } from "./audio-settings.js";
 import { nameDisplay } from "./name-display.js";
 const $ = (id) => document.getElementById(id);
@@ -54,8 +55,13 @@ const weatherFields = `<fieldset class="climateOptions">
 <legend>别墅环境</legend>
 <div class="skySwatch"><i></i><strong id="skyLabel">白天 · 晴朗</strong></div>
 <label>时间<select id="dayTime">
-<option value="day">白天</option><option value="dawn">清晨</option><option value="dusk">日落</option><option value="night">夜晚</option><option value="auto">跟随本机时间</option>
-</select></label><label>天气<select id="weather"><option value="clear">晴朗</option><option value="rain">小雨</option><option value="storm">雷雨</option></select></label>
+<option value="auto">跟随本机时间</option><option value="day">白天</option><option value="dawn">清晨</option><option value="dusk">日落</option><option value="night">夜晚</option>
+</select></label><label>天气<select id="weather"><option value="auto">跟随本机位置</option><option value="clear">晴朗</option><option value="cloudy">多云</option><option value="snow">下雪</option><option value="rain">小雨</option><option value="storm">雷雨</option></select></label>
+<section id="localWeather">
+<button id="weatherSync" type="button">允许定位</button>
+<small id="weatherHint" role="status"></small>
+<small>仅发送保留一位小数的经纬度到 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>，每 15 分钟更新。</small>
+</section>
 </fieldset>`;
 
 // Share only non-sensitive settings. A stored preference never starts playback.
@@ -198,14 +204,7 @@ export function settings(villa) {
     $("soundButton").onclick = () => open("radio");
   } else {
     nameDisplay($("showNames"), () => {});
-    const update = () =>
-      ($("skyLabel").textContent =
-        $("dayTime").selectedOptions[0].text +
-        " · " +
-        $("weather").selectedOptions[0].text);
-    for (const key of ["dayTime", "weather"])
-      $(key).addEventListener("change", update);
   }
   choose("sky");
-  return preferences;
+  return () => { preferences(); followWeather(); };
 }

@@ -1,6 +1,8 @@
 import * as T from "three";
 
-// The clock uses local time only. Weather is simulated and needs no location.
+import { period } from "./local-weather.js";
+export { period };
+
 const palette = {
   dawn: [0xffdac0, 0x8499cf, 0xffc198, 0xffdfd1, 0x96b7cc, 1.28, 1.15, 0.72, 9],
   day: [0xfff3d7, 0x6acbff, 0xfff0d2, 0xfdf7ef, 0xffffff, 1.57, 1.83, 1.2, 0],
@@ -9,15 +11,6 @@ const palette = {
     0x364977, 0x091431, 0xa5bbff, 0x819ce6, 0x244069, 0.63, 0.58, 0.38, 36,
   ],
 };
-export function period(hour) {
-  return hour < 5 || hour >= 20
-    ? "night"
-    : hour < 8
-      ? "dawn"
-      : hour < 17
-        ? "day"
-        : "dusk";
-}
 export function climate({ scene, sky, sea, sun, fill, hemi, palms }) {
   const group = new T.Group();
   scene.add(group);
@@ -98,23 +91,32 @@ export function climate({ scene, sky, sea, sun, fill, hemi, palms }) {
     }),
   );
   beads.frustumCulled = false;
-  let mode, wet, storm, power;
+  const flakes = field(
+    drops.slice(0, 3000),
+    new T.PointsMaterial({
+      color: 0xffffff,
+      size: 0.068,
+      transparent: true,
+      opacity: 0.83,
+      depthWrite: false,
+    }),
+  );
+  flakes.frustumCulled = false;
+  let mode, skyType, wet, storm, power;
   function set(light, weather) {
-    if (
-      mode === light &&
-      wet === (weather !== "clear") &&
-      storm === (weather === "storm")
-    )
-      return;
+    if (mode === light && skyType === weather) return;
     mode = light;
-    wet = weather !== "clear";
+    skyType = weather;
+    wet = weather === "rain" || weather === "storm";
     storm = weather === "storm";
+    const dim = weather !== "clear";
+    flakes.visible = weather === "snow";
     const night = mode === "night",
       day = mode === "day";
     const [low, high, key, ambient, ocean, h, k, f, warm] = palette[mode];
     const grey = new T.Color(storm ? 0x344560 : 0x879cab);
     const tint = (c) =>
-      new T.Color(c).lerp(grey, wet ? (night ? 0.18 : 0.74) : 0);
+      new T.Color(c).lerp(grey, dim ? (night ? 0.18 : 0.74) : 0);
     const p = sky.attributes.position,
       c = sky.attributes.color;
     const top = tint(high);
@@ -131,17 +133,17 @@ export function climate({ scene, sky, sea, sun, fill, hemi, palms }) {
     sea.material.color.copy(tint(ocean));
     hemi.color.set(ambient);
     hemi.groundColor.set(night ? 0x998bb4 : 0xfbd4b3);
-    hemi.intensity = h * (wet ? 0.78 : 1);
+    hemi.intensity = h * (dim ? 0.78 : 1);
     sun.color.set(key);
     sun.position.set(mode === "dusk" ? 21 : -13, day ? 23 : 10, day ? 8 : -15);
-    power = k * (wet ? 0.35 : 1);
+    power = k * (dim ? 0.35 : 1);
     fill.intensity = f;
-    for (const l of lamps) l.intensity = warm + (wet ? 10 : 0);
-    orb.visible = !day && !wet;
+    for (const l of lamps) l.intensity = warm + (dim ? 10 : 0);
+    orb.visible = !day && !dim;
     orb.scale.setScalar(night ? 2.9 : 4.3);
     orb.position.set(mode === "dusk" ? 26 : -25, night ? 15 : 7, -65);
     orb.material.color.set(night ? 0xfff7de : 0xffe08b);
-    starscape.visible = night && !wet;
+    starscape.visible = night && !dim;
     rain.visible = beads.visible = wet;
   }
   function tick(t) {
@@ -151,6 +153,17 @@ export function climate({ scene, sky, sea, sun, fill, hemi, palms }) {
     palms.forEach((p, i) => {
       p.rotation.z = (storm ? 0.085 : 0.018) * Math.sin(t * 1.3 + i * 2);
     });
+    if (flakes.visible) {
+      const f = flakes.geometry.attributes.position;
+      for (let i = 0; i < f.count; i++)
+        f.setXYZ(
+          i,
+          drops[i * 3] + 0.32 * Math.sin(t + i),
+          11 - ((i * 1.13453 + t * 1.32) % 12),
+          drops[i * 3 + 2],
+        );
+      f.needsUpdate = true;
+    }
     if (!wet) return;
     const p = rain.geometry.attributes.position;
     for (let i = 0; i < p.count; i += 2) {
@@ -211,33 +224,32 @@ export function skyControls(getModel, redraw) {
     weather = $("weather"),
     sound = $("rainSound"),
     sync = rainSound();
-  let active = false, unlocked = false;
-  onAudioGesture(() => { unlocked = true; update(); });
+  const resolved = () =>
+    weather.value === "auto"
+      ? (weather.dataset.resolved ?? "clear")
+      : weather.value;
+  const raining = () => ["rain", "storm"].includes(resolved());
+  let active = false,
+    unlocked = false;
+  onAudioGesture(() => {
+    unlocked = true;
+    update();
+  });
   function update() {
     const day =
       time.value === "auto" ? period(new Date().getHours()) : time.value;
     const model = getModel();
-    model?.set(day, weather.value);
-    $("skyLabel").textContent =
-      { day: "白天", night: "夜晚", dawn: "清晨", dusk: "日落" }[day] +
-      " · " +
-      weather.selectedOptions[0].text;
+    model?.set(day, resolved());
     sync(
-      active && sound.checked && weather.value !== "clear",
+      active && sound.checked && raining(),
       model?.storm,
       unlocked && sound.checked,
     );
     redraw();
   }
-  for (const el of [time, weather, sound]) el.onchange = update;
-
+  sound.onchange = update;
+  weather.addEventListener("skyupdate", update);
   window.addEventListener("pagehide", () => sync(false));
-  window.addEventListener("pageshow", (e) => {
-    if (e.persisted) update();
-  });
-  setInterval(() => {
-    if (time.value === "auto") update();
-  }, 60000);
   update();
   return {
     enter(value) {
@@ -247,7 +259,7 @@ export function skyControls(getModel, redraw) {
       }
     },
     get wet() {
-      return weather.value !== "clear";
+      return raining() || resolved() === "snow";
     },
   };
 }

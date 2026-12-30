@@ -500,16 +500,25 @@ html:not(.home) #panelToggle,
   right: 34px;
   box-shadow: 0 0 0 9px #fff7d145;
 }
-.climateOptions:has(option[value="night"]:checked) .skySwatch {
+.skySwatch[data-day="night"] {
   background: linear-gradient(#152a54, #645581 67%, #355582 68%, #173959);
 }
-.climateOptions:has(option[value="dusk"]:checked) .skySwatch {
+.skySwatch[data-day="dusk"] {
   background: linear-gradient(#ff8c69, #ffcd8e 67%, #368587 68%, #338294);
 }
-.climateOptions:has(option[value="dawn"]:checked) .skySwatch {
+.skySwatch[data-day="dawn"] {
   background: linear-gradient(#baa8d7, #ffdfbd 67%, #79c3ca 68%, #3592a1);
 }
-.climateOptions:has(#weather option:not([value="clear"]):checked) .skySwatch {
+#localWeather:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+#localWeather small:last-child { grid-column: 1 / -1; }
+#localWeather a { color: inherit; }
+.skySwatch[data-sky]:not([data-sky="clear"]) {
   filter: saturate(0.5) brightness(0.8);
 }
 @media (max-width: 460px) {
