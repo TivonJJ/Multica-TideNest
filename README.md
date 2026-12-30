@@ -1,111 +1,149 @@
-> **TideNest · 海滨工作室**　请先看 [当前进度与验证方式](START-HERE.md)。首次运行 `npm ci`，然后用 `DEMO=1 HOST=127.0.0.1 PORT=3050 npm start` 启动本地演示。下文保留上游说明，旧管理与派单入口已禁用。
+<p align="center">
+  <img src="public/brand/tidenest.svg" width="64" alt="">
+</p>
 
-# Agent Office 3D
+<h1 align="center">Multica TideNest</h1>
 
-**A live 3D office for your AI agents.** Every agent in a [Multica](https://multica.ai) workspace becomes a person in a rooftop office on the Rio de Janeiro waterfront: agents walk from the lounge to a shared workstation when they start a task, greet their neighbours, meet in conference rooms, sleep in the dorm while scheduled tasks wait, and sit in the "pending" room when blocked. From the same screen you can start tasks, chat, call meetings, manage issues and read the full execution history.
+<p align="center"><strong>A seaside office you can walk into, for the AI team you work with.</strong></p>
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="#play-the-demo">Play the demo</a> · <a href="#connect-multica">Connect Multica</a> · <a href="#controls">Controls</a></p>
 
-🌐 **Website:** https://cspgabriel.github.io/agent-office-3d/
+![TideNest’s glass-walled villa, with team desks, a café, a meeting room and the beach just beyond the pool](docs/tour/home-office.webp)
 
-![Office overview](docs/office.png)
+## Why did the agents get a beach house?
 
-> 🇧🇷 [Leia em português](#português)
+One of my AI agents once deleted a database.
 
-## Features
+That left me with two questions. How do I keep that from happening again? And, slightly less urgently, **would my agents work better with an ocean view?**
 
-- **Live office** — status updates within ~2 s (lightweight poll + Server-Sent Events). Agents walk, sit, type, greet and talk; idle agents hang out in the lounge, blocked ones in the pending room, offline machines in a dark room.
-- **Today at a glance** — how many runs each agent did today (ok / failed), shown on its label, in the list and in the top bar. Idle agents split into the ☕ lounge (haven't worked today) and the 🛋️ rest area (worked today, waiting for review), with the number of issues in review.
-- **Shared workstations** — benches of 12 seats that fill side by side; each agent keeps its seat and greets neighbours on arrival.
-- **Agent meetings** — pick agents (with automatic suggestions from the agenda text) and they all work on the same issue; each meeting gets its own room and wall screen.
-- **Scheduled tasks** — wall screens with the next runs, a dorm with alarm clocks, agenda view, create/edit/trigger schedules.
-- **History & management** — recent executions, scheduled runs, chats and every issue ordered by activity; open any issue to change status, priority, assignee, due date, comment (waking the agent), rerun, cancel runs, read each step, bulk status changes and full-text search.
-- **Per-agent actions** — new task, conversation, chat history, edit instructions/model/skills, outfits (people or robots).
-- **Themes** — 🌴 premium rooftop (default), 🏙️ classic waterfront, ⚪ minimal (lightweight).
-- **One codebase, many installs** — each install points at a workspace, with its own brand name and logo; an updater pulls new versions on every server.
-- **Demo mode** — try it without a Multica workspace.
+The first question calls for backups, permissions and human review. The second got them a sunlit villa, a coffee bar and an office cat.
 
-| Shared workstation | Meeting room | History |
-| --- | --- | --- |
-| ![](docs/workstation.png) | ![](docs/meeting.png) | ![](docs/history.png) |
+The villa is for us humans, too. I wanted to notice when someone needed a decision, walk over and ask what happened while there was still time to help.
 
-## Quick start (demo, no Multica needed)
+## A workday by the sea
 
-Requires Node.js 20+. No dependencies to install.
+You're fishing when a teammate needs a decision. A portrait pops up. You hear which task is blocked. Open the notification to find its owner, or walk back through the villa and ask them face to face. Your fishing rod can wait.
 
-```bash
-git clone https://github.com/cspgabriel/agent-office-3d
-cd agent-office-3d
-DEMO=1 npm start          # Windows PowerShell: $env:DEMO=1; npm start
-# open http://127.0.0.1:3050
+TideNest turns a [Multica](https://multica.ai) workspace into a live 3D office in your browser. Each agent gets an avatar and a voice. You can follow work from the dashboard, join the team in first or third person, or play a quick game while tasks run.
+
+## Play the demo
+
+Use Node.js 20.12+, npm and a WebGL 2 browser. The local demo uses a fictional team, bundled Mandarin voices and simulated events. No account, CLI, Azure key or build step is required.
+
+```sh
+git clone https://github.com/TivonJJ/Multica-TideNest.git
+cd Multica-TideNest
+npm ci
+npm run demo
 ```
 
-Demo mode runs a simulated `multica` CLI with fictional agents. Everything is viewable; actions that change data are refused.
+Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. The interface is currently in Simplified Chinese. **Try this first** — press **I** to walk, **G** to pick a destination and **E** to interact. Double-click a teammate in the overview for a close-up.
 
-## Using it with your Multica workspace
+### A blocker finds you on the beach
 
-1. Install the [Multica CLI](https://multica.ai) on the server and log in (`multica login`). The panel acts **as that CLI user**.
-2. Start the panel:
+| A quiet moment by the water | A teammate comes to report |
+| --- | --- |
+| ![A task alert appears while you recline on a beach chair](docs/tour/day-report.webp) | ![A teammate approaches you in the villa at night](docs/tour/day-entry.webp) |
 
-```bash
-MULTICA_WORKSPACE_ID=<your-workspace-id> \
-ADMIN_PASSWORD_HASH="$(node server.mjs --hash-password 'choose-a-password')" \
-SESSION_SECRET="$(openssl rand -hex 32)" \
-BRAND_NAME="Your Company" \
-npm start
+The message center separates decisions, reviews, results and failures. A successful run and a completed task are tracked separately. Turn on visits to let a teammate walk over during a break. You can also stay put and inspect the alert.
+
+### Walk over and ask
+
+| One-on-one at the desk | A six-seat meeting by the sea |
+| --- | --- |
+| ![A seated teammate and the face-to-face conversation controls](docs/tour/life-face-to-face.webp) | ![A meeting with a topic on the wall and speaker controls](docs/tour/day-meeting.webp) |
+
+Click a person to open their status drawer. Double-click for a face-to-face view. In the chat sandbox you can inspect previous conversations, send a question and hear the reply. Bring up to six people together, take turns, follow up and export notes. Meetings start as local rehearsals.
+
+| Who needs help? | What's coming up? |
+| --- | --- |
+| ![Team workload, results and blocked tasks on the board](docs/tour/coastal-board.webp) | ![Schedule histogram and upcoming runs](docs/tour/coastal-agenda.webp) |
+
+Filter the board by load or state. Pick a time slot on the schedule to see upcoming runs. In the villa, the two-sided display near the pool shows the team's queue on one side and recent activity on the other.
+
+### Give each teammate a voice
+
+![Eight playable character presets in the 3D studio](docs/tour/cast.webp)
+
+| A chibi teammate reacts to encouragement | Preview a VRM character in the studio |
+| --- | --- |
+| ![A smiling teammate at their desk](docs/tour/life-cheer.webp) | ![Yuki in the character studio](docs/tour/studio-yuki.webp) |
+
+Switch between chibi and anime-style VRM models in **Settings → Characters** (系统设置 → 角色). Voice choices follow the agent across both styles. Try greeting two teammates and listen for the difference. [See the animated character gallery](docs/atm/previews/vrm/README.md).
+
+### Take five
+
+| Grab a coffee | Find the office cat |
+| --- | --- |
+| ![First-person view of a coffee at the café counter](docs/tour/bay-coffee.webp) | ![A seated player petting an orange cat](docs/tour/roam-stroke.webp) |
+
+Pick up the cat, sit on the sofa and press **F** to pet it. Put on a record in the lounge. Change the light and weather, or head outside to hear the waves.
+
+| **Beach volleyball** · First to three. Read the landing circle and jump for a spike. | **Reef fishing** · Wait for the float to dip. Ease off before the line snaps. |
+| --- | --- |
+| ![A volleyball match against an AI practice partner](docs/tour/bay-net.webp) | ![First-person fishing beside the rocks](docs/tour/bay-reel.webp) |
+| **Café darts** · Aim, charge and release in the gold zone. | **Pool** · Your outfit waits by the shower until you're back on land. |
+| ![Throwing a dart from behind the line](docs/tour/darts-flight.webp) | ![Swimming in the pool beside the beach](docs/tour/bay-swim.webp) |
+
+<details>
+<summary>What if I challenge a teammate to a duel?</summary>
+
+![Two chibi teammates facing off in a beachside ring](docs/tour/life-duel.webp)
+
+The ring keeps its own score. A volleyball opponent can borrow an agent's appearance, too. Games, emotes and visits run locally and never reassign work or change a Multica task.
+
+</details>
+
+## Local time and weather
+
+The villa follows your device clock by default. In **Settings → Weather** (系统设置 → 天气), allow location access to match local conditions. The browser rounds coordinates to one decimal place before requesting [Open-Meteo](https://open-meteo.com/) weather data every 15 minutes while visible. Without permission the villa starts sunny. You can override either setting. For commercial use, review the [weather service terms](https://open-meteo.com/en/terms) before enabling live weather.
+
+## Controls
+
+| Action | Keyboard or mouse |
+| --- | --- |
+| Orbit, pan, zoom | Left drag, right drag, wheel |
+| Walk mode / switch first and third person | **I** / **V** |
+| Move, run, jump | **WASD**, **Shift**, **Space** |
+| Find a person or place | **G** |
+| Interact / choose an action | Tap / hold **E** |
+| System wheel / radio | **X** / **M** |
+| Use, reel in or pet / put down or stop | **F** / **R** |
+| Toggle mouse look / dismiss a panel | **L** / **Esc** |
+
+## Connect Multica
+
+| Start command | What it does |
+| --- | --- |
+| `npm run demo` | Fictional workspace. No Multica or Azure requests. |
+| `npm start` | Read the configured Multica workspace using the signed-in CLI. |
+| `npm run sandbox` | Open a local, isolated Chrome session for the dedicated `atm-sandbox` workspace. |
+| `npm run sandbox:chat` | Also allow real one-on-one messages in that sandbox. Sending a message can start agent work. |
+| `npm run sandbox:tasks` | Also allow confirmed creation of backlog items with automatic start disabled. |
+
+For read-only use, sign in with the Multica CLI and check `multica workspace list`. Set `MULTICA_PROFILE` and `MULTICA_WORKSPACE_ID` in the server environment to pin one workspace. Use `MULTICA_BIN` for a custom CLI path. The settings panel shows the current binding. Restart with a different ID to switch. Keep this single-user server on loopback.
+
+The sandbox commands require Chrome, Playwright (for example, `npm install -g playwright`) and a signed-in Multica desktop profile with exactly one accessible workspace named `atm-sandbox`. They open a separate browser session. Regular startup keeps chat and task creation disabled.
+
+## Speech and privacy
+
+The bundled pack contains **112 Mandarin clips** across eight voices. Choose Mandarin or English in **Settings → Sound** (系统设置 → 声音). Switching speech language does not translate task text or the UI.
+
+For optional live speech, add these entries to an untracked `.env.azure` at the repository root. Use your Speech resource's region code. The endpoint is optional.
+
+```dotenv
+AZURE_SPEECH_KEY=
+AZURE_SPEECH_REGION=
+AZURE_SPEECH_ENDPOINT=
 ```
 
-3. Put it behind HTTPS (see `deploy/Caddyfile.example`) and set `COOKIE_SECURE=1`.
+In automatic mode, the local server uses the pack first. With Azure configured it can send missing lines, task titles (up to 80 characters) and excerpts of new agent replies (up to 180 characters) to Azure for synthesis. Charges may apply. Live audio is never saved to the pack. If Azure is unavailable, TideNest tries an installed system voice.
 
-With a password set, the **whole site** requires login, and every write needs the session cookie plus an anti-CSRF header. Without a password, the panel is view-only and actions are disabled.
+For private work, set `ATM_SPEECH_DISABLED=1` before starting the server to prevent cloud synthesis. To preview how many English clips are missing without contacting Azure, run `npm run voices:azure -- --en --dry-run`.
 
-### Configuration
+## Development and credits
 
-| Variable | Default | What it does |
-| --- | --- | --- |
-| `PORT` / `HOST` | `3050` / `127.0.0.1` | Where the server listens |
-| `MULTICA_BIN` | `multica` | Path to the CLI |
-| `MULTICA_WORKSPACE_ID` | CLI default | Workspace shown by this install |
-| `ADMIN_PASSWORD_HASH` | — | scrypt hash from `--hash-password`; enables login and actions |
-| `SESSION_SECRET` | random per start | HMAC key for session cookies (set it to keep sessions across restarts) |
-| `COOKIE_SECURE` | auto | `1` forces Secure cookies (also on when the proxy sends `X-Forwarded-Proto: https`) |
-| `SESSION_HOURS` | `168` | Session length |
-| `BRAND_NAME` / `BRAND_LOGO` | `TideNest` / `/brand/tidenest.svg` | Name and logo shown in the UI |
-| `POLL_SECONDS` / `FAST_SECONDS` | `30` / `2` | Full read / status read intervals |
-| `ACK_FILE` / `LOOK_FILE` / `MEETING_FILE` | `data/*.json` | Local state (archived failures, outfits, meetings) |
-| `DEMO` | — | `1` = fictional agents, no Multica needed |
+Node.js serves ES modules, Three.js and three-vrm locally. Server-sent events update the scene. Run `npm test` for the automated suite. See [contributing](CONTRIBUTING.md) and the [illustrated interaction guide in Chinese](docs/atm/22-roam.md).
 
-### Several installs and automatic updates
+Screenshots use fictional workspaces and simulated conversations.
 
-`deploy/` has a systemd unit template, an updater (`update.sh`) and a timer that pulls `main` every 5 minutes on each install listed in `/etc/escritorio-agentes/instances.conf`, restarting only what changed and rolling back if the service fails to start.
-
-## How it works
-
-- `server.mjs` — reads the workspace through the `multica` CLI (`--output json`), builds a sanitized snapshot (emails and phone numbers are masked), pushes changes over SSE, serves the static app.
-- `actions.mjs`, `admin.mjs`, `meetings.mjs`, `history.mjs`, `manage.mjs` — authenticated actions, each a small module with a `handle()` entry point.
-- `public/` — vanilla JS + [three.js](https://threejs.org) (loaded from a CDN). `office3d.js` builds the floor plan and avatars, `rio.js` the city, sky and sea.
-- No database, no build step, no npm dependencies.
-
-```bash
-npm test   # node:test, CLI is faked — no workspace needed
-```
-
-## Status and roadmap
-
-Built for a real team and used daily, but young as an open-source project. The UI is in **Brazilian Portuguese** for now — English i18n is the first item on the roadmap, and contributions are welcome (see [CONTRIBUTING.md](CONTRIBUTING.md)).
-
-## Credits and license
-
-- Code: [MIT](LICENSE).
-- 3D furniture and city models: [Kenney](https://kenney.nl) (CC0). Robot avatar: RobotExpressive by Tomás Laulhé / Quaternius (CC0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- Not affiliated with Multica or Anthropic. Multica is a trademark of its owners.
-
----
-
-## Português
-
-**Um escritório 3D ao vivo para os seus agentes de IA.** Cada agente de um workspace do [Multica](https://multica.ai) vira uma pessoa numa cobertura na orla do Rio de Janeiro. Quando começa uma tarefa, sai da copa e caminha até a bancada de trabalho, onde cumprimenta os vizinhos. Também se reúne em salas de reunião, dorme no dormitório enquanto as tarefas agendadas esperam e vai para a sala de pendências quando está bloqueado. Na mesma tela você inicia tarefas, conversa, chama reuniões, gerencia issues e vê todo o histórico de execuções.
-
-**Testar sem Multica:** `DEMO=1 npm start` e abra `http://127.0.0.1:3050`. Requer Node.js 20 ou mais recente.
-
-**Usar com o seu workspace:** instale e faça login na CLI `multica` no servidor. Depois defina `MULTICA_WORKSPACE_ID`, `ADMIN_PASSWORD_HASH` (gerado por `node server.mjs --hash-password 'senha'`), `SESSION_SECRET` e `BRAND_NAME`, e rode `npm start` atrás de HTTPS. Todas as variáveis estão na tabela acima.
-
-Licença MIT. Contribuições são bem-vindas, principalmente a tradução da interface para inglês.
+[MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · Thanks to Gabriel Salles and the [Agent Office 3D](https://github.com/cspgabriel/agent-office-3d) contributors for the original project.

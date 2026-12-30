@@ -98,7 +98,7 @@
 ## 已确认的选择与参考
 
 - [产品总览](ATM-PRD-and-Technical-Spec.md) · [看板与指标](docs/atm/01-dashboard.md) · [空间与镜头](docs/atm/02-studio.md) · [实现与验收](docs/atm/03-delivery.md)
-- 本仓库为 TivonJJ/Multica-Agent-Office。重建自 [cspgabriel/agent-office-3d](https://github.com/cspgabriel/agent-office-3d) 的 efd4142fc6d8e57c4372a1e7e2132e9f889b3de7。旧定制版只在本机开发，未找回其完整代码。根目录 README 和 docs 原版截图仅作基线。保留 LICENSE、模型许可与 THIRD_PARTY_NOTICES.md。
+- 当前仓库为 [TivonJJ/Multica-TideNest](https://github.com/TivonJJ/Multica-TideNest)。重建自 [cspgabriel/agent-office-3d](https://github.com/cspgabriel/agent-office-3d) 的 efd4142fc6d8e57c4372a1e7e2132e9f889b3de7。旧定制版只在本机开发，未找回其完整代码。根目录 README 已更新为 TideNest 中英双语说明，docs 原版截图仅作基线。保留 LICENSE、模型许可与 THIRD_PARTY_NOTICES.md。
 - 最后一次基线检查记录为 23 个 Node 测试、演示接口返回 28 个模拟 Agent。重装后在仓库根目录用 Node.js 22.13+ 运行 npm test，再用 DEMO=1 HOST=127.0.0.1 PORT=3050 npm start。若端口已占用另选端口。打开本机 3050 端口，验证完结束本次演示进程。不要启动真实派单。
 - 语音和恢复记录单独在外接卷的 ATM-Recovery-20261228/。RECOVERY.md 是历史线索，ATM-恢复对照.html 可查看上游图片和试听。14 个 MP3 仅属缓存，未提交。不要复制其他项目的恢复材料或导入任何旧密钥。
 - 后续一次只交付一个可验证变更。先从最新 main 建工作分支。检查 git status、暂存差异、测试和敏感文件，按仓库策略合并并推送，禁止强推。若认证、测试或保护规则阻塞，保留本地提交和独立备份，如实标记尚未同步。不要把“本地提交”记作“远端备份”。

@@ -1,10 +1,11 @@
 {
-  "name": "agent-office-3d",
+  "name": "multica-tidenest",
   "version": "1.0.0",
   "private": true,
-  "description": "A live 3D office for your AI agents: Multica workspace agents as people in a Rio de Janeiro rooftop office — tasks, meetings, schedules, history and management.",
+  "description": "A playable 3D seaside office for Multica AI agents. Follow tasks, hear about blockers and play beach volleyball with your team.",
   "type": "module",
   "scripts": {
+    "demo": "node scripts/demo.mjs",
     "start": "node server.mjs",
     "voices:azure": "node scripts/azure-reactions.mjs",
     "sandbox": "node scripts/sandbox.mjs",
@@ -19,16 +20,16 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/cspgabriel/agent-office-3d"
+    "url": "https://github.com/TivonJJ/Multica-TideNest.git"
   },
   "keywords": [
-    "ai-agents",
     "multica",
+    "ai-agents",
     "threejs",
-    "3d",
+    "vrm",
+    "virtual-office",
     "dashboard",
-    "claude",
-    "agent-office"
+    "tidenest"
   ],
   "dependencies": {
     "@pixiv/three-vrm": "3.3.0",

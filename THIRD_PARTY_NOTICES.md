@@ -19,6 +19,8 @@ The six short nonverbal effects in `public/audio/reactions/` were generated with
 
 The Mandarin MP3s in `public/audio/azure/` are synthetic speech generated with Microsoft Azure AI Speech from TideNest’s fixed character lines. The source lines, voice names and generation tool are in `public/voice-lines.js`, `public/affection.js` and `scripts/azure-reactions.mjs`. No workspace content or live conversations are included in the pack.
 
+Optional local weather uses [Open-Meteo](https://open-meteo.com/) [weather data](https://open-meteo.com/en/docs) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). TideNest groups weather codes into visual conditions. See the [API service terms](https://open-meteo.com/en/terms) for free non-commercial usage and commercial plans.
+
 All other code in this repository is licensed under the MIT license (see `LICENSE`).
 
 ## VRM previews
