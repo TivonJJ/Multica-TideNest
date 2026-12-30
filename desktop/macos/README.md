@@ -17,7 +17,7 @@ open dist/TideNest.app
 
 Set `NODE_LICENSE` if the Node license is outside the parent of the binary's directory. The build produces an ad-hoc signed local app for the current architecture. It has no Developer ID signing or notarization. The app embeds Node, the two runtime JS dependencies, tracked public assets and the service code. Credentials, workspace data, repository history and development tools stay out of the bundle.
 
-The self-test reads a bundled reaction, decodes each chime, starts an isolated demo on a temporary port and checks the served resources. The optional WebKit check loads the villa and verifies communication with the host using a detached view and a temporary storage profile. Neither test plays audio. Run `npm test` for shared behavior, including native bridge fallback and cancellation.
+The self-test reads a bundled reaction, decodes each chime, starts an isolated demo on a temporary port and checks the served resources. The optional WebKit check loads the villa in a hidden view with a temporary storage profile. It injects one simulated blocker after the initial demo snapshot, then checks that the native bridge receives one alert and one speech request containing the task title. Neither test plays audio. Run `npm test` for shared behavior, including native bridge fallback and cancellation.
 
 ## Controls and data
 

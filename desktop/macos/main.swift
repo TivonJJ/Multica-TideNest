@@ -76,7 +76,7 @@ func selfTest() throws {
     let deadline = Date().addingTimeInterval(24)
     var result = ""
     var pending = false
-    while Date() < deadline && result != "ready" {
+    while Date() < deadline && (result != "ready" || !host.receivedReport) {
       RunLoop.current.run(until: Date().addingTimeInterval(0.25))
       if pending { continue }
       pending = true
@@ -87,6 +87,18 @@ func selfTest() throws {
             const view=document.getElementById('viewport')
             if (view?.dataset.view !== 'house' || !(Number(view.dataset.count)>0))
               return window.probeError || document.getElementById('loadScene')?.textContent || 'loading'
+            if (window.probeSent) return window.probeError || 'waiting for bridge'
+            if (!window.demoEvents || !window.lastSnapshot) return 'waiting for initial event'
+            if (!document.hidden) return 'expected a hidden test view'
+            window.probeSent=true
+            const data=JSON.parse(window.lastSnapshot)
+            window.demoEvents.close()
+            const agent=data.agents[0]
+            const issue={id:'qa',agentId:agent.id,status:'blocked',title:'QA503'}
+            data.issues.push(issue)
+            agent.blocked.push(issue)
+            data.updatedAt=new Date(Date.parse(data.updatedAt)+1000).toISOString()
+            window.demoEvents.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(data)}))
             window.webkit.messageHandlers.tideAudio.postMessage({action:'silence'}).then(v=>window.probeOK=v)
             return 'waiting for bridge'
           })()
@@ -96,11 +108,13 @@ func selfTest() throws {
         pending = false
       }
     }
-    guard result == "ready" else {
-      print("Detached WebKit failed:", result)
+    guard result == "ready", host.receivedReport else {
+      print("Detached WebKit failed:", result, "chimes", host.chimes, "reports", host.reports)
       throw URLError(.cannotLoadFromNetwork)
     }
-    print("OK: detached WKWebView, WebGL villa, demo members and native message reply")
+    print(
+      "OK: hidden WKWebView, WebGL villa, simulated blocker delivered one chime and one voice request"
+    )
   }
   print("OK: bundled read-only demo, WebGL assets, voice clip, four chimes, URL restrictions")
 }
@@ -115,6 +129,9 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
   var original: NSRect?
   var quitting = false
   let output = Pipe()
+  var chimes = 0
+  var reports = 0
+  var receivedReport: Bool { chimes == 1 && reports == 1 }
   func configureView() {
     let config = WKWebViewConfiguration()
     config.preferences.isElementFullscreenEnabled = true
@@ -124,7 +141,15 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       config.userContentController.addUserScript(
         WKUserScript(
           source: """
-              for(const name of ["taskVoice","chimes","effects","ambient","reactions"])localStorage.setItem("atm.sound."+name,"off")
+              for(const name of ["effects","ambience","reactions"])localStorage.setItem("atm.sound."+name,"off")
+              window.EventSource=class extends EventSource {
+                constructor(...args) {
+                  super(...args)
+                  if (args[0] !== "/api/events") return
+                  window.demoEvents=this
+                  this.addEventListener("message",e=>window.lastSnapshot=e.data)
+                }
+              }
               window.addEventListener('error',e=>window.probeError=e.message)
               window.addEventListener('unhandledrejection',e=>window.probeError=String(e.reason))
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -260,7 +285,19 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       replyHandler(false, nil)
       return
     }
+    // Stop the self-test immediately before playback. Check actual delivery
+    // of the synthetic task title and signal, without changing system volume.
     if testing && (body["action"] as? String) != "silence" {
+      if let level = body["level"] as? NSNumber, level.doubleValue > 0 {
+        if body["action"] as? String == "chime", body["kind"] as? String == "blocked" {
+          chimes += 1
+        }
+        if body["action"] as? String == "voice", let text = body["text"] as? String,
+          text.contains("QA503")
+        {
+          reports += 1
+        }
+      }
       replyHandler(true, nil)
       return
     }
