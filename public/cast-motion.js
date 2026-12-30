@@ -114,7 +114,7 @@ export function applyMotion(
         );
         continue;
       }
-    } else if (actor.performer) {
+    } else if (actor.performer || phase === "sofa") {
       joint("UpperLeg").rotation.set(limb.hip.rotation.x, 0, -sign * 0.045);
       joint("LowerLeg").rotation.x = limb.knee.rotation.x;
       joint("Foot").rotation.set(limb.ankle.rotation.x, sign * 0.08, 0);
@@ -126,6 +126,8 @@ export function applyMotion(
     const reach =
       actor.performer ||
       actor.gesturing ||
+      phase === "sofa" ||
+      phase === "sea" ||
       phase === "coffee" ||
       phase === "report" ||
       actor.thinking ||

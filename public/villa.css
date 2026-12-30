@@ -439,6 +439,7 @@ kbd {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+#volleyScore span:last-child { max-width: min(9em, 20vw); overflow: hidden; text-overflow: ellipsis; }
 #volleyScore b { font-size: 22px; }
 #volleyScore small { color: #fff8dc; min-width: 4em; text-align: center; }
 #volleyScore small ~ * { color: #ffad83; }

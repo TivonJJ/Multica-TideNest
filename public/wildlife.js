@@ -1,6 +1,6 @@
 import * as T from "three";
 import { shapes } from "./island.js";
-import { beachY } from "./bay.js";
+import { beachY, ground } from "./bay.js";
 import { strand } from "./sculpt.js";
 const { oval, mesh, group } = shapes;
 const cream = 0xfff4db,
@@ -15,8 +15,7 @@ function animal(parent, kind) {
     body = group(p, 0, lizard ? 0.098 : 0.284, 0);
   p.name = kind;
   p.userData.animal = kind;
-  p.visible = false;
-  const size = lizard ? 0.79 : cat ? 0.89 : 1.06;
+  p.scale.setScalar(lizard ? 0.79 : cat ? 0.89 : 1.06);
   const h = lizard ? 0.14 : 0.34;
   oval(body, coat, 0, 0, 0, 0.31, h, 0.625);
   oval(body, cream, 0, -0.026, -0.055, 0.27, h * 0.91, 0.536);
@@ -103,11 +102,7 @@ function animal(parent, kind) {
   );
   return {
     p,
-    show(t, x, y, z, sign, scale) {
-      p.visible = scale > 0;
-      p.scale.setScalar(size * scale);
-      p.position.set(x, y, z);
-      p.rotation.y = (sign * Math.PI) / 2;
+    pose(t, resting) {
       const phase = t * (lizard ? 16 : 11);
       const fed = p.userData.fedUntil > performance.now();
       head.rotation.x = fed ? -0.25 + 0.24 * Math.cos(t * 13) : 0;
@@ -121,7 +116,7 @@ function animal(parent, kind) {
         (leg, i) =>
           (leg.rotation.x =
             (i === 0 || i === 3 ? 1 : -1) *
-            (p.userData.handled || p.userData.restUntil ? 0.045 : 0.55) *
+            (resting ? 0.045 : 0.55) *
             Math.cos(phase)),
       );
     },
@@ -133,60 +128,87 @@ export const trails = [
   { z: [5, -4.89], y: 0, half: 6.9 },
   { z: [-24.54, -17.19], y: beachY, half: 8 },
 ];
-export function wildlife(scene, random = Math.random) {
-  const animals = ["cat", "dog", "lizard"].map((kind) => animal(scene, kind));
-  let last = 0;
-  const lanes = trails.map((route) => ({ ...route, start: 0, duration: 0 }));
-  return (t) => {
-    const dt = Math.max(0, t - last);
+// Each animal owns its route. Nothing despawns at the end of a lane or
+// borrows a held pet for a new visit. A drop starts a local patrol.
+export function wildlife(scene, random = Math.random, plan) {
+  const routes = trails.flatMap((lane) => lane.z.map((z) => ({ ...lane, z })));
+  const walkers = ["cat", "dog", "lizard"].map((kind, i) => {
+    const choices = routes.filter((r) => i === 2 || (r.y === 0) === (i === 0));
+    const route = choices[Math.floor(random() * choices.length)];
+    routes.splice(routes.indexOf(route), 1);
+    const a = animal(scene, kind);
+    const sign = random() < 0.5 ? -1 : 1;
+    const x = (random() - 0.5) * route.half * 1.75;
+    a.p.position.set(x, route.y, route.z);
+    a.p.rotation.y = (sign * Math.PI) / 2;
+    return {
+      a,
+      sign,
+      speed: 0.63 + random() * 0.38,
+      goal: { x: -sign * route.half, z: route.z },
+      route,
+      wait: 0,
+    };
+  });
+  let last;
+  return (t, visitor) => {
+    const dt = Math.min(0.2, Math.max(0, t - (last ?? t)));
     last = t;
-    for (const lane of lanes) {
-      const pet = lane.animal?.p;
-      if (
-        pet &&
-        (pet.userData.handled || pet.userData.restUntil > performance.now())
-      ) {
-        lane.start += dt;
-        const { x, y, z } = pet.position,
-          angle = pet.rotation.y;
-        const remaining = (pet.userData.restUntil - performance.now()) / 450;
-        lane.animal.show(
-          t,
-          x,
-          y,
-          z,
-          lane.sign,
-          pet.userData.handled ? 1 : Math.min(1, remaining),
-        );
-        pet.rotation.y = angle;
-        continue;
+    const now = performance.now();
+    for (const w of walkers) {
+      const pet = w.a.p,
+        data = pet.userData,
+        p = pet.position;
+      const close =
+        visitor && Math.hypot(p.x - visitor.x, p.z - visitor.z) < 1.65;
+      const busy =
+        data.handled ||
+        data.restUntil > now ||
+        data.fedUntil > now ||
+        data.attentionUntil > now ||
+        close;
+      if (!busy && data.restUntil) {
+        delete data.restUntil;
+        w.home = { x: p.x, z: p.z };
+        w.goal = null;
+        w.wait = 0;
       }
-      if (pet?.userData.restUntil) {
-        delete pet.userData.restUntil;
-        lane.start = t - lane.duration;
+      if (!busy) w.wait = Math.max(0, w.wait - dt);
+      if (!busy && !w.goal && !w.wait) {
+        w.sign *= -1;
+        if (w.home) {
+          const theta = random() * 2 * Math.PI;
+          const q = {
+            x: w.home.x + 1.8 * Math.cos(theta),
+            z: w.home.z + 1.8 * Math.sin(theta),
+          };
+          if (plan?.clear(p, q)) w.goal = q;
+          else if (plan?.clear(p, w.home)) w.goal = w.home;
+          else w.wait = 1;
+        } else w.goal = { x: -w.sign * w.route.half, z: w.route.z };
       }
-      if (t >= lane.start + lane.duration) {
-        if (lane.animal) lane.animal.p.visible = false;
-        const pool = animals.filter((a) => !lanes.some((l) => l.animal === a));
-        lane.animal = pool[Math.floor(random() * pool.length)];
-        lane.start = t + (lane.duration ? 4 + random() * 14 : random() * 2);
-        lane.duration = 13 + random() * 6;
-        lane.level = lane.z[Math.floor(random() * lane.z.length)];
-        lane.sign = random() < 0.5 ? -1 : 1;
+      let yaw = pet.rotation.y;
+      const moving = !busy && !!w.goal && dt > 0;
+      if (moving) {
+        const dx = w.goal.x - p.x,
+          dz = w.goal.z - p.z,
+          d = Math.hypot(dx, dz);
+        const step = Math.min(1, (w.speed * dt) / Math.max(d, 0.001));
+        if (d > 0.001) {
+          const turn = Math.atan2(-dx, -dz) - yaw;
+          yaw +=
+            Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 8);
+          p.x += step * dx;
+          p.z += step * dz;
+          p.y = ground(p.z, p.x);
+        }
+        if (step === 1) {
+          w.wait = 0.85 + random() * 2.3;
+          w.goal = null;
+        }
       }
-      const u = (t - lane.start) / lane.duration;
-      if (u < 0) {
-        lane.animal.p.visible = false;
-        continue;
-      }
-      lane.animal.show(
-        t,
-        lane.sign * (1 - 2 * u) * lane.half,
-        lane.y,
-        lane.level,
-        lane.sign,
-        Math.min(1, u * 25, (1 - u) * 25),
-      );
+      if (moving) pet.rotation.y = yaw;
+      w.a.pose(t, !moving);
     }
   };
 }

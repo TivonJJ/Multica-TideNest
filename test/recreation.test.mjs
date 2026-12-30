@@ -238,7 +238,7 @@ test("球场沿海岸布置，W/S 朝海或别墅移动，落点在场内", () =
   assert.ok(s.activity.position.z > z);
 });
 
-test("动物轮换走沙滩与办公室的空闲通道，路线不穿工位和球场", () => {
+test("三只动物持续在沙滩与办公室的空闲通道活动，路线不穿工位和球场", () => {
   for (const n of [1, 6, 20]) {
     furnish(n);
     for (const path of trails)
@@ -253,7 +253,7 @@ test("动物轮换走沙滩与办公室的空闲通道，路线不穿工位和�
   for (let i = 0; i < 150; i++) {
     frame(i);
     const visible = group.children.filter((o) => o.visible);
-    assert.ok(visible.length <= 2);
+    assert.equal(visible.length, 3);
     for (const a of visible) {
       seen.add(a.name);
       assert.ok(plan.free(a.position));
@@ -277,6 +277,7 @@ test("下水、冲洗、打球和躺椅共用泳装，退出恢复自选造型",
     assert.ok(visit.use("e", p));
     draw(p);
     assert.ok(swim?.visible && !casual?.visible);
+    assert.equal(!!scene.getObjectByName("volley-rival"), dest === "volley");
     assert.equal(rack.visible, dest === "pool" || dest === "terrace");
     assert.equal(
       rack.children[0].children[0].geometry,
@@ -286,6 +287,7 @@ test("下水、冲洗、打球和躺椅共用泳装，退出恢复自选造型",
     visit.use(dest === "beach" ? "e" : "r", p);
     draw(p);
     assert.ok(casual.visible && !swim.visible);
+    assert.equal(scene.getObjectByName("volley-rival"), undefined);
     assert.ok(!rack.visible);
   }
 });
@@ -403,4 +405,28 @@ test("精准提竿与反向控竿加快收线并降低张力，鱼会掉头", ()
   assert.equal(early.a.side, -1);
   pull(early, "KeyD");
   assert.equal(early.a.steer, 1);
+});
+
+test("动物在长时间互动、跨越原路线终点和放下后保持可见且不会被拉回旧路线", () => {
+  const root = new T.Group();
+  const update = wildlife(root, () => 0.31, plan);
+  update(0);
+  const pet = root.getObjectByName("dog");
+  pet.userData.handled = true;
+  pet.position.set(0, 1, 7.2);
+  for (let i = 0; i < 360; i++) {
+    update(i * 0.2);
+    assert.equal(pet.visible, true);
+    assert.deepEqual(pet.position.toArray(), [0, 1, 7.2]);
+  }
+  delete pet.userData.handled;
+  pet.position.y = 0;
+  pet.userData.restUntil = performance.now() - 1;
+  for (let i = 360; i < 680; i++) {
+    const before = pet.position.clone();
+    update(i * 0.2);
+    assert.ok(pet.visible && pet.scale.x > 0.7);
+    assert.ok(plan.clear(before, pet.position));
+    assert.ok(pet.position.distanceTo(before) < 0.22);
+  }
 });

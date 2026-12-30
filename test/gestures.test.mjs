@@ -130,3 +130,25 @@ test("对话口型跟随脸部曲面，保留眨眼并恢复三种原始表情",
     );
   }
 });
+
+test("各角色均可抱起和亲吻，反应随形象变化，抱起时不能误抛", async () => {
+  const { characters } = await import("../public/characters.js");
+  const { affection } = await import("../public/affection.js");
+  const carry = carryRig(new T.Scene(), () => {});
+  const lines = new Set();
+  for (const [id, profile] of Object.entries(characters)) {
+    const response = affection(id);
+    lines.add(response.kiss);
+    assert.equal(response.nod, profile.gender === "male");
+    carry.grab({ ...actor, agent: { ...actor.agent, characterId: id } }, "hug");
+    assert.equal(carry.toss(stops.pool), false);
+    assert.ok(carry.status(stops.pool).includes(response.hug));
+    carry.lower(stops.entry, { clear: () => true });
+    assert.equal(carry.advance(stops.entry, 0.3), undefined);
+    assert.ok(carry.active);
+    const result = carry.advance(stops.entry, 0.4);
+    assert.equal(result.id, actor.agent.id);
+    assert.equal(carry.active, null);
+  }
+  assert.equal(lines.size, Object.keys(characters).length);
+});

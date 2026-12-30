@@ -6,6 +6,7 @@ const path = require("node:path");
   const headed = process.env.HEADED === "1";
   const browser = await chromium.launch({
     headless: !headed,
+    channel: "chromium",
     args: headed ? [] : ["--enable-unsafe-swiftshader"],
   });
   try {
@@ -33,7 +34,28 @@ const path = require("node:path");
       };
     });
     const vrm = process.env.CHARACTERS === "vrm";
-    if (vrm) await p.addInitScript(() => localStorage.setItem("atm.coast.characters", "vrm"));
+    if (vrm)
+      await p.addInitScript(() =>
+        localStorage.setItem("atm.coast.characters", "vrm"),
+      );
+    if (!vrm)
+      await p.addInitScript(() =>
+        localStorage.setItem("atm.character.v1.sample-2", "heng"),
+      );
+    await p.route("**/villa.js", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body:
+          (await response.text()) +
+          `
+        window.residentState=()=>{
+          const v=actors.find(a=>a.agent.id==="sample-2");
+          return {phase:v.motion.phase,returning:v.motion.returning,held:walk.carriedId,
+            x:v.motion.x,z:v.motion.z,character:v.agent.characterId};
+        };`,
+      });
+    });
     await p.goto(url + "/villa.html");
     await p.waitForFunction(() => !!window.feed?.onmessage);
     const agents = ["乔", "澄", "林", "夏", "宁", "周"].map((name, i) => ({
@@ -83,6 +105,40 @@ const path = require("node:path");
     });
     await p.waitForSelector("#greet:visible");
     assert.match(await p.innerText("#greet"), /林/);
+    await p.keyboard.press("v");
+    await p.waitForSelector("#perspective[aria-pressed=true]");
+    await p.keyboard.press("e");
+    await p.waitForSelector("#chat:visible");
+    await shot("third");
+    await p.click("[data-gesture=kiss]");
+    await p.waitForSelector("canvas.stunt");
+    await p.waitForTimeout(920);
+    await shot("kiss");
+    await p.waitForSelector("canvas.stunt", { state: "detached" });
+    await p.click("#greet");
+    await p.click("[data-gesture=hug]");
+    await p.waitForSelector("#sportStatus:visible");
+    await p.waitForTimeout(700);
+    await shot("hug");
+    await p.keyboard.down("s");
+    await p.waitForTimeout(1100);
+    await p.keyboard.up("s");
+    await p.keyboard.press("r");
+    await p.waitForFunction(() => window.residentState().returning);
+    const mid = await p.evaluate(() => window.residentState());
+    assert.equal(mid.held, null);
+    await shot("return");
+    await p.waitForFunction(() => window.residentState().phase === "desk");
+    assert.equal(await p.getAttribute("#perspective", "aria-pressed"), "true");
+    console.log("第三人称亲吻、抱起、步行返岗", mid.character);
+    await p.keyboard.press("v");
+    await p.click("#route");
+    await p.click("#visit");
+    await p.waitForSelector("#visit[aria-pressed=true]", { state: "attached" });
+    await p.waitForSelector("#visit[aria-pressed=false]", {
+      state: "attached",
+    });
+    await p.waitForSelector("#greet:visible");
     await p.keyboard.press("e");
     await p.waitForSelector("#chat:visible");
     await shot("menu");

@@ -1,4 +1,5 @@
-// Both modes share a temporary cast. Only the duel uses the separate ring.
+// Paired actions share a temporary cast. Only the duel uses the separate ring.
+import { affection } from "./affection.js";
 import * as T from "three";
 import { figure, animate, shapes } from "./island.js";
 import { reactFace } from "./face.js";
@@ -133,6 +134,7 @@ export function stuntStage(castPool) {
   }
   function compose(aspect) {
     camera.aspect = aspect;
+    camera.near = 0.05;
     camera.fov = site ? 54 : 40;
     camera.updateProjectionMatrix();
     if (site) {
@@ -232,6 +234,57 @@ export function stuntStage(castPool) {
       });
     }
   }
+  function kissFrame(t, aspect) {
+    const profile = affection(guest.agent.characterId);
+    const adult = !!castPool?.();
+    const lean = step(t, 0.22, 1.02) - step(t, 1.38, 2.12);
+    const react = step(t, 0.87, 1.38) - step(t, 2.28, 2.84);
+    const gap = adult ? 0.51 - 0.397 * lean : 0.62 - 0.32 * lean;
+    stars.visible = false;
+    body(hero, t, -gap, 0.785, 0, -1.62, 0, 0.26 + lean * 0.39);
+    body(guest, t, gap, 0.785, 0, 2.46, 0, 0.22);
+    hero.body.position.z = 0.045 * lean;
+    if (adult) {
+      hero.spine.rotation.x = -0.095 * lean;
+      for (const l of hero.limbs) {
+        l.shoulder.rotation.x -= 0.18 * lean;
+        l.elbow.rotation.x += 0.35 * lean;
+      }
+    }
+    hero.head.rotation.z = -0.09 * lean;
+    guest.head.rotation.z = profile.tilt * react;
+    guest.head.rotation.x = profile.nod
+      ? 0.16 * react * Math.sin(7 * t)
+      : 0.085 * react;
+    guest.head.rotation.y = 0.23 * react;
+    const arm = guest.limbs[0];
+    arm.shoulder.rotation.x += react * (profile.nod ? 0.48 : 0.67);
+    arm.elbow.rotation.x += react * (profile.nod ? 0.82 : 1.34);
+    reactFace(
+      guest.head,
+      t < 0.68 ? "smile" : t < 0.68 + profile.delay ? "shock" : profile.mood,
+    );
+    reactFace(hero.head, lean > 0.85 ? "joy" : "smile");
+    for (const v of [hero, guest]) {
+      v.shadow.position.x = v.body.position.x;
+      castPool?.()?.present(v, t);
+    }
+    const headY = (v) =>
+      rig.worldToLocal(
+        (v.cast?.head ?? v.head).getWorldPosition(new T.Vector3()),
+      ).y;
+    const height = headY(guest);
+    hero.body.position.y += (height - headY(hero)) * lean;
+    const d = Math.max(adult ? 1.94 : 2.45, (adult ? 2.12 : 2.7) / aspect);
+    camera.aspect = aspect;
+    camera.fov = 37;
+    camera.near = Math.max(0.05, d - 1.08);
+    camera.updateProjectionMatrix();
+    camera.position.copy(
+      rig.localToWorld(new T.Vector3(0.29, height + 0.16, d)),
+    );
+    camera.lookAt(rig.localToWorld(new T.Vector3(0, height - 0.13, 0)));
+  }
   function render(renderer, visitorRoot) {
     if (!site) return renderer.render(scene, camera);
     const hidden = [
@@ -319,5 +372,5 @@ export function stuntStage(castPool) {
     cast.clear();
     hero = guest = null;
   }
-  return { scene, camera, start, frame, render, duelFrame, clear };
+  return { scene, camera, start, frame, kissFrame, render, duelFrame, clear };
 }

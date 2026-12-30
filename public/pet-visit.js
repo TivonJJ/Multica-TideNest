@@ -21,8 +21,9 @@ export function petVisit(scene, plan, camera, play) {
     if (pet) {
       delete pet.userData.handled;
       pet.rotation.x = pet.rotation.z = 0;
+      pet.userData.attentionUntil = performance.now() + 1200;
     }
-    pet = action = null;
+    pet = action = near = null;
     held = treat.visible = false;
   }
   function touchable(o, p) {

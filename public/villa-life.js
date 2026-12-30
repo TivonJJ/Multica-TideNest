@@ -70,6 +70,7 @@ function settle(m, place) {
     at: place,
     goal: place,
     path: [],
+    returning: false,
     delay: 0,
   });
 }
@@ -86,6 +87,25 @@ function journey(m, to, plan) {
   m.goal = to;
   m.transfer = first;
   m.path = [first, ...path, to];
+  return true;
+}
+// Transfer the landing pose to the real resident. Keep the latest goal so
+// a meeting or work update during the carry can supersede the old seat.
+export function walkBack(m, point, plan) {
+  const next = {
+    ...m,
+    x: point.x,
+    z: point.z,
+    yaw: point.yaw,
+    stand: 1,
+    at: null,
+    phase: "walk",
+    stride: 0,
+    delay: 0,
+    returning: true,
+  };
+  if (!journey(next, m.goal, plan)) return false;
+  Object.assign(m, next);
   return true;
 }
 function advance(m, dt) {
@@ -216,6 +236,9 @@ export function routines(plan) {
     }
     for (const [id, pause] of rest) {
       const v = present.get(id);
+      // A personal visit doesn't use up a member's break. Work, weather and
+      // meetings still preempt the seat immediately.
+      if (focus === id || v?.motion.returning) pause.until += dt;
       if (
         !v ||
         stale ||
@@ -271,7 +294,7 @@ export function routines(plan) {
         attending.get(id) ??
         (calling ? report.place : rest.get(id)?.spot) ??
         m.desk;
-      if (reduced || layout || v.agent.state === "offline") {
+      if ((reduced && !m.returning) || layout || v.agent.state === "offline") {
         settle(m, to);
       } else if (m.goal.key !== to.key) {
         m.delay = 0;

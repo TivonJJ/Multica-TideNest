@@ -1,3 +1,4 @@
+import { affection } from "./affection.js";
 import { actionWheel } from "./action-wheel.js";
 import { reactFace } from "./face.js";
 import { throwSpace } from "./throw-space.js";
@@ -46,9 +47,11 @@ function handRig(scene) {
   oval(hand, 0xf7bb90, -0.057, 0.049, -0.016, 0.078, 0.079, 0.128);
   return hand;
 }
-function pose(v, camera, hand, action, dt, turn) {
+function pose(v, camera, hand, action, dt, turn, visitor) {
   const m = v.motion;
-  const delta = turn ? angleDelta(faceAngle(m, camera.position) - m.yaw) : 0;
+  const delta = turn
+    ? angleDelta(faceAngle(m, visitor ?? camera.position) - m.yaw)
+    : 0;
   v.turn =
     m.phase === "walk" ? 0 : mix(v.turn ?? 0, delta, Math.min(1, dt * 10));
   v.body.rotation.y += v.turn;
@@ -65,7 +68,7 @@ function pose(v, camera, hand, action, dt, turn) {
   const oscillation = Math.sin(age * 11) * weight;
   if (kind === "shake") {
     v.rise = m.stand + (1 - m.stand) * weight;
-    camera.rotation.x += (1 - m.stand) * 0.146 * weight;
+    if (!visitor) camera.rotation.x += (1 - m.stand) * 0.146 * weight;
     v.body.position.y += (1 - m.stand) * 0.24 * weight;
     v.limbs.forEach(({ hip, knee, ankle }) => {
       hip.rotation.x *= 1 - weight;
@@ -81,17 +84,18 @@ function pose(v, camera, hand, action, dt, turn) {
     shoulder.rotation.z = mix(0.18, -0.28, weight);
     wrist.rotation.x = -shoulder.rotation.x - elbow.rotation.x;
     // Follow the actual palm in world space, including the rise and shake.
-    v.alignHand = () => {
-      const contact = v.cast
-        ? v.cast.hands[1].getWorldPosition(new T.Vector3())
-        : wrist.localToWorld(new T.Vector3(0, -0.036, -0.055));
-      const origin = new T.Vector3(0.31, -0.38, -0.04)
-        .applyQuaternion(camera.quaternion)
-        .add(camera.position);
-      hand.position.lerpVectors(origin, contact, weight);
-      hand.lookAt(origin);
-      hand.visible = weight > 0.01;
-    };
+    if (!visitor)
+      v.alignHand = () => {
+        const contact = v.cast
+          ? v.cast.hands[1].getWorldPosition(new T.Vector3())
+          : wrist.localToWorld(new T.Vector3(0, -0.036, -0.055));
+        const origin = new T.Vector3(0.31, -0.38, -0.04)
+          .applyQuaternion(camera.quaternion)
+          .add(camera.position);
+        hand.position.lerpVectors(origin, contact, weight);
+        hand.lookAt(origin);
+        hand.visible = weight > 0.01;
+      };
   } else if (kind === "slap" || kind === "scold") {
     const bounce = Math.max(0, age - 0.44);
     const recoil = bounce ? Math.sin(15 * bounce) * Math.exp(-3.2 * bounce) : 0;
@@ -110,7 +114,7 @@ function pose(v, camera, hand, action, dt, turn) {
       v.head.rotation.x -= 0.24 * weight;
       v.head.rotation.y += 0.2 * oscillation;
     }
-    if (kind === "slap" && age < 0.72) {
+    if (!visitor && kind === "slap" && age < 0.72) {
       v.alignHand = () => {
         const spot = v.cast
           ? v.cast.head.localToWorld(new T.Vector3(-0.066, 0.051, -0.08))
@@ -173,6 +177,7 @@ export function socialControls({
   canvas,
   getActors,
   visitorStyle,
+  thirdView = () => null,
   onGrab,
   onTalk,
   enabled,
@@ -191,15 +196,23 @@ export function socialControls({
     openId,
     action,
     changed = false;
-  const visible = (v) =>
-    hasLineOfSight(ray, house, getActors(), camera.position, v);
+  const eyes = new T.Vector3();
   function target() {
     if (!enabled()) return null;
-    const { x, y, z } = camera.position;
-    return aimedAt(
-      getActors(),
-      { x, y, z, yaw: camera.rotation.y, pitch: camera.rotation.x },
-      visible,
+    const p = thirdView();
+    // The chase camera may be several metres behind the visitor, across a
+    // partition. Always use the visitor's own reach and line of sight.
+    if (p) eyes.set(p.x, 1.54 + p.height, p.z);
+    else eyes.copy(camera.position);
+    const view = {
+      x: eyes.x,
+      y: eyes.y,
+      z: eyes.z,
+      yaw: p?.yaw ?? camera.rotation.y,
+      pitch: p ? -0.13 : camera.rotation.x,
+    };
+    return aimedAt(getActors(), view, (v) =>
+      hasLineOfSight(ray, house, getActors(), eyes, v),
     );
   }
   function close() {
@@ -222,7 +235,8 @@ export function socialControls({
   }
   function canShake(v) {
     const { x, z, phase } = v.motion;
-    const d = Math.hypot(camera.position.x - x, camera.position.z - z);
+    const from = thirdView() ?? camera.position;
+    const d = Math.hypot(from.x - x, from.z - z);
     return d >= 0.87 && d <= 1.32 && ["desk", "coffee", "sea"].includes(phase);
   }
   function open(holding = false, held = false) {
@@ -235,7 +249,7 @@ export function socialControls({
       current.agent.name + " · " + labels[current.motion.phase];
     const shake = !holding && canShake(current);
     for (const button of chat.querySelectorAll(
-      '[data-gesture="slap"],[data-gesture="slam"],[data-gesture="duel"],[data-gesture="carry"]',
+      '[data-gesture="slap"],[data-gesture="slam"],[data-gesture="duel"],[data-gesture="carry"],[data-gesture="hug"],[data-gesture="kiss"]',
     ))
       button.disabled = holding;
     chat.querySelector('[data-gesture="shake"]').disabled = !shake;
@@ -253,14 +267,23 @@ export function socialControls({
           onTalk(v.agent.id);
           return;
         }
-        if (kind === "carry") {
+        if (kind === "carry" || kind === "hug") {
           close();
-          onGrab(v);
+          onGrab(v, kind);
           return;
         }
-        if (kind === "slam" || kind === "duel") {
+        if (kind === "slam" || kind === "duel" || kind === "kiss") {
           const place = v.motion.at;
-          const spot = kind === "slam" ? throwSpace(plan, place) : null;
+          const spot =
+            kind === "slam"
+              ? throwSpace(plan, place)
+              : kind === "kiss"
+                ? {
+                    x: eyes.x,
+                    z: eyes.z,
+                    yaw: Math.atan2(eyes.z - place.z, place.x - eyes.x),
+                  }
+                : null;
           if (kind === "slam" && !spot) {
             $("gestureHint").textContent = "附近空间不足，可以试试擂台 PK";
             return;
@@ -276,7 +299,7 @@ export function socialControls({
                   source: v,
                   spot,
                   place,
-                  visitor: camera.position.clone(),
+                  visitor: eyes.clone(),
                 }
               : null,
             v.agent.characterId,
@@ -285,7 +308,12 @@ export function socialControls({
         }
         action = { kind, id: openId, age: 0, source: v };
         if (kind !== "duel") {
-          reply.textContent = v.agent.name + "　" + responses[kind];
+          reply.textContent =
+            v.agent.name +
+            "　" +
+            (kind === "kiss"
+              ? affection(v.agent.characterId).kiss
+              : responses[kind]);
           reply.hidden = false;
         }
       }
@@ -304,7 +332,12 @@ export function socialControls({
         action.id !== id ||
         action.source !== current ||
         (action.kind !== "duel" &&
-          action.age > (action.kind === "slam" ? stuntDuration : 2.15)) ||
+          action.age >
+            (action.kind === "slam"
+              ? stuntDuration
+              : action.kind === "kiss"
+                ? 2.85
+                : 2.15)) ||
         (action.kind === "shake" && !canShake(current))
       ) {
         arena.close();
@@ -313,8 +346,10 @@ export function socialControls({
         reply.hidden = true;
       }
     }
-    const performing = action?.kind === "slam" || action?.kind === "duel";
+    const performing = ["slam", "duel", "kiss"].includes(action?.kind);
     canvas.classList.toggle("stunt", performing);
+    if (action?.kind === "kiss")
+      stage.kissFrame(reduce.matches ? 1.23 : action.age, camera.aspect);
     if (action?.kind === "duel")
       stage.duelFrame(arena.update(dt), camera.aspect, reduce.matches);
     if (action?.kind === "slam") {
@@ -353,6 +388,7 @@ export function socialControls({
           reaction && !performing && !reduce.matches ? reaction : null,
           reduce.matches ? 1 : dt,
           v === current,
+          thirdView(),
         );
         v.gesturing = v === current && !!action;
         if (!v.gesturing && Math.abs(v.turn) < 0.001) v.turn = 0;
@@ -371,8 +407,16 @@ export function socialControls({
     wheelKey: wheel.key,
     releaseWheel: wheel.release,
     duelKey: arena.key,
+    get gesture() {
+      if (!action || !current || reduce.matches || !thirdView()) return null;
+      return {
+        kind: action.kind,
+        age: action.age,
+        yaw: faceAngle(thirdView(), current.motion),
+      };
+    },
     get stage() {
-      return action?.kind === "slam" || action?.kind === "duel" ? stage : null;
+      return ["slam", "duel", "kiss"].includes(action?.kind) ? stage : null;
     },
     get online() {
       return enabled();

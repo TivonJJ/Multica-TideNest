@@ -733,6 +733,49 @@ export function signal(a) {
     return ["派发中", 0x96b4ff];
   return ["空闲", 0xe5ebe2];
 }
+// Break poses sit on the same joint rig used by both renderers. Keep the
+// seated pelvis fixed, varying the weight on each foot and forearm instead.
+function relax(v, phase) {
+  const kind = v.motion.phase;
+  const breath = Math.sin(phase * 1.63),
+    shift = Math.sin(phase * 0.59),
+    glance = Math.sin(phase * 0.37);
+  const sip = Math.max(0, Math.cos(phase * 0.81)) ** 2;
+  const sofa = kind === "sofa",
+    coffee = kind === "coffee";
+  v.spine.rotation.x = (sofa ? 0.135 : -0.02) + breath * 0.018 + shift * 0.033;
+  v.spine.rotation.y = glance * (sofa ? 0.11 : 0.16);
+  v.spine.rotation.z = 0.034 * shift;
+  v.head.rotation.x =
+    (sofa ? -0.105 : 0.025) + breath * 0.029 + (coffee ? 0.12 * sip : 0);
+  v.head.rotation.y = glance * (kind === "sea" ? 0.39 : 0.19);
+  v.head.rotation.z = 0.048 * Math.sin(phase * 0.7);
+  for (const [i, l] of v.limbs.entries()) {
+    const side = i ? 1 : -1;
+    if (sofa) {
+      l.hip.rotation.x = 1.46 + side * 0.055;
+      l.knee.rotation.x = -1.32 + side * (0.12 + shift * 0.09);
+      l.ankle.rotation.x = -l.hip.rotation.x - l.knee.rotation.x;
+    }
+    l.shoulder.rotation.x = sofa
+      ? 0.39 + side * 0.12 + shift * 0.058
+      : 0.083 + side * shift * 0.045;
+    l.elbow.rotation.x = sofa
+      ? 0.88 - side * 0.24 + 0.12 * breath
+      : 0.23 + 0.09 * breath;
+    if (coffee && !i) {
+      l.shoulder.rotation.x = 0.64 + 0.43 * sip;
+      l.elbow.rotation.x = 1.28 + 0.79 * sip;
+      if (v.cup) v.cup.rotation.x = 0.45 * sip;
+    }
+    if (kind === "sea" && i) {
+      const shade = Math.max(0, Math.cos(phase * 0.52)) ** 2;
+      l.shoulder.rotation.x += 1.23 * shade;
+      l.elbow.rotation.x += 1.36 * shade;
+    }
+    l.wrist.rotation.x = -l.elbow.rotation.x - l.shoulder.rotation.x;
+  }
+}
 export function animate(v, t, dt) {
   const m = v.motion;
   const phase = t + (v.seed % 17);
@@ -831,4 +874,5 @@ export function animate(v, t, dt) {
     }
     wrist.rotation.x = -elbow.rotation.x - shoulder.rotation.x;
   });
+  if (["coffee", "sofa", "sea"].includes(m.phase)) relax(v, phase);
 }

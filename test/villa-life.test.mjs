@@ -6,6 +6,7 @@ import { animate } from "../public/island.js";
 import {
   routines,
   resident,
+  walkBack,
   conference,
   breaks,
   workstationPlace,
@@ -212,6 +213,19 @@ test("等待决策可以去沙发，坐在垫上、膝盖在前沿外，恢复�
     assert.ok(joint.y > seat.max.y && joint.y - seat.max.y < 0.13);
     assert.ok(knee.getWorldPosition(new T.Vector3()).x > seat.max.x + 0.08);
   }
+  const before = person.limbs.map((l) => l.elbow.rotation.x);
+  const gaze = person.head.rotation.y;
+  animate(person, 2.8, 0.1);
+  assert.notDeepEqual(
+    person.limbs.map((l) => l.elbow.rotation.x),
+    before,
+  );
+  assert.notEqual(person.head.rotation.y, gaze);
+  run(40, [], { focus: agent.id });
+  assert.equal(motion.at, breaks[1]);
+  assert.ok(walkBack(motion, { x: 0, z: 7.85, yaw: 0 }, plan));
+  run(13);
+  assert.equal(motion.at, breaks[1]);
   agent.work = [{ queued: true }];
   run(0.1);
   assert.equal(motion.goal, motion.desk);
@@ -307,4 +321,41 @@ test("下雨时取消露台短休，室内工位和会议仍可用", () => {
   assert.ok(sim.actors.some((v) => v.motion.goal.phase === "sea"));
   sim.run(1, [], { wet: true });
   assert.ok(!sim.actors.some((v) => v.motion.goal.phase === "sea"));
+});
+
+test("放下的成员从玩家身边寻路返岗，途中会议变更会转向新座位", () => {
+  const { actors, run } = simulation(1);
+  const m = actors[0].motion;
+  assert.ok(walkBack(m, { x: 0, z: 7.85, yaw: 0 }, plan));
+  run(0.5, [], { reduced: true });
+  assert.ok(m.returning && m.phase === "walk");
+  assert.ok(Math.hypot(m.x, m.z - 7.85) < 1);
+  run(0.1, [0], { reduced: true });
+  assert.equal(m.goal.phase, "meeting");
+  assert.ok(m.returning && m.phase === "walk");
+  run(23, [0], { reduced: true });
+  assert.equal(m.phase, "meeting");
+  assert.equal(m.returning, false);
+  assert.equal(m.at, m.goal);
+});
+
+test("从沙发抱走超过一次休息时长，放在沙滩后仍会逐步走回原座坐下", () => {
+  const { actors, run } = simulation(1);
+  const { motion, agent } = actors[0];
+  Object.assign(agent, { state: "blocked", work: [], blocked: [{ id: "i" }] });
+  run(23);
+  const seat = motion.at;
+  assert.equal(seat.phase, "sofa");
+  run(45, [], { focus: agent.id });
+  assert.ok(walkBack(motion, stops.beach, plan));
+  const phases = new Set();
+  for (let i = 0; i < 900 && motion.returning; i++) {
+    const { x, z } = motion;
+    run(1 / 30);
+    assert.ok(Math.hypot(motion.x - x, motion.z - z) < 0.06);
+    phases.add(motion.phase);
+  }
+  assert.deepEqual([...phases], ["walk", "sit", "sofa"]);
+  assert.equal(motion.at, seat);
+  assert.equal(motion.stand, 0);
 });

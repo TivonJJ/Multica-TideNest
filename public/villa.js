@@ -348,7 +348,8 @@ const social = socialControls({
   onTalk: reports.speak,
   plan,
   visitorStyle,
-  onGrab: (v) => walk.grab(v),
+  onGrab: (v, kind) => walk.grab(v, kind),
+  thirdView: () => walk.thirdView,
   scene,
   house,
   camera,
@@ -820,7 +821,11 @@ renderer.setAnimationLoop((ms) => {
   if (
     document.hidden ||
     host.dataset.characters === "loading" ||
-    (!invalidate && ((still && !walk.moving) || ms - last < 32))
+    (!invalidate &&
+      ((still &&
+        !walk.moving &&
+        !(inVilla() && actors.some((v) => v.motion.returning))) ||
+        ms - last < 32))
   )
     return;
   const dt = Math.min(0.12, (ms - last) / 1000);
@@ -842,7 +847,7 @@ renderer.setAnimationLoop((ms) => {
         meetings,
       ),
       stale: stale || !connected,
-      focus: social.focus ?? walk.seeking,
+      focus: walk.carriedId ?? social.focus ?? walk.seeking,
     });
     layoutChanged = false;
   }

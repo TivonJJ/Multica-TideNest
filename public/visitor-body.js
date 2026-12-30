@@ -50,7 +50,7 @@ export function visitorBody(scene, house, camera, play, castPool) {
   let rack;
   const root = group(scene, 0, 0, 0);
   root.visible = false;
-  const activities = activityModels(root);
+  const activities = activityModels(root, castPool);
   const carry = carryRig(root, play, castPool);
   let regular, water, signature, wardrobe;
   function dress(style) {
@@ -147,7 +147,14 @@ export function visitorBody(scene, house, camera, play, castPool) {
     const y = bed ? beachY : ground(base.z, base.x) + p.height;
     const d = Math.hypot(base.x - lastX, base.z - lastZ);
     const walking = !bed && (!a || a.game) && d > 0.0001 && d < 0.85;
-    if (carry.active?.flight) facing = p.yaw;
+    if (carry.active?.landing) {
+      const { time, point } = carry.active.landing;
+      const delta = point.yaw + Math.PI - facing;
+      facing +=
+        Math.atan2(Math.sin(delta), Math.cos(delta)) *
+        T.MathUtils.smoothstep(time, 0, 0.42);
+    } else if (visit.gesture) facing = visit.gesture.yaw;
+    else if (carry.active?.flight) facing = p.yaw;
     else if (bed) facing = bed.yaw;
     else if (a?.game) facing = court.yaw;
     else if (a?.type === "fishing") facing = Math.PI / 2;
@@ -262,6 +269,26 @@ export function visitorBody(scene, house, camera, play, castPool) {
     v.offset = bed ? -0.39 : swimming ? -0.34 : undefined;
     const sample = () => castPool?.()?.present(v, t);
     activities(visit.sports, v, dt, sample);
+    if (visit.gesture) {
+      const { kind, age } = visit.gesture,
+        arm = v.limbs[1];
+      const w =
+        T.MathUtils.smoothstep(age, 0, 0.32) *
+        (1 - T.MathUtils.smoothstep(age, 1.44, 1.94));
+      arm.shoulder.rotation.x =
+        (kind === "shake" ? 1.38 : kind === "slap" ? 1.52 : 0.68) * w;
+      arm.shoulder.rotation.z =
+        0.18 +
+        w *
+          (kind === "wave"
+            ? 1.05
+            : kind === "slap"
+              ? Math.cos(age * 6) * 0.95
+              : -0.36);
+      arm.elbow.rotation.x =
+        (kind === "shake" ? 0.29 + 0.15 * Math.sin(age * 11) : 1.13) * w;
+      v.busyArms = true;
+    }
     carry.render(v, p, reduce);
     visit.pet?.pose(v);
     if (a?.type !== "fishing") sample();

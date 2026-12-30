@@ -1,5 +1,6 @@
 import * as T from "three";
-import { shapes } from "./island.js";
+import { characters } from "./characters.js";
+import { shapes, figure, animate } from "./island.js";
 import { court, pier, shower, shells } from "./recreation.js";
 import { beachY } from "./bay.js";
 const { group, mesh, round, oval } = shapes;
@@ -213,49 +214,60 @@ function tackle(parent) {
   };
 }
 
-// A hovering practice bot has its own silhouette and never borrows an agent.
-function volleyBot(rig) {
-  const bot = group(rig, 0, 0, -2.56);
-  const coral = 0xf76c4b;
-  const visor = 0x102f41;
-  const { soft } = shapes;
-  oval(bot, coral, 0, 0.77, 0, 0.72, 0.81, 0.62);
-  oval(bot, cream, 0, 0.83, 0.105, 0.62, 0.63, 0.54);
-  oval(bot, teal, 0, 0.84, 0.36, 0.19, 0.19, 0.065);
-  oval(bot, cream, 0, 1.39, 0, 1.03, 0.86, 0.87);
-  oval(bot, visor, 0, 1.38, 0.19, 0.94, 0.64, 0.58);
-  mesh(bot, round, ink, 0, 1.86, 0, 0.047, 0.35, 0.047);
-  oval(bot, coral, 0, 2.04, 0, 0.155, 0.155, 0.155);
-  const arms = [-1, 1].map((side) => {
-    oval(bot, coral, side * 0.49, 1.38, 0, 0.16, 0.34, 0.34);
-    soft(bot, 0x76ffe0, side * 0.167, 1.415, 0.469, 0.073, 0.16, 0.042);
-    const arm = group(bot, side * 0.43, 0.94, 0);
-    oval(arm, ink, 0, -0.14, 0.055, 0.14, 0.38, 0.14);
-    oval(arm, coral, 0, -0.34, 0.19, 0.335, 0.4, 0.44);
-    arm.rotation.z = side * 0.23;
-    return arm;
-  });
-  const halo = ring(bot, teal, 0.24, 0.043);
-  halo.position.y = 0.31;
-  return (m, t) => {
-    bot.visible = !!m;
+// A local stand-in shares the selected agent's look, never its work state.
+function volleyPartner(rig, castPool) {
+  let rival, identity;
+  const fallback = { characterId: "cha", style: characters.cha.style };
+  return (m, t, dt) => {
+    const look = m?.opponent ?? fallback;
+    if (rival && (!m || identity !== look)) {
+      rival.cast?.dispose();
+      rival.body.removeFromParent();
+      rival = null;
+    }
     if (!m) return;
-    const swing = Math.sin((Math.PI * m.botHit) / 0.4);
-    bot.rotation.z = T.MathUtils.clamp(
-      (bot.position.x - m.bot.x) * 1.7,
-      -0.23,
-      0.23,
-    );
-    bot.position.x = m.bot.x;
-    bot.position.y = 0.08 * Math.sin(t * 4) + 0.25 * swing;
-    bot.rotation.y = Math.atan2(
-      m.ball.x - m.bot.x,
-      Math.max(1, m.ball.z - m.bot.z),
-    );
-    for (const arm of arms) arm.rotation.x = -0.56 - swing * 1.94;
+    if (!rival) {
+      identity = look;
+      rival = figure(rig, "volley-rival", look.style);
+      rival.body.name = "volley-rival";
+      rival.agent = { characterId: look.characterId, work: [], blocked: [] };
+      rival.performer = rival.busyArms = true;
+      rival.motion = {
+        x: m.bot.x,
+        z: m.bot.z,
+        stand: 1,
+        stride: 0,
+        yaw: Math.PI,
+      };
+    }
+    const r = rival.motion,
+      dx = m.bot.x - r.x;
+    r.x = m.bot.x;
+    r.phase = Math.abs(dx) > 0.001 ? "walk" : "stand";
+    r.stride += Math.abs(dx);
+    r.forward = 0;
+    r.sideways = -Math.sign(dx);
+    r.yaw =
+      Math.PI + Math.atan2(m.ball.x - r.x, Math.max(1, m.ball.z - r.z)) * 0.45;
+    animate(rival, t, dt);
+    const hit = Math.sin((Math.PI * m.botHit) / 0.4);
+    rival.body.position.y += hit * 0.32;
+    rival.spine.rotation.x = -0.13 + 0.12 * hit;
+    rival.head.rotation.x = Math.min(0.27, (m.ball.y - 1.12) * 0.14);
+    for (const [i, l] of rival.limbs.entries()) {
+      l.shoulder.rotation.x = 0.88 + hit * (i ? 1.94 : 1.24);
+      l.shoulder.rotation.z = (i ? 1 : -1) * 0.12;
+      l.elbow.rotation.x = 0.76 - 0.46 * hit;
+      if (r.phase === "stand") {
+        l.hip.rotation.x = 0.24;
+        l.knee.rotation.x = -0.42;
+        l.ankle.rotation.x = 0.18;
+      }
+    }
+    castPool?.()?.present(rival, t);
   };
 }
-function matchModels(parent) {
+function matchModels(parent, castPool) {
   const rig = group(parent, court.x, beachY, court.z);
   rig.rotation.y = court.yaw;
   const ball = group(rig, 0, 0, 0);
@@ -275,7 +287,7 @@ function matchModels(parent) {
     stripe.rotation.z = 0.55;
   }
   const mark = ring(rig, 0xff7246, 0.58, 0.045);
-  const robot = volleyBot(rig);
+  const partner = volleyPartner(rig, castPool);
   const readyMark = ring(rig, 0x14d7a8, 0.59, 0.066);
   const strike = (body, time, smash) => {
     const swing = Math.sin((Math.PI * time) / 0.4);
@@ -291,9 +303,9 @@ function matchModels(parent) {
     }
     body.body.position.y += (smash ? 0.45 : 0.22) * swing;
   };
-  return (a, v) => {
+  return (a, v, dt) => {
     const m = a?.game;
-    robot(m, a?.time);
+    partner(m, a?.time, dt);
     readyMark.visible = !!m?.ready();
     mark.visible = m?.phase === "return" && !readyMark.visible;
     if (!m) {
@@ -311,10 +323,10 @@ function matchModels(parent) {
   };
 }
 
-export function activityModels(parent) {
+export function activityModels(parent, castPool) {
   const showerFx = rain(parent),
     rod = tackle(parent),
-    match = matchModels(parent);
+    match = matchModels(parent, castPool);
   const pickups = shells.map((s, i) => {
     const p = group(parent, s.x, beachY + 0.055, s.z);
     p.rotation.y = i * 1.8;
@@ -359,7 +371,7 @@ export function activityModels(parent) {
       v.head.rotation.x = 0.12;
     }
     rod(a, v, sample);
-    match(a, v);
+    match(a, v, dt);
     wake.visible = a?.type === "pool";
     if (!wake.visible) return;
     const phase = a.stroke;

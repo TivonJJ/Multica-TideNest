@@ -1,3 +1,4 @@
+import { walkBack } from "./villa-life.js";
 import { lookLock } from "./look-lock.js";
 import { petVisit } from "./pet-visit.js";
 import { nearestPool } from "./recreation.js";
@@ -34,10 +35,20 @@ export function walkControls({
   const audio = villaAudio(onPlayback);
   const body = visitorBody(scene, house, camera, audio.effect, castPool);
   const carry = body.carry;
-  function putDown() {
+  let priorView = false;
+  function endCarry(result) {
+    if (result) {
+      const v = actors().find((v) => v.agent.id === result.id);
+      if (v) walkBack(v.motion, result.point, plan);
+    }
     carry.release();
     pause();
-    perspective(false);
+    perspective(priorView);
+  }
+  function putDown() {
+    if (carry.active?.flight) return;
+    pause();
+    carry.lower(player.position, plan, actors());
   }
   const notices = bayNotices(scene, camera, actors, audio, simulate, portrait);
   const tour = host.querySelector(".tour");
@@ -123,9 +134,8 @@ export function walkControls({
       return;
     routes(false);
     if (!system) {
-      if (pet.nearby && petMenu(undefined, held)) return;
+      if (!social.focus && pet.nearby && petMenu(undefined, held)) return;
       if (
-        !third &&
         !visit.sports.activity &&
         !carry.active &&
         visit.bed < 0 &&
@@ -176,7 +186,13 @@ export function walkControls({
     cancelPress();
     routes(false);
     social.reset();
-    carry.release();
+    if (carry.active) {
+      carry.lower(player.position, plan, actors());
+      endCarry({
+        id: carry.active.id,
+        point: carry.active.landing?.point ?? player.position,
+      });
+    }
     pet.drop(player.position);
     player = null;
     audio.shore(null);
@@ -218,7 +234,13 @@ export function walkControls({
   $("leave").onclick = leave;
   for (const b of host.querySelectorAll("[data-stop]")) {
     b.onclick = () => {
-      if (!player || carry.active?.flight || social.stage) return;
+      if (
+        !player ||
+        carry.active?.flight ||
+        carry.active?.landing ||
+        social.stage
+      )
+        return;
       routes(false);
       pause();
       pet.drop(player.position);
@@ -290,6 +312,18 @@ export function walkControls({
     }
     const before = visit.sports.activity;
     if (!visit.use(key, player.position)) return false;
+    const game = visit.sports.activity?.game;
+    if (!before && game) {
+      const choice = selected()?.id;
+      const roster = actors().filter((v) => v.agent.state !== "offline");
+      const partner = roster.find((v) => v.agent.id === choice) ?? roster[0];
+      if (partner)
+        game.opponent = {
+          name: partner.agent.name,
+          characterId: partner.agent.characterId,
+          style: partner.style,
+        };
+    }
     if (key === "e" && visit.bed >= 0) notices.arrive();
     if (before !== visit.sports.activity || key === "e") pause();
     changed = true;
@@ -307,12 +341,11 @@ export function walkControls({
     return interact() || use("f");
   }
   function interact() {
-    if (pet.nearby && petMenu()) return true;
+    if (!social.focus && pet.nearby && petMenu()) return true;
     if (use("e")) return true;
     if (
       !player ||
       visit.sports.activity ||
-      third ||
       notices.open ||
       !social.open(visit.cup === "hand")
     )
@@ -409,6 +442,7 @@ export function walkControls({
     if (
       social.stage ||
       carry.active?.flight ||
+      carry.active?.landing ||
       (carry.active && e.key === "Escape")
     ) {
       if (social.stage && !e.repeat && social.duelKey(e.code))
@@ -626,12 +660,17 @@ export function walkControls({
           (v) => v.agent.id === carry.active.id && v.agent.state !== "offline",
         ))
     )
-      putDown();
-    if (!sport && !carry.active?.flight && !social.stage)
+      endCarry();
+    if (
+      !sport &&
+      !carry.active?.flight &&
+      !carry.active?.landing &&
+      !social.stage
+    )
       player.advance(dt, keys);
     if (carry.active && !$("mix").open) {
-      carry.advance(p, dt);
-      if (!carry.active) putDown();
+      const result = carry.advance(p, dt);
+      if (!carry.active) endCarry(result);
     }
     if (!$("mix").open && !social.menu && $("directions").hidden)
       visit.sports.advance(p, dt, keys);
@@ -639,6 +678,12 @@ export function walkControls({
     scoreboard.hidden = !sport?.game;
     if (sport?.game) {
       const g = sport.game;
+      const name = g.opponent?.name ?? "茶";
+      const label = scoreboard.lastElementChild;
+      if (label.textContent !== name) {
+        label.textContent = name;
+        label.title = name + " · AI 陪练";
+      }
       const middle =
         g.phase === "over" ? "终场" : g.rally ? g.rally + " 拍" : "抢 3 分";
       for (const [i, value] of [
@@ -667,6 +712,7 @@ export function walkControls({
       p.pitch = Math.max(-0.97, Math.min(0.65, p.pitch));
     }
     audio.shore(p);
+    visit.gesture = third ? social.gesture : null;
     body.render(p, visit, third, ms / 1000, dt, reduce.matches);
     pet.show(p, social.menu, canPet(), third, dt);
     $("spike").hidden = sport?.game?.phase !== "return";
@@ -682,8 +728,14 @@ export function walkControls({
       ? { r: "放下动物" }
       : carry.active
         ? {
-            f: !carry.active.flight && nearestPool(p) ? "抛进泳池" : null,
-            r: carry.active.flight ? "结束" : "放下",
+            f:
+              carry.active.kind === "carry" &&
+              !carry.active.flight &&
+              !carry.active.landing &&
+              nearestPool(p)
+                ? "抛进泳池"
+                : null,
+            r: carry.active.flight || carry.active.landing ? null : "放下",
           }
         : visit.commands(p);
     for (const [id, label, key] of [
@@ -736,17 +788,19 @@ export function walkControls({
     },
     notify: audio.notify,
     effect: audio.effect,
-    grab(v) {
+    grab(v, kind) {
       if (
         !player ||
-        third ||
+        carry.active ||
+        pet.active ||
         visit.cup === "hand" ||
         visit.sports.activity ||
         visit.bed >= 0
       )
         return;
       pause();
-      carry.grab(v);
+      priorView = third;
+      carry.grab(v, kind);
       player.position.pitch = -0.11;
       perspective(true);
     },
@@ -754,7 +808,7 @@ export function walkControls({
       return body.root;
     },
     get carriedId() {
-      return notices.open ? null : carry.active?.id;
+      return notices.open ? null : (carry.active?.id ?? null);
     },
     snapshot(data, reset) {
       notices.snapshot(data, reset, !!player);
@@ -765,15 +819,18 @@ export function walkControls({
     get canGreet() {
       return (
         player &&
-        !pet.nearby &&
+        !pet.active &&
         !$("talk").open &&
-        !third &&
+        !carry.active &&
         !goal &&
         !notices.open &&
         !visit.sports.activity &&
         visit.bed < 0 &&
-        $("use").hidden
+        !player.airborne
       );
+    },
+    get thirdView() {
+      return third && player ? player.position : null;
     },
     get position() {
       return player?.position;

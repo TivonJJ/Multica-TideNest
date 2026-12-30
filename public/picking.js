@@ -270,6 +270,7 @@ export function villaPicking({
         feedPet();
         return true;
       }
+      target.userData.attentionUntil = performance.now() + 1500;
       cry = target;
       clearTimeout(timer);
       bubble.textContent =

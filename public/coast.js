@@ -199,7 +199,7 @@ export function coast(scene, house = new T.Group(), plan = {}) {
   scene.add(house);
   const traffic = avenue(house, land);
   const water = resort(house, land);
-  const creatures = wildlife(land);
+  const creatures = wildlife(land, Math.random, plan);
   creatures(0);
   const waves = beachscape(house, land, palm);
   pavilion(house);
@@ -301,7 +301,7 @@ export function coast(scene, house = new T.Group(), plan = {}) {
     const swell = climateModel.storm ? 2 : 1;
     waves(t * swell);
     sea.position.y = -0.64 + (swell - 1) * Math.sin(t * 1.8) * 0.044;
-    creatures(t || 6);
+    creatures(t || 6, position);
     water(t);
     traffic(t);
     rooms.update(t, position, walkers);
