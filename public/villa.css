@@ -691,9 +691,6 @@ kbd {
 #mix input[type="range"] {
   margin-left: auto;
 }
-#radioState {
-  color: #9c5a25;
-}
 #example {
   color: #806040;
   background: #f5ead6;
@@ -2570,7 +2567,7 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
   }
 }
 #roomPanel {
-  width: min(485px, 94vw);
+  width: min(640px, 94vw);
   background: linear-gradient(145deg, #fcf7e9, #e5efe4);
   padding: 20px;
 }
@@ -2585,6 +2582,24 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
 #closeRoom svg {
   width: 17px;
   height: 17px;
+}
+#roomPanel[open]:not([data-room="ideas"]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto auto minmax(100px, 1fr);
+  max-height: 100dvh;
+  max-width: none;
+  align-items: center;
+  padding: clamp(12px, 2vw, 24px);
+}
+#roomPanel:not([data-room="ideas"]) form { grid-area: 1 / 2; }
+#roomPanel:not([data-room="ideas"]) h2 { grid-area: 1 / 1; margin: 0; }
+#roomPanel :is(#roomTabs, #roomStatus, #roomStats, #roomList) { grid-column: 1 / -1; }
+#roomPanel:not([data-room="ideas"]) #closeRoom {
+  background: #ffffff15;
+  color: #c7e6dd;
+  border: 0;
+  box-shadow: none;
 }
 #roomPanel:not([data-room="ideas"]) {
   background: linear-gradient(145deg, #1c5052, #102f36);
@@ -2642,7 +2657,9 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
 }
 #roomList {
   overflow: auto;
-  max-height: 46dvh;
+  min-height: 0;
+  align-self: stretch;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 #roomList :is(button, div) {
@@ -2670,8 +2687,42 @@ body:has(#talk.drawer[open]) #names button.selectedMember {
   background: #29a78a;
   border-radius: 3px;
 }
-#roomList small {
-  margin-top: 4px;
+#roomList small { margin-top: 4px; font-weight: 500; }
+#roomList .roomBadge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 8px;
+  padding: 4px 8px;
+  background: #ffffff12;
+  color: #c9e5df;
+}
+#roomList [data-status="blocked"] { color: #ffd08b; background: #ffbd541f; }
+#roomList [data-status="in_review"] { color: #bde1ff; background: #629bff29; }
+#roomList [data-status="done"], #roomList [data-status="active"] { color: #94e7cc; background: #25b59724; }
+@media (min-width: 760px) {
+  #roomList :is(button, div) {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr) minmax(155px, 27%);
+    align-items: center;
+    gap: 16px;
+    padding: 14px 10px;
+    font-size: 14px;
+  }
+  #roomList .roomBadge { text-align: center; }
+  #roomList small { margin: 0; font-size: 13px; }
+  #roomStats div { display: flex; align-items: center; justify-content: space-between; padding-inline: 18px; }
+}
+@media (max-width: 759px) {
+  #roomList .roomBadge { margin: 0 8px 3px 0; }
+  #roomList small { display: block; }
+}
+@media (max-width: 500px), (max-height: 520px) {
+  #roomTabs:not([hidden]) { margin: 10px 0 6px; }
+  #roomTabs button { font-size: 12px; }
+  #roomStats:not([hidden]) { gap: 5px; margin: 8px 0 4px; }
+  #roomStats div { padding: 6px 8px; font-size: 12px; }
+  #roomStats strong { font-size: 18px; }
 }
 #ideaForm select {
   flex: 1;
@@ -3395,3 +3446,142 @@ body:has(#darts[open]) :is(.coastalHeader, #viewport > :not(canvas)) {
 }
 
 html:lang(en) #transcript .user::before { content: "Me  "; }
+
+#memberInfo .workTools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 0;
+}
+#memberInfo .workTools input {
+  min-width: 0;
+  flex: 1;
+  border-radius: 12px;
+  border: 1px solid #d0ded8;
+  background: #fffefa;
+  color: #254d45;
+  padding: 9px 10px;
+  font: inherit;
+}
+#memberInfo .workTools button {
+  background: #e0f4ec;
+  color: #11695e;
+  border: 0;
+  border-radius: 12px;
+  padding: 9px 12px;
+  white-space: nowrap;
+}
+#memberInfo .workTools [aria-pressed="true"] {
+  background: #11695e;
+  color: white;
+}
+#memberInfo .planCard {
+  display: grid;
+  gap: 9px;
+  padding: 15px;
+  margin: 6px 0 10px;
+  border: 1px solid #dfe6dc;
+  border-radius: 16px;
+  background: #fffefa;
+}
+.planCard .planHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.planCard .planHead small {
+  white-space: nowrap;
+}
+.planCard b {
+  background: #e0f4ec;
+  color: #11695e;
+  padding: 9px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.planCard small.failed {
+  color: #9a4815;
+}
+.planCard details {
+  border-top: 1px solid #dfe6dc;
+  padding-top: 8px;
+  font-size: 12px;
+  color: #526c66;
+}
+.planCard summary {
+  cursor: pointer;
+}
+.planCard code {
+  display: block;
+  margin-top: 6px;
+}
+
+/* Keep stage counts and the search field visible as results change. */
+#reports,
+#roomPanel:not([data-room="ideas"]) {
+  box-sizing: border-box;
+  width: min(1060px, 94vw);
+  height: min(880px, 91dvh);
+}
+#reports .taskTools {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+#reports #taskFilter {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  font: 14px system-ui;
+  color: #f1fffa;
+  background: #082d327a;
+  border: 1px solid #94d9cb55;
+  border-radius: 11px;
+}
+#taskFilter::placeholder { color: #b0cdc6; }
+#reports .taskTools button {
+  color: #c6f7e6;
+  border-radius: 10px;
+  padding: 5px 9px;
+  background: #ffffff15;
+  font-size: 13px;
+}
+#reports #taskCreate { background: #90e4cb; color: #113934; }
+#reports #reportFilters {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 9px 0 4px;
+}
+#reportFilters button::after {
+  content: attr(data-total);
+  font-variant-numeric: tabular-nums;
+  margin-left: 6px;
+  color: #eafff9;
+  font-weight: 700;
+}
+#reportFilters [data-kind=unread]:not([data-total="0"])::after { color: #ffd08f; }
+#reportList [data-status=in_progress] b { color: #91e9ed; background: #28889848; }
+#reportList :is([data-status=backlog],[data-status=cancelled],[data-status=todo]) b {
+  color: #c7ddda;
+  background: #ffffff12;
+}
+#reports #taskPartial { color: #ffcf93; margin: 3px 0; }
+#reports #taskPartial[hidden], #reports .taskTools [hidden] { display: none; }
+#reports #reportList button:disabled { opacity: .72; }
+@media (max-width: 540px) {
+  #reports .taskTools { gap: 4px; }
+  #reports .taskTools button { font-size: 12px; padding: 4px 6px; }
+  #reports #reportFilters button { display: grid; gap: 1px; font-size: 11px; padding: 4px 0; }
+  #reportFilters button::after { margin: 0; font-size: 13px; }
+}
+@media (max-height: 500px) {
+  #reports[open] { overflow-y: auto; }
+  #reportList { min-height: 125px; }
+}
+
+@media (min-width: 760px) {
+  #reports { padding: 22px 26px 16px; }
+  #reportList button { grid-template-columns: 84px minmax(0,1fr) auto; gap: 3px 16px; padding: 10px 12px; }
+  #reportList strong { white-space: normal; line-height:1.45; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  #reportList time { font-size:12px; }
+}

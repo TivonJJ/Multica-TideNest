@@ -87,6 +87,15 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
       await shot(id);
     }
     await station("whiteboard");
+    for (const view of ["activity", "plans", "ranking", "whiteboard"]) {
+      await p.click('[data-room-view="'+view+'"]');
+      const fits = await p.locator("#roomPanel").evaluate(panel=>{
+        const list=panel.querySelector("#roomList");
+        return panel.clientWidth >= 1000 && list.clientHeight > 540 &&
+          list.scrollWidth <= list.clientWidth && panel.scrollHeight <= panel.clientHeight + 1;
+      });
+      assert.ok(fits, view);
+    }
     assert.equal(await p.locator("#roomList> *").count(), snap.todos.length);
     await p.locator("#roomList button").first().click();
     await p.waitForSelector("#talk.drawer[open]");
@@ -97,6 +106,9 @@ const base = "http://127.0.0.1:" + (process.env.PORT || 3050);
       assert.ok(!(await p.isVisible("#roomPanel")));
     }
     await station("whiteboard");
+    await p.click("[data-room-view=plans]");
+    assert.equal(await p.locator("#roomList> *").count(), snap.schedules.length);
+    await shot("agenda");
     await p.click("[data-room-view=ranking]");
     await shot("ranking");
     const { teamSpace } = await import("../public/team-space.js");

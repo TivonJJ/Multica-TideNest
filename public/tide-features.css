@@ -44,52 +44,20 @@ dialog.sheet.tideSheet {
 .tideActions button {
   flex: auto;
 }
-#digestNumbers {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin: 16px 0;
-}
-#digestNumbers div {
-  padding: 11px 4px;
-  text-align: center;
-  border-radius: 16px;
-  background: #d9ede0;
-  font-size: 12px;
-  font-weight: 650;
-}
-#digestNumbers div:first-child {
-  background: #ffe5bd;
-  color: #884816;
-}
-#digestNumbers b {
-  display: block;
-  font-size: 24px;
-  line-height: 1.3;
-}
-#digestItems {
-  max-height: 41dvh;
-  overflow: auto;
-  font-size: 13px;
-  scrollbar-gutter: stable;
-}
-#digestItems button {
-  display: block;
-  overflow-wrap: anywhere;
-  width: 100%;
-  text-align: left;
-  margin-bottom: 6px;
-  padding: 10px;
-  background: #ffffffac;
-  border: 1px solid #c2dace;
-  border-left: 4px solid #52b392;
-  border-radius: 10px;
-  box-shadow: none;
-  font-size: 12px;
-}
-#digestItems button:is([data-status="blocked"], [data-status="failure"]) {
-  border-left-color: #ed8c55;
-}
+#digest { width:min(880px,94vw); height:min(760px,90dvh); }
+#digest form { position:absolute; right:18px; top:14px; }
+#digest h2 { margin:0 48px 0 0; }
+#digest .tideClose { padding:0; }
+#digestNumbers { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:6px 0; }
+#digestNumbers div { padding:12px 4px; text-align:center; border-radius:14px; background:#78d7bf1e; color:#adf5d6; font:600 13px system-ui; }
+#digestNumbers div:first-child { background:#ffb15320; color:#ffd098; }
+#digestNumbers div:last-child { background:#ea80741c; color:#ffb9ad; }
+#digestNumbers b { display:block; font-size:25px; }
+#digestItems { flex:1; min-height:100px; overflow:auto; font-size:14px; scrollbar-gutter:stable; }
+#digestItems button { display:block; text-align:left; width:100%; margin-bottom:6px; padding:13px; background:#082d326b; border-left:4px solid #52b392; color:#eaf7ed; }
+#digestItems button:is([data-status="blocked"], [data-status="failure"]) { border-left-color:#ed8c55; }
+#digest .tideActions { align-items:center; margin:0; }
+#digest #copyStatus:empty { display:none; }
 #photoPreview {
   width: min(860px, 96vw);
 }

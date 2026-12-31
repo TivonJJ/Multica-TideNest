@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import UserNotifications
 import WebKit
+import UniformTypeIdentifiers
 
 let site = Bundle.main.resourceURL!.appendingPathComponent("site")
 let sounds = site.appendingPathComponent("public/audio")
@@ -95,7 +96,9 @@ func selfTest() throws {
   }
   if CommandLine.arguments.contains("--webview") {
     // Use an ephemeral store. No visible window or audio output.
-    NSApplication.shared.setActivationPolicy(.prohibited)
+    let testFullscreen = CommandLine.arguments.contains("--fullscreen")
+    NSApplication.shared.setActivationPolicy(testFullscreen ? .accessory : .prohibited)
+    if testFullscreen { NSApp.finishLaunching() }
     let host = Host()
     host.process = process
     port = URL(string: base)!.port!
@@ -124,6 +127,7 @@ func selfTest() throws {
             const agent=data.agents[0]
             const issue={id:'qa',agentId:agent.id,status:'blocked',title:'QA503'}
             data.issues.push(issue)
+            data.schedules.push({id:'qa-plan',agentId:agent.id,status:'active',title:'QA504',nextRunAt:data.updatedAt})
             agent.blocked.push(issue)
             data.updatedAt=new Date(Date.parse(data.updatedAt)+1000).toISOString()
             window.demoEvents.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(data)}))
@@ -141,7 +145,7 @@ func selfTest() throws {
       throw URLError(.cannotLoadFromNetwork)
     }
     // Exercise the real close delegate without activating or presenting a window.
-    host.window = NSWindow(
+    host.window = TideWindow(
       contentRect: host.web.frame, styleMask: [.titled, .closable],
       backing: .buffered, defer: false)
     host.window.isReleasedWhenClosed = false
@@ -164,11 +168,74 @@ func selfTest() throws {
     }
     guard opened else { throw URLError(.cannotDecodeContentData) }
     print("OK: close hides, child remains available, native inbox action opens reports")
+    var memberCheck: Bool?
+    host.web.evaluateJavaScript(
+      """
+        (() => {
+          const find = selector => document.querySelector(selector)
+          if (!find("#workspaceButton") || !find('[data-section="workspace"]') ||
+              !find('[data-record="piano"]') || !find("#audioFiles") ||
+              !find(".fmDeck #radioState") || find("#radio a") ||
+              find('[data-shelf="books"] button') || !find('[data-shelf="space"] button')) return false
+          if (!find("#briefs") || !find('[data-kind="in_progress"]') ||
+              !window.webkit?.messageHandlers?.tideWindow) return false
+          window.tideFullscreen = true
+          window.dispatchEvent(new Event("tidenest-window"))
+          if (find("#expand").getAttribute("aria-pressed") !== "true") return false
+          window.tideEscape()
+          if (find("#reports").open || !window.tideFullscreen) return false
+          find("#briefs").click()
+          window.tideFullscreen = false
+          window.dispatchEvent(new Event("tidenest-window"))
+          if (find("#walkExpand").getAttribute("aria-pressed") !== "false") return false
+          const notice = [...document.querySelectorAll('#reportList button')]
+            .find(b => b.textContent.includes('QA503'))
+          notice?.click()
+          find('#memberTabs [data-tab="plans"]')?.click()
+          if (!find('#memberInfo')?.textContent.includes('QA504')) return false
+          find('#memberTabs [data-tab="runs"]')?.click()
+          find('.workTools button')?.click()
+          const input = find('.workTools input')
+          input.value = 'qa503'
+          input.dispatchEvent(new Event('input'))
+          const rows = document.querySelectorAll('#memberInfo .workRow')
+          return rows.length === 1 && rows[0].textContent.includes('QA503')
+        })()
+      """
+    ) { value, _ in
+      memberCheck = value as? Bool ?? false
+    }
+    let memberLimit = Date().addingTimeInterval(4)
+    while memberCheck == nil && Date() < memberLimit {
+      RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+    }
+    guard memberCheck == true else { throw URLError(.cannotDecodeContentData) }
+    print("OK: member schedule and task search in WKWebView")
+    if testFullscreen { try host.testFullscreenEscape() }
     print(
       "OK: hidden WKWebView, WebGL villa, simulated blocker delivered one chime and one voice request"
     )
   }
   print("OK: bundled read-only demo, WebGL assets, voice clip, four chimes, URL restrictions")
+}
+
+// Let WebKit handle Escape (dialog, popover, walk controls). AppKit's
+// fallback cancel action would otherwise leave the full-screen Space.
+final class TideWindow: NSWindow {
+  override func toggleFullScreen(_ sender: Any?) {
+    if let event = NSApp.currentEvent, event.type == .keyDown, event.keyCode == 53 { return }
+    super.toggleFullScreen(sender)
+  }
+  override func keyDown(with event: NSEvent) {
+    // Only unhandled events reach the window after the first responder.
+    if event.isARepeat && [14, 7].contains(event.keyCode)
+      && event.modifierFlags.intersection([.command, .control, .option]).isEmpty { return }
+    if styleMask.contains(.fullScreen) && event.keyCode == 53 { return }
+    super.keyDown(with: event)
+  }
+  override func cancelOperation(_ sender: Any?) {
+    if !styleMask.contains(.fullScreen) { super.cancelOperation(sender) }
+  }
 }
 
 final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
@@ -181,6 +248,9 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
   var process: Process?
   var window: NSWindow!
   var web: WKWebView!
+  let station = StationPlayer()
+  var escapeMonitor: Any?
+  var lookMonitor: Any?
   var original: NSRect?
   var quitting = false
   let output = Pipe()
@@ -211,6 +281,14 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     }
     config.userContentController.addScriptMessageHandler(
       self, contentWorld: .page, name: "tideAudio")
+    config.userContentController.addScriptMessageHandler(
+      self, contentWorld: .page, name: "tideWindow")
+    config.userContentController.addScriptMessageHandler(
+      self, contentWorld: .page, name: "tideRadio")
+    station.changed = { [weak self] id, state in
+      self?.web.evaluateJavaScript(
+        "window.dispatchEvent(new CustomEvent('tidenest-radio',{detail:{id:\(id),state:'\(state)'}}))")
+    }
     web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 740), configuration: config)
     web.navigationDelegate = self
     web.uiDelegate = self
@@ -221,9 +299,88 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       }
     }
   }
+  // Opt-in integration check. Send keys only to our temporary demo window.
+  func testFullscreenEscape() throws {
+    func pump(_ seconds: Double) {
+      let until = Date().addingTimeInterval(seconds)
+      while Date() < until {
+        if let e = NSApp.nextEvent(matching: .any, until: Date().addingTimeInterval(0.02),
+          inMode: .default, dequeue: true) { NSApp.sendEvent(e) }
+        NSApp.updateWindows()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+      }
+    }
+    window.styleMask.insert(.resizable)
+    window.collectionBehavior = [.fullScreenPrimary]
+    installEscapeMonitor()
+    defer {
+      if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
+      window.orderOut(nil)
+    }
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    pump(0.4)
+    window.toggleFullScreen(nil)
+    pump(1.6)
+    guard window.isKeyWindow && window.styleMask.contains(.fullScreen) else {
+      print("Unable to activate the full-screen test window")
+      throw URLError(.cannotLoadFromNetwork)
+    }
+    web.evaluateJavaScript("document.querySelector('#talk').close();document.querySelector('#briefs').click()")
+    pump(0.5)
+    func check(_ open: Bool) throws {
+      var result: Bool?
+      web.evaluateJavaScript("document.querySelector('#reports').open") { value,error in
+        if let error { print("Panel check:",error) }
+        result = value as? Bool
+      }
+      let deadline = Date().addingTimeInterval(8)
+      while result == nil && Date() < deadline { pump(0.05) }
+      guard result == open && window.styleMask.contains(.fullScreen) else {
+        print("Unexpected task panel or full-screen state", open, result as Any, window.styleMask)
+        throw URLError(.cannotDecodeContentData)
+      }
+    }
+    try check(true)
+    for _ in 0..<2 {
+      for type in [NSEvent.EventType.keyDown, .keyUp] {
+        let key = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+          isARepeat: false, keyCode: 53)!
+        NSApp.sendEvent(key)
+      }
+      pump(0.6)
+      try check(false)
+    }
+    window.toggleFullScreen(nil)
+    pump(1.3)
+    guard !window.styleMask.contains(.fullScreen) else { throw URLError(.cannotDecodeContentData) }
+    print("OK: AppKit Escape closed the task panel, both key presses preserved full screen")
+  }
+  func installEscapeMonitor() {
+    // Consume Escape before AppKit resolves the full-screen menu shortcut.
+    // Native sheets, text composition and other windows retain their own keys.
+    escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) {
+      [weak self] event in
+      guard let self, let window = self.window, window.isKeyWindow,
+        event.window === window, window.attachedSheet == nil,
+        window.styleMask.contains(.fullScreen), event.keyCode == 53,
+        event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+      else { return event }
+      if event.type == .keyDown && !event.isARepeat {
+        if let input = window.firstResponder as? NSTextInputClient, input.hasMarkedText() {
+          input.unmarkText()
+        } else {
+          self.web.evaluateJavaScript("window.tideEscape?.()")
+        }
+      }
+      return nil
+    }
+  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     configureView()
-    window = NSWindow(
+    window = TideWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1250, height: 790),
       styleMask: [.titled, .resizable, .miniaturizable, .closable], backing: .buffered, defer: false
     )
@@ -231,6 +388,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     window.title = "TideNest"
     window.isReleasedWhenClosed = false
     window.contentView = web
+    installEscapeMonitor()
     window.center()
     menu()
     setupResident()
@@ -337,8 +495,11 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   func applicationWillTerminate(_ notification: Notification) {
+    releaseLook()
+    if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
     quitting = true
     resident.removeShortcut()
+    station.stop()
     audio.reset()
     if let p = process, p.isRunning { p.terminate() }
   }
@@ -351,6 +512,32 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       origin.host == "127.0.0.1", origin.port == port, let body = message.body as? [String: Any]
     else {
       replyHandler(false, nil)
+      return
+    }
+    if message.name == "tideRadio" {
+      replyHandler(!testing && station.handle(body), nil)
+      return
+    }
+    if message.name == "tideWindow" {
+      if body["action"] as? String == "look", let capture = body["capture"] as? Bool {
+        if !capture { releaseLook(notify: false) }
+        replyHandler(!capture || captureLook(), nil)
+        return
+      }
+      guard body["action"] as? String == "fullscreen", let window else {
+        replyHandler(false, nil)
+        return
+      }
+      if !testing {
+        if let frame = original {
+          window.level = .normal
+          window.setFrame(frame, display: true)
+          original = nil
+          miniItem?.state = .off
+        }
+        window.toggleFullScreen(nil)
+      }
+      replyHandler(true, nil)
       return
     }
     // Stop the self-test immediately before playback. Check actual delivery
@@ -379,7 +566,22 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     }
     replyHandler(audio.handle(body), nil)
   }
+  func webView(
+    _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+    initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void
+  ) {
+    guard trusted(frame.request.url), !testing else { completionHandler(nil); return }
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.audio]
+    panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+    panel.canChooseDirectories = false
+    panel.beginSheetModal(for: window) { result in
+      completionHandler(result == .OK ? panel.urls : nil)
+    }
+  }
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    releaseLook()
+    station.stop()
     audio.reset()
   }
   func webView(

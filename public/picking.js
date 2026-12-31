@@ -243,7 +243,7 @@ export function villaPicking({
     if ($("talk").open || walk.inspecting || walk.carriedId) return false;
     const bounds = canvas.getBoundingClientRect();
     const pointer =
-      document.pointerLockElement === canvas
+      document.pointerLockElement === canvas || document.documentElement.hasAttribute("data-native-look")
         ? { x: 0, y: 0 }
         : {
             x: (2 * (e.clientX - bounds.left)) / bounds.width - 1,

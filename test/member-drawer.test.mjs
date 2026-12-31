@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { workRows } from "../public/member-drawer.js";
+import { workDetail } from "../public/work-detail.js";
+import { workRows, memberPlans } from "../public/member-drawer.js";
 
 test("成员执行区按成员展示并发工作、排队、阻塞和待评审，完成记录优先于旧的执行状态", () => {
   const member = {
@@ -61,4 +62,48 @@ test("执行历史只取最新 20 次，保留失败和取消状态，未知任�
   assert.deepEqual(past[0].slice(0, 2), ["失败", "未提供任务标题"]);
   assert.equal(past[1][0], "已取消");
   assert.equal(recent[0].id, "0");
+});
+
+test("个人日程按实际触发时间排序，不混入别人的日程", () => {
+  const schedules = [
+    { id: "paused", agentId: "a", status: "paused", nextRunAt: "2026-01-01" },
+    { id: "later", agentId: "a", status: "active", nextRunAt: "2026-01-04" },
+    { id: "other", agentId: "b", status: "active", nextRunAt: "2026-01-02" },
+    { id: "next", agentId: "a", status: "active", nextRunAt: "2026-01-03" },
+  ];
+  assert.deepEqual(
+    memberPlans({ id: "a" }, { schedules }).map((s) => s.id),
+    ["next", "later", "paused"],
+  );
+  assert.deepEqual(memberPlans({ id: "b" }, {}), []);
+});
+
+test("任务记录按更新时间排序，去重并可查看待办详情", () => {
+  const member = { id: "a", blocked: [], work: [] };
+  const snapshot = {
+    todos: [
+      { id: "1", agentId: "a", title: "旧标题" },
+      { id: "2", agentId: "a", title: "寄出", updatedAt: "2026-01-03" },
+      { id: "3", agentId: "b", title: "其他" },
+    ],
+    issues: [
+      {
+        id: "1",
+        agentId: "a",
+        title: "印刷",
+        status: "done",
+        updatedAt: "2026-01-01",
+      },
+    ],
+  };
+  const { tasks } = workRows(member, snapshot);
+  assert.deepEqual(
+    tasks.map((row) => row.slice(0, 2)),
+    [
+      ["待开始", "寄出"],
+      ["已完成", "印刷"],
+    ],
+  );
+  assert.equal(workDetail(member, snapshot, tasks[0][4]).issue.status, "todo");
+  assert.equal(workDetail(member, snapshot, { issueId: "3" }), null);
 });

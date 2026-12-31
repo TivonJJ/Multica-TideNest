@@ -45,6 +45,18 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
       );
       await shot(name);
     };
+    async function checkTabs() {
+      const tabs = p.locator("dialog[open] .settingTabs");
+      assert.equal(await tabs.locator("button").count(), 5);
+      assert.ok(await tabs.evaluate(bar => {
+        const rect = bar.getBoundingClientRect();
+        return bar.scrollWidth <= bar.clientWidth + 1 && [...bar.children].every(button => {
+          const r = button.getBoundingClientRect();
+          return r.left >= rect.left - 1 && r.right <= rect.right + 1 &&
+            button.scrollWidth <= button.clientWidth + 1;
+        });
+      }));
+    }
     await p.goto(url);
     await p.waitForSelector("#names button");
     assert.equal(await p.getAttribute("html", "lang"), "en-US");
@@ -64,11 +76,16 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     });
     await p.click("#settingsButton");
     assert.equal(await p.inputValue("#uiLanguage"), "auto");
+    await checkTabs();
     for (const name of ["sky", "characters", "audio", "radio"]) {
       await p.click('[data-section="' + name + '"]');
       await inspect(name);
     }
     await p.setViewportSize({ width: 390, height: 844 });
+    for (const width of [320,390,430,510,581,640,390]) {
+      await p.setViewportSize({width,height:844});
+      await checkTabs();
+    }
     await inspect("mobile");
     await p.selectOption("#uiLanguage", "zh");
     await p.waitForSelector('html[lang="zh-CN"] #names button');
@@ -77,6 +94,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.waitForSelector("#summary section");
     assert.equal(await p.innerText("#boardTitle"), "团队看板");
     await p.click("#audio-settings");
+    await checkTabs();
     assert.equal(await p.inputValue("#uiLanguage"), "zh");
     await p.selectOption("#uiLanguage", "auto");
     await p.waitForSelector('html[lang="en-US"] #summary section');

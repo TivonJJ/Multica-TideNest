@@ -167,3 +167,59 @@ final class Audio: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     return true
   }
 }
+
+// Live MP3 playback is independent of alert and speech muting. A station
+// identifier is the only source the WebView can supply.
+final class StationPlayer {
+  private var player: AVPlayer?
+  private var observation: NSKeyValueObservation?
+  private var failure: NSKeyValueObservation?
+  private var current: Int?
+  var changed: ((Int, String) -> Void)?
+
+  func stop() {
+    current = nil
+    observation = nil
+    failure = nil
+    player?.pause()
+    player?.replaceCurrentItem(with: nil)
+    player = nil
+  }
+
+  func handle(_ body: [String: Any]) -> Bool {
+    guard let id = body["id"] as? Int, id > 0, let action = body["action"] as? String else { return false }
+    if action == "stop" {
+      if current == id { stop() }
+      return true
+    }
+    guard let level = body["level"] as? NSNumber, (0...1).contains(level.doubleValue) else { return false }
+    if action == "volume" {
+      if current == id { player?.volume = level.floatValue }
+      return true
+    }
+    guard action == "play", let name = body["station"] as? String,
+      ["piano", "global"].contains(name),
+      let url = URL(string: "https://radio.oldforge.tech/listen/\(name)/radio.mp3")
+    else { return false }
+    stop()
+    current = id
+    let item = AVPlayerItem(url: url)
+    let stream = AVPlayer(playerItem: item)
+    player = stream
+    stream.volume = level.floatValue
+    failure = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+      guard item.status == .failed else { return }
+      DispatchQueue.main.async {
+        if self?.player?.currentItem === item { self?.changed?(id, "failed") }
+      }
+    }
+    observation = stream.observe(\.timeControlStatus, options: [.new]) { [weak self] stream, _ in
+      DispatchQueue.main.async {
+        guard self?.player === stream else { return }
+        self?.changed?(id, stream.timeControlStatus == .playing ? "playing" : "waiting")
+      }
+    }
+    stream.play()
+    return true
+  }
+}

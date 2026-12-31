@@ -20,6 +20,7 @@ const checks = [
   "speech",
   "alerts",
   "inbox",
+  "desk",
   "companion",
   "day",
   "team-space",

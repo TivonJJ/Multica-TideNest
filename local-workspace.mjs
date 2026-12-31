@@ -34,6 +34,7 @@ export async function discover(env = process.env) {
     const label = redact(name).trim().slice(0, 64) || "Multica";
     choices.set(scope, {
       binding: { scope, label },
+      environment: { ...base, MULTICA_WORKSPACE_ID: row.id },
       read: reader({ ...base, MULTICA_WORKSPACE_ID: row.id }),
     });
   }

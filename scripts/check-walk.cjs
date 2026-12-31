@@ -24,7 +24,10 @@ const path = require("node:path");
     const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     assert.ok((await (await p.request.get(url + "/api/office")).json()).demo);
     const vrm = process.env.CHARACTERS === "vrm";
-    if (vrm) await p.addInitScript(() => localStorage.setItem("atm.coast.characters", "vrm"));
+    if (vrm)
+      await p.addInitScript(() =>
+        localStorage.setItem("atm.coast.characters", "vrm"),
+      );
     await p.goto(url + "/villa.html");
     if (vrm) await p.waitForSelector("#viewport[data-characters=vrm]");
     const wait = (view) =>
@@ -60,10 +63,18 @@ const path = require("node:path");
     };
     await shot("entry");
     assert.ok(await p.isHidden("#directions"));
+    await p.evaluate(() =>
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "KeyX" && e.repeat)
+          window.repeatConsumed = e.defaultPrevented;
+      }),
+    );
     await p.keyboard.down("x");
     await p.waitForSelector("#chat:visible");
     await p.hover("[data-tool=route]");
     await shot("tools");
+    await p.keyboard.down("x");
+    assert.ok(await p.evaluate(() => window.repeatConsumed));
     await p.keyboard.up("x");
     await p.waitForSelector("#directions:visible");
     await p.keyboard.press("g");

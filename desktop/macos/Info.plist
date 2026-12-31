@@ -6,8 +6,8 @@
 <key>CFBundleIdentifier</key><string>io.github.tivonjj.tidenest</string>
 <key>CFBundleIconFile</key><string>TideNest.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.1.1</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>2.4.5</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSLocationUsageDescription</key><string>Use your approximate location for local weather when you request it.</string>

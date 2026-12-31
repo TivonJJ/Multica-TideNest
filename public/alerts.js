@@ -140,7 +140,7 @@ export function alerts() {
       (e) => !muted.has(e.agentId) && $("event-" + e.kind).checked,
     );
     if (
-      event &&
+      !document.documentElement.dataset.audioHost && event &&
       (now >= groupUntil || event.kind === "failure") &&
       (event.kind !== "success" || now >= successUntil)
     ) {

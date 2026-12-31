@@ -113,6 +113,7 @@ export function responseText(agent, kind) {
 let current;
 export function stopLine(owner) {
   if (!current || (owner && current.owner !== owner)) return;
+  window.tideSpeaking = false;
   const old = current;
   current = undefined;
   old.abort?.abort();
@@ -147,10 +148,12 @@ export async function speakLine(
   }
   const mode = $("reactionSource")?.value ?? "auto";
   const status = $("voiceStatus");
+  window.tideSpeaking = true;
   const job = (current = { owner, end });
   const finish = () => {
     if (current !== job) return;
     current = undefined;
+    window.tideSpeaking = false;
     if (job.url) URL.revokeObjectURL(job.url);
     end?.();
   };
@@ -184,6 +187,7 @@ export async function speakLine(
     clip.onended = finish;
     try {
       await clip.play();
+      clip.onerror = finish;
       if (current === job) {
         note(source);
         start?.();

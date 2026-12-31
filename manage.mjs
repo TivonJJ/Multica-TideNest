@@ -161,5 +161,5 @@ export function createManage({ multica, redact }) {
     return false;
   }
 
-  return { handle };
+  return { handle, detail, search };
 }

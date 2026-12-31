@@ -42,7 +42,15 @@ export const breaks = [
   place("coffee", "coffee", -9.14, -3.84, 0, 0.36, 1.23, true),
   place("sofa", "sofa", -12.105, 4.89, -Math.PI / 2, 0.975, 0.3),
   place("sea", "sea", 2.32, -9.13, 0, -0.69, 1.05, true),
+  place("windowWest", "window", 9.35, 7.08, Math.PI, 0.55, -0.53, true),
+  place("bar", "coffee", -10.48, -3.77, -0.2, 0.48, 0.57, true),
+  place("sofaNorth", "sofa", -12.105, 2.47, -Math.PI / 2, 0.975, -0.27),
+  place("seaWest", "sea", -2.32, -9.13, 0, 0.69, 1.05, true),
+  place("windowEast", "window", 11.48, 7.08, Math.PI, -0.45, -0.54, true),
+  place("espresso", "coffee", -11.81, -3.78, 0.2, 0.33, 0.52, true),
+  place("pastry", "coffee", -13.14, -3.88, -0.45, 0.45, 0.6, true),
 ];
+const indoorBreaks = breaks.filter((p) => p.phase !== "sea");
 export const labels = {
   report: tr("当面汇报"),
   desk: tr("工位"),
@@ -50,6 +58,7 @@ export const labels = {
   coffee: tr("喝咖啡"),
   sofa: tr("休息"),
   sea: tr("看海"),
+  window: tr("窗边休息"),
   walk: tr("行走"),
   rise: tr("起身"),
   sit: tr("入座"),
@@ -188,12 +197,11 @@ function schedule(actors) {
 // assignment always takes priority over a stay in the lounge.
 function canRest(a) {
   if (a.state === "blocked") return a.blocked.length > 0 && !a.work.length;
-  return a.state === "idle" && activity(a) === "idle";
+  return a.state === "idle" && !a.work.length && activity(a) === "idle";
 }
 
 export function routines(plan) {
   let time = 0,
-    nextBreak = 9,
     cursor = 0,
     destination = 0;
   const rest = new Map();
@@ -235,6 +243,17 @@ export function routines(plan) {
       freeSeats.delete(spot);
       attending.set(id, spot);
     }
+    const spots = wet ? indoorBreaks : breaks;
+    const crowded =
+      rest.size >= spots.length &&
+      actors.some(
+        (v) =>
+          !rest.has(v.agent.id) &&
+          !v.agent.trial &&
+          v.agent.state === "idle" &&
+          canRest(v.agent) &&
+          !attending.has(v.agent.id),
+      );
     for (const [id, pause] of rest) {
       const v = present.get(id);
       // A personal visit doesn't use up a member's break. Work, weather and
@@ -243,42 +262,50 @@ export function routines(plan) {
       if (
         !v ||
         stale ||
-        reduced ||
+        pause.state !== v.agent.state ||
         attending.has(id) ||
         !canRest(v.agent) ||
         id === report?.id ||
         (wet && pause.spot.phase === "sea") ||
-        time >= pause.until
+        (time >= pause.until && (crowded || pause.state === "blocked"))
       )
         rest.delete(id);
     }
-    if (!reduced && !stale && time >= nextBreak && actors.length) {
-      nextBreak = time + 14;
+    // Keep each idle member off duty while there is room. Only rotate
+    // occupied spots when a larger team is waiting for space.
+    if (!stale && rest.size < spots.length) {
       const occupied = new Set([...rest.values()].map((p) => p.spot));
-      for (let i = 0; i < actors.length; i++) {
-        const v = actors[(cursor + i) % actors.length],
+      const start = cursor;
+      for (let i = 0; i < actors.length && occupied.size < spots.length; i++) {
+        const v = actors[(start + i) % actors.length],
           a = v.agent;
         if (
-          v.motion.phase !== "desk" ||
           !canRest(a) ||
           attending.has(a.id) ||
           rest.has(a.id) ||
           a.id === report?.id ||
           a.id === focus ||
-          a.trial
+          a.trial ||
+          v.motion.returning
         )
           continue;
-        const spot =
-          a.state === "blocked"
-            ? breaks[1]
-            : breaks
-                .map((_, n) => breaks[(destination + n) % breaks.length])
-                .find((p) => !(wet && p.phase === "sea") && !occupied.has(p));
+        const blocked = a.state === "blocked";
+        if (blocked && (time < 9 || v.motion.phase !== "desk" || reduced))
+          continue;
+        const spot = blocked
+          ? breaks[1]
+          : spots
+              .map((_, n) => spots[(destination + n) % spots.length])
+              .find((p) => !occupied.has(p));
         if (!spot || occupied.has(spot)) continue;
-        rest.set(a.id, { spot, until: time + 31 });
+        occupied.add(spot);
+        rest.set(a.id, {
+          spot,
+          state: a.state,
+          until: time + (blocked ? 31 : 75),
+        });
         destination++;
-        cursor = (cursor + i + 1) % actors.length;
-        break;
+        cursor = (start + i + 1) % actors.length;
       }
     }
     let changed = false;

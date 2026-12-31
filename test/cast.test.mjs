@@ -119,3 +119,20 @@ test("旧版衣橱保留原搭配并补齐脸型和表情，未知值或只传�
   assert.equal(validStyle({ ...legacy, expression, face: "invalid" }), false);
   assert.equal(validStyle({ ...legacy, expression: "invalid", face }), false);
 });
+
+test("巡海机器人沿用眨眼骨架，眼睛尺寸不受动画缩放重置影响", async () => {
+  const { Group, Box3, Vector3 } = await import("three");
+  const { figure } = await import("../public/island.js");
+  const { defaultStyle, validStyle } = await import("../public/cast.js");
+  const style = { ...defaultStyle({ id: "qa" }), outfit: "robot" };
+  assert.ok(validStyle(style));
+  for (const portrait of [false, true]) {
+    const v = figure(new Group(), "qa", style, portrait);
+    assert.equal(v.eyes.length, 2);
+    for (const eye of v.eyes) {
+      eye.scale.y = 1;
+      const size = new Box3().setFromObject(eye).getSize(new Vector3());
+      assert.ok(size.y > 0.12 && size.y < 0.2);
+    }
+  }
+});

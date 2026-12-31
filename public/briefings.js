@@ -1,4 +1,5 @@
 import { tr, locale } from "./i18n.js";
+import { openDesk } from "./workspace.js";
 import { glyph } from "./coastal-ui.js";
 import { inbox, kinds, messageKey } from "./inbox.js";
 import { bayMonitor } from "./bay-notices.js";
@@ -49,6 +50,42 @@ export function briefings({
   $("markAll").insertAdjacentHTML("afterbegin", glyph("check"));
   const messages = inbox(() => localStorage),
     toast = $("teamPing");
+  const stages = {
+    blocked: tr("已阻塞"),
+    in_progress: tr("进行中"),
+    in_review: tr("待评审"),
+    todo: tr("待开始"),
+    backlog: tr("积压"),
+    done: tr("已完成"),
+    cancelled: tr("已取消"),
+  };
+  let tasks = [],
+    managed = false;
+  const filters = [...$("reportFilters").children];
+  const search = $("taskFilter");
+  search.oninput = () => {
+    list();
+    $("reportList").scrollTop = 0;
+  };
+  const editor = $("taskEditor");
+  function edit(view, id) {
+    if (!managed || !available() || editor.childElementCount) return;
+    if (!panel.open) panel.showModal();
+    const origin = document.activeElement;
+    const top = $("reportList").scrollTop;
+    return openDesk(view, id, {
+      body: editor,
+      tasks: true,
+      ready: () => panel.open && managed,
+      exit() {
+        $("reportList").scrollTop = top;
+        (origin?.isConnected && panel.contains(origin) ? origin : search).focus({preventScroll:true});
+      },
+    });
+  }
+  panel.addEventListener("close", () => editor.querySelector("dialog[open]")?.close());
+  $("taskCreate").onclick = () => edit("create");
+  $("taskManage").onclick = () => edit("issues");
   let filter = "all",
     hideTimer,
     toastKey,
@@ -87,6 +124,14 @@ export function briefings({
       speak(item.agentId, item, true);
       return;
     }
+    if (managed && item.issueId && !item.runId) {
+      messages.mark(item);
+      queue = queue.filter((i) => messageKey(i) !== messageKey(item));
+      list();
+      redraw();
+      void edit("issue", item.issueId);
+      return;
+    }
     if (!locate(item)) return;
     panel.close();
     messages.mark(item);
@@ -97,15 +142,14 @@ export function briefings({
   function list() {
     const demo = queue.filter((i) => i.demo);
     const count = messages.count + demo.length;
+    const name = tr("任务管理") + (count ? " · " + count + tr(" 条未读") : "");
     for (const id of ["briefs", "walkBriefs"]) {
-      if (id === "briefs") {
-        $(id).dataset.count = count > 99 ? "99+" : String(count);
-        $(id).setAttribute(
-          "aria-label",
-          tr("消息中心") + (count ? " · " + count + tr(" 条未读") : ""),
-        );
-      } else $(id).textContent = tr("消息") + (count ? " · " + count : "");
-      $(id).classList.toggle("hasNews", count > 0);
+      const entry = $(id);
+      entry.dataset.count = count > 99 ? "99+" : String(count);
+      entry.setAttribute("aria-label", name);
+      entry.title = name;
+      if (id === "walkBriefs") entry.textContent = name;
+      entry.classList.toggle("hasNews", count > 0);
     }
     if (
       !toast.hidden &&
@@ -117,8 +161,26 @@ export function briefings({
     $("markAll").disabled = !count;
     $("inboxStatus").textContent = count ? count + tr(" 未读") : "";
     $("reportOffline").hidden = available();
-    const rows = messages.list(filter);
-    if (["all", "unread", "blocked"].includes(filter)) rows.unshift(...demo);
+    const query = search.value.trim().toLowerCase();
+    const matches = (i) =>
+      !query ||
+      [i.name, i.title, i.identifier].join(" ").toLowerCase().includes(query);
+    const visible = [...demo, ...tasks].filter(matches);
+    const alerts = {
+      unread: [...demo, ...messages.list("unread")].filter(matches),
+      failure: messages.list("failure").filter(matches),
+    };
+    let rows;
+    for (const b of filters) {
+      const key = b.dataset.kind;
+      const group =
+        alerts[key] ??
+        (key === "all" ? visible : visible.filter((i) => i.status === key));
+      b.dataset.total = String(group.length);
+      if (key === filter) rows = group;
+    }
+    $("taskCreate").hidden = $("taskManage").hidden = !managed;
+    $("taskCreate").disabled = $("taskManage").disabled = !available();
     const signature = JSON.stringify([
       available(),
       filter,
@@ -138,9 +200,9 @@ export function briefings({
         title = document.createElement("strong"),
         meta = document.createElement("small");
       b.dataset.status = item.status;
-      b.disabled = !available();
+      b.disabled = !available() || (!managed && item.linked === false);
       b.classList.toggle("unread", item.demo || messages.isNew(item));
-      badge.textContent = kinds[item.status];
+      badge.textContent = stages[item.status] ?? kinds[item.status];
       title.textContent = item.title;
       const time = document.createElement("time");
       const date = Date.parse(item.at);
@@ -235,6 +297,34 @@ export function briefings({
     const stamp = Date.parse(data.updatedAt);
     if (stamp < last) return;
     if (Number.isFinite(stamp)) last = stamp;
+    managed = !!data.canBind && !data.demo;
+    if (!data.stale || reset) {
+      const people = new Map(data.agents.map((a) => [a.id, a.name]));
+      const unique = new Map();
+      for (const i of [
+        ...(data.taskStages ?? []),
+        ...(data.todos ?? []).map((t) => ({ ...t, status: "todo" })),
+        ...(data.issues ?? []),
+      ]) {
+        if (!i.id || !Object.hasOwn(stages, i.status)) continue;
+        const row = {
+          ...i,
+          issueId: i.id,
+          linked: people.has(i.agentId),
+          name: people.get(i.agentId) || tr("未关联成员"),
+          at: i.updatedAt ?? i.since,
+        };
+        const old = unique.get(i.id);
+        if (!old || !(Date.parse(old.at) > Date.parse(row.at)))
+          unique.set(i.id, row);
+      }
+      tasks = [...unique.values()].sort(
+        (a, b) =>
+          Number(b.status === "blocked") - Number(a.status === "blocked") ||
+          (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0),
+      );
+      $("taskPartial").hidden = !data.tasksPartial;
+    }
     const changes = read(data, reset);
     const fresh = messages.sync(data, changes, reset);
     digest(data);
@@ -327,8 +417,13 @@ export function briefings({
   $("walkBriefs").onclick = $("briefs").onclick = () => {
     pause();
     toast.hidden = true;
+    search.value = "";
+    filter = "all";
+    for (const b of filters)
+      b.setAttribute("aria-pressed", String(b.dataset.kind === filter));
     panel.showModal();
     list();
+    $("reportList").scrollTop = 0;
   };
   function disconnected() {
     list();

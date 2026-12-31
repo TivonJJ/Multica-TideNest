@@ -114,6 +114,44 @@ console.log(JSON.stringify(mock[args.slice(0,2).join(" ")]));
     assert.equal(await change("", one), 200);
     assert.match(await stream.text(), /event: workspace/);
     assert.equal((await snapshot()).binding.label, "One");
+    assert.equal((await snapshot()).historyAvailable, true);
+    const desk = (body, from = origin) =>
+      fetch(origin + "/api/desk", {
+        method: "POST",
+        headers: { ...headers, "X-TideNest": "desk", origin: from },
+        body: JSON.stringify({ scope: one, ...body }),
+      });
+    assert.equal((await desk({ op: "issues" })).status, 403);
+    const archive = await (
+      await desk({ op: "archiveAccess", agentId: "a" })
+    ).json();
+    assert.ok(archive.token);
+    for (const op of ["issues", "send", "update", "history", "agent"])
+      assert.equal(
+        (await desk({ ...archive, op, agentId: "a", confirm: true })).status,
+        403,
+      );
+    assert.equal(
+      (await desk({ ...archive, op: "sessions", agentId: "b" })).status,
+      403,
+    );
+    assert.equal((await desk({ ...archive, op: "lock" })).status, 200);
+    assert.equal(
+      (await desk({ ...archive, op: "sessions", agentId: "a" })).status,
+      403,
+    );
+    assert.equal(
+      (await desk({ op: "openPanel" }, "https://example.org"))
+        .status,
+      403,
+    );
+    const { token } = await (
+      await desk({ op: "openPanel" })
+    ).json();
+    assert.ok(token);
+    assert.equal((await desk({ op: "issues", token })).status, 200);
+    assert.equal((await desk({ op: "create", token })).status, 409);
+    assert.equal((await desk({ op: "issues", token, scope: two })).status, 409);
     assert.equal(await change("", two), 409);
     assert.equal(await change(one, failed), 503);
     assert.equal((await snapshot()).binding.label, "One");
@@ -122,6 +160,7 @@ console.log(JSON.stringify(mock[args.slice(0,2).join(" ")]));
     assert.equal(await change(one, two), 404);
     await rm(revoked);
     assert.equal(await change(one, two), 200);
+    assert.equal((await desk({ op: "issues", token, scope: two })).status, 403);
     const data = await snapshot();
     assert.equal(data.agents[0].work[0].issue.title, "Two work");
     assert.equal(data.todos[0].title, "Two todo");

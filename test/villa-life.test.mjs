@@ -37,7 +37,7 @@ function simulation(n = 20) {
   }
   return { actors, run };
 }
-test("满员 20 席都能走到会议桌六席与三处短休点", () => {
+test("满员 20 席都能走到会议桌六席与全部休息点", () => {
   for (let i = 0; i < 20; i++) {
     const { aisle } = workstationPlace(i);
     for (const { aisle: target } of [...conference, ...breaks]) {
@@ -388,4 +388,42 @@ test("第三人称取玩家身边的可见成员，优先面前，隔墙、离�
     aimedAt(actors, view, () => true),
     null,
   );
+});
+
+test("八人全员空闲时各有休息位，连续快照不重置，雨天转入室内", () => {
+  for (const reduced of [false, true]) {
+    const { actors, run } = simulation(8);
+    const idle = () => {
+      for (const v of actors) v.agent = { ...v.agent, state: "idle", work: [] };
+    };
+    idle();
+    run(1 / 30, [], { layout: true, reduced });
+    const seats = actors.map((v) => v.motion.at);
+    assert.equal(new Set(seats).size, 8);
+    assert.ok(seats.every((p) => breaks.includes(p)));
+    idle();
+    run(95, [], { reduced });
+    assert.deepEqual(
+      actors.map((v) => v.motion.at),
+      seats,
+    );
+    run(35, [], { wet: true, reduced });
+    assert.equal(new Set(actors.map((v) => v.motion.at)).size, 8);
+    assert.ok(
+      actors.every(
+        (v) => breaks.includes(v.motion.at) && v.motion.phase !== "sea",
+      ),
+    );
+    actors[0].agent = worker(0);
+    actors[1].agent.work = [{ status: "pending" }];
+    run(1 / 30, [2], { wet: true, reduced });
+    assert.equal(actors[0].motion.goal.phase, "desk");
+    assert.equal(actors[1].motion.goal.phase, "desk");
+    assert.equal(actors[2].motion.goal.phase, "meeting");
+    run(30, [2], { wet: true, reduced });
+    assert.equal(actors[0].motion.phase, "desk");
+    idle();
+    run(35, [], { wet: true, reduced });
+    assert.ok(actors.every((v) => breaks.includes(v.motion.at)));
+  }
 });

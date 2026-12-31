@@ -5,7 +5,37 @@ export function lookLock(canvas, active, blocked, stop) {
   const restore = document.getElementById("restoreLook");
   const tip = document.getElementById("lockTip");
   const hint = document.getElementById("lookHint");
-  const locked = () => document.pointerLockElement === canvas;
+  const host = globalThis.frameElement?.id === "tideView" ? parent : globalThis;
+  const bridge = host.webkit?.messageHandlers?.tideWindow;
+  const capture = (value) =>
+    bridge.postMessage({ action: "look", capture: value });
+  let native = false;
+  const locked = () => native || document.pointerLockElement === canvas;
+  function setNative(on) {
+    native = on;
+    document.documentElement.toggleAttribute("data-native-look", on);
+    changed();
+  }
+  if (bridge) {
+    window.addEventListener("tidenest-release", () => {
+      if (native) setNative(false);
+    });
+    window.addEventListener(
+      "tidenest-motion",
+      ({ detail: [movementX, movementY] }) => {
+        if (!native) return;
+        const move = new MouseEvent("mousemove", { bubbles: true });
+        // Some WebKit versions ignore movementX/Y in MouseEventInit.
+        Object.defineProperties(move, {
+          movementX: {value: movementX},
+          movementY: {value: movementY},
+        });
+        canvas.dispatchEvent(move);
+      },
+    );
+    for (const event of ["blur", "pagehide"])
+      window.addEventListener(event, () => suspend(true));
+  }
   let wanted = false,
     pending = false,
     releasing = false,
@@ -37,7 +67,10 @@ export function lookLock(canvas, active, blocked, stop) {
       // event fires. Both callbacks then observe an unlocked canvas.
       pending = false;
       releasing = true;
-      document.exitPointerLock();
+      if (native) {
+        void capture(false).catch(() => {});
+        setNative(false);
+      } else document.exitPointerLock();
     }
   }
   async function resume() {
@@ -51,10 +84,15 @@ export function lookLock(canvas, active, blocked, stop) {
       locked()
     )
       return;
-    if (!canvas.requestPointerLock) return retry();
+    if (!bridge && !canvas.requestPointerLock) return retry();
     pending = true;
     canvas.focus({ preventScroll: true });
     try {
+      if (bridge) {
+        if (!(await capture(true))) return retry();
+        setNative(true);
+        return;
+      }
       await canvas.requestPointerLock();
       if (locked()) pending = false;
     } catch (error) {
@@ -69,7 +107,8 @@ export function lookLock(canvas, active, blocked, stop) {
   document.addEventListener("pointerlockerror", () => {
     if (pending) retry();
   });
-  document.addEventListener("pointerlockchange", () => {
+  document.addEventListener("pointerlockchange", changed);
+  function changed() {
     if (locked()) {
       restore.hidden = true;
       observedLock = true;
@@ -90,10 +129,12 @@ export function lookLock(canvas, active, blocked, stop) {
       }
       tip.hidden = true;
       hint.textContent = tr("按 L 锁定鼠标 · 拖动环视");
-      if (borrowed && wanted) resume();
-      else if (!blocked()) flash(tr("L 恢复环视 · I 退出漫游"));
+      if (borrowed && wanted) {
+        if (bridge) queueMicrotask(resume);
+        else resume();
+      } else if (!blocked()) flash(tr("L 恢复环视 · I 退出漫游"));
     }
-  });
+  }
   // Covers keyboard, click, nested panels and programmatic dismissal.
   const observer = new MutationObserver(reconcile);
   for (const element of document.querySelectorAll(

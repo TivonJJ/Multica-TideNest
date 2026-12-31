@@ -8,7 +8,10 @@ const assert = require("node:assert/strict");
     args: ["--enable-unsafe-swiftshader", "--mute-audio"],
   });
   try {
-    const p = await browser.newPage({ locale: "zh-CN", reducedMotion: "reduce" });
+    const p = await browser.newPage({
+      locale: "zh-CN",
+      reducedMotion: "reduce",
+    });
     p.setDefaultTimeout(18000);
     const origin = "http://127.0.0.1:" + (process.env.PORT || 3050);
     const snap = await (await p.request.get(origin + "/api/office")).json();
@@ -36,9 +39,12 @@ const assert = require("node:assert/strict");
           speak(line) {
             window.readings.push(line.text);
             line.onstart?.();
-            line.onend?.();
+            if (window.readings.length === 2) window.heldSpeech = line;
+            else line.onend?.();
           },
-          cancel() {},
+          cancel() {
+            window.cancelled = true;
+          },
         },
       });
       window.SpeechSynthesisUtterance = class {
@@ -102,6 +108,17 @@ const assert = require("node:assert/strict");
     await p.waitForFunction(() => window.readings.length === 2);
     assert.match(await p.evaluate(() => window.readings[1]), /检查灯塔.*完成/);
     assert.equal(requests.length, 1);
+    await p.click(".homeLinks a[href*=agenda]");
+    const child = p.frameLocator("#tideView");
+    await child.locator("#audio-settings").waitFor();
+    assert.equal(
+      await p.evaluate(() => window.tideSpeaking && !window.cancelled),
+      true,
+    );
+    await p.evaluate(() => window.heldSpeech.onend());
+    await child.locator("#home").click();
+    await p.waitForSelector("#tideView", { state: "detached" });
+    assert.equal(await p.evaluate(() => window.tideSpeaking), false);
     assert.deepEqual(errors, []);
     console.log(
       "固定语音优先、默认开启、阻塞请求失败降级、去重和无配置完成播报通过",

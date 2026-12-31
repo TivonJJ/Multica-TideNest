@@ -1,7 +1,13 @@
 import { tr } from "./i18n.js";
 // The server owns the Multica connection. Browser preferences use only its
 // opaque scope. No client-controlled workspace goes into a CLI command.
+let office;
 let scope = "";
+export async function openDesk(view, target, mount) {
+  if (!office?.canBind || office.demo) return;
+  const { open } = await import("./desk.js");
+  if (!mount || mount.ready()) open(() => office, view, target, mount);
+}
 let initialized = false;
 export function preferenceKey(key, id) {
   return key + (scope ? scope + ":" : "") + id;
@@ -15,11 +21,24 @@ export function workspaceStatus(data) {
     reloadWorkspace();
     return false;
   }
+  office = data;
   initialized = true;
   scope = next;
   const status = document.getElementById("workspaceStatus");
   if (!status) return true;
   if (data.canBind && !refresh) mountPicker(status);
+  if (!data.canBind)
+    status.nextElementSibling.textContent = tr(
+      "当前启动方式固定了数据源。切换真实工作区请用 npm run local 或 macOS 版。",
+    );
+  if (data.canBind && !data.demo && !document.getElementById("openDesk")) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = "openDesk";
+    button.textContent = tr("管理工作区");
+    button.onclick = () => openDesk();
+    status.closest("fieldset").append(button);
+  }
   const label = data.demo
     ? tr("演示数据")
     : data.sandbox
@@ -63,7 +82,7 @@ function mountPicker(status) {
   box.parentElement.prepend(box);
   box.className = "workspacePicker";
   const note = box.querySelector("p");
-  note.textContent = tr("只读连接。切换后，本机打开的所有页面都会刷新。");
+  note.textContent = tr("默认只读。切换后，连接到此服务的页面会一起刷新。");
   const controls = document.createElement("div");
   controls.innerHTML = `<label><select id="workspaceChoice" aria-label="${tr("选择工作区")}"></select>
     <button type="button" id="workspaceRefresh">${tr("刷新列表")}</button></label>

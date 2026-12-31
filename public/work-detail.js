@@ -24,6 +24,19 @@ export function stateName(status) {
       : (states[status] ?? tr("状态待确认"));
 }
 
+export function memberIssues(member, snapshot) {
+  const issues = new Map();
+  for (const i of snapshot.taskStages ?? [])
+    if (i.agentId === member.id) issues.set(i.id, i);
+  for (const i of snapshot.todos ?? [])
+    if (i.agentId === member.id) issues.set(i.id, { ...i, status: "todo" });
+  for (const i of member.blocked)
+    if (i.id) issues.set(i.id, { ...i, status: "blocked" });
+  for (const i of snapshot.issues ?? [])
+    if (i.agentId === member.id) issues.set(i.id, i);
+  return issues;
+}
+
 export function workDetail(member, snapshot, ref) {
   const all = new Map();
   for (const r of member.work) if (r.id) all.set(r.id, r);
@@ -34,11 +47,7 @@ export function workDetail(member, snapshot, ref) {
   const issueId = run?.issueId ?? run?.issue?.id ?? ref.issueId;
   const blocked = member.blocked.find((i) => i.id === issueId);
   const issue =
-    issueId &&
-    ((snapshot.issues ?? []).find(
-      (i) => i.agentId === member.id && i.id === issueId,
-    ) ??
-      (blocked ? { ...blocked, status: "blocked" } : run?.issue));
+    issueId && (memberIssues(member, snapshot).get(issueId) ?? run?.issue);
   if (!run && !issue) return null;
   const related = [...all.values()].filter((r) =>
     run ? r.id === run.id : (r.issueId ?? r.issue?.id) === issueId,
@@ -82,7 +91,7 @@ function el(tag, text, cls) {
 export function renderWork(
   body,
   model,
-  { back, discuss, fetchTask, date, available },
+  { back, discuss, fetchTask, date, available, manage },
 ) {
   const top = el("button", tr("‹ 执行列表"), "archiveBack");
   top.onclick = back;
@@ -133,6 +142,13 @@ export function renderWork(
         );
     }
     actions.replaceChildren();
+    if (manage && (issueId || run?.id)) {
+      const open = el("button", issueId ? tr("管理任务") : tr("执行步骤"));
+      open.onclick = () =>
+        manage(issueId ? "issue" : "steps", issueId || run.id);
+      actions.append(open);
+      if (!fetchTask) return;
+    }
     const button = (name, text) => {
       const b = el("button", name);
       b.disabled = !available;
@@ -154,11 +170,17 @@ export function renderWork(
           ? tr("请说明交付物、验证结果和需要我确认的内容。")
           : tr("请说明当前进度、风险和下一步。");
       button(
-        failed ? tr("追问失败原因") : finished ? tr("追问成果") : tr("询问进度"),
+        failed
+          ? tr("追问失败原因")
+          : finished
+            ? tr("追问成果")
+            : tr("询问进度"),
         tr("关于「") +
           title +
           (language === "en" ? "”" : "」") +
-          (run?.startedAt ? " " + date(run.startedAt, true) + tr(" 的执行") : "") +
+          (run?.startedAt
+            ? " " + date(run.startedAt, true) + tr(" 的执行")
+            : "") +
           (language === "en" ? ", " : "，") +
           question +
           tr(" 先只回复。"),
@@ -176,7 +198,9 @@ export function renderWork(
       .catch(() => {
         if (!card.isConnected) return;
         paint(null, true);
-        content.append(el("p", tr("无法核对最新详情，请检查任务状态和负责人。")));
+        content.append(
+          el("p", tr("无法核对最新详情，请检查任务状态和负责人。")),
+        );
       });
   }
   if (!timeline.length) body.append(el("p", tr("当前快照未提供执行时间。")));

@@ -36,6 +36,12 @@ export function walkControls({
   exit,
 }) {
   const $ = (id) => document.getElementById(id);
+  const sensitivity = $("lookSensitivity");
+  function look(dx, dy) {
+    const factor = sensitivity.valueAsNumber / 100;
+    player?.look(dx * factor, dy * factor);
+    changed = true;
+  }
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const audio = villaAudio(onPlayback, voiceAgent);
   const body = visitorBody(scene, house, camera, audio.effect, castPool);
@@ -440,6 +446,14 @@ export function walkControls({
   $("greet").onclick = () => wheel(false);
   window.addEventListener("keydown", (e) => {
     if (browsingMembers() || document.querySelector("dialog[open]")) return;
+    // The wheel takes focus after the initial keydown. Consume auto-repeat
+    // there too, otherwise AppKit treats it as unhandled text input.
+    if (player && e.repeat && ["KeyX","KeyE"].includes(e.code) &&
+        !e.isComposing && !e.metaKey && !e.altKey && !e.ctrlKey &&
+        !e.target.closest?.("input,textarea,select,[contenteditable=true]")) {
+      e.preventDefault();
+      return;
+    }
     if (
       player &&
       locked() &&
@@ -608,9 +622,9 @@ export function walkControls({
     pause();
   });
   document.addEventListener("mousemove", (e) => {
+    if (e.isTrusted && document.documentElement.hasAttribute("data-native-look")) return;
     if (locked() && !social.menu && !social.stage && !fixedCamera()) {
-      player?.look(e.movementX, e.movementY);
-      changed = true;
+      look(e.movementX, e.movementY);
     }
   });
   canvas.addEventListener("pointerdown", (e) => {
@@ -644,8 +658,7 @@ export function walkControls({
     drag.x = e.clientX;
     drag.y = e.clientY;
     if (fixedCamera()) return;
-    player.look(dx, dy);
-    changed = true;
+    look(dx, dy);
   });
   canvas.addEventListener("lostpointercapture", () => (drag = null));
   for (const event of ["pointerup", "pointercancel"])

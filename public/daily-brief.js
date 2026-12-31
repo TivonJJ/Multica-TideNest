@@ -127,12 +127,27 @@ export function dailyBrief(messages, available, visit) {
     panel.showModal();
     draw();
   };
-  $("digestExport").onclick = () => {
-    if (report)
-      downloadText(
-        "TideNest-" + report.date.replaceAll("/", "-") + ".txt",
-        report.text,
-      );
+  const fallback = $("copyBriefText");
+  panel.addEventListener("close", () => {
+    fallback.hidden = true;
+    fallback.value = $("copyStatus").textContent = "";
+  });
+  $("digestCopy").onclick = async () => {
+    if (!report) return;
+    const text = report.text;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (!panel.open) return;
+      fallback.hidden = true;
+      $("copyStatus").textContent = tr("已复制");
+    } catch {
+      if (!panel.open) return;
+      fallback.value = text;
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      $("copyStatus").textContent = tr("已选中全文，请手动复制");
+    }
   };
   $("digestMeet").onclick = () => {
     if (!available()) return;

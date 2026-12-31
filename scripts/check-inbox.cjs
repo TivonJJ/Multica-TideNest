@@ -93,6 +93,35 @@ const path = require("node:path");
       agents[8].blocked = state === "blocked" ? [current] : [];
       const data = {
         agents,
+        schedules: [
+          {
+            id: "p",
+            agentId: "p8",
+            title: "晨间巡检",
+            status: "active",
+            nextRunAt: at(600),
+            triggers: [{ cron: "0 8 * * *", tz: "Asia/Shanghai" }],
+          },
+          {
+            id: "q",
+            agentId: "p8",
+            title: "周末归档",
+            status: "paused",
+            nextRunAt: at(30),
+          },
+          { id: "z", agentId: "p1", title: "其他日程", status: "active" },
+        ],
+        taskStages: ["in_progress", "backlog", "cancelled"].map(
+          (status, index) => ({
+            id: "extra" + index,
+            title: "QA-" + status,
+            agentId: "p1",
+            status,
+          }),
+        ),
+        todos: [
+          { id: "tt", agentId: "p8", title: "步道维护", identifier: "DEMO-98" },
+        ],
         updatedAt: at(n),
         stale,
         demo: true,
@@ -118,12 +147,35 @@ const path = require("node:path");
     };
     await feed(3);
     await p.waitForSelector('#viewport[data-count="8"]');
-    assert.equal(await p.getAttribute("#briefs", "aria-label"), "消息中心");
+    assert.equal(await p.getAttribute("#briefs", "aria-label"), "任务管理");
     await feed(7, "blocked");
     await p.waitForSelector("#teamPing .noticeFace[data-mood]");
     await shot("toast");
     await p.click("#briefs");
     await p.waitForSelector("#reports[open]");
+    assert.equal(await p.getAttribute("#briefs", "data-count"), "3");
+    assert.equal(
+      await p.locator("[data-kind=unread] + [data-kind=blocked]").count(),
+      1,
+    );
+    for (const status of [
+      "backlog",
+      "in_progress",
+      "todo",
+      "in_review",
+      "blocked",
+      "cancelled",
+    ]) {
+      await p.click('[data-kind="' + status + '"]');
+      assert.equal(
+        await p.locator('#reportList [data-status="' + status + '"]').count(),
+        1,
+      );
+    }
+    await p.click('[data-kind="all"]');
+    await p.fill("#taskFilter", "DEMO-98");
+    assert.equal(await p.locator("#reportList button").count(), 1);
+    await p.fill("#taskFilter", "");
     await p.click('[data-kind="unread"]');
     assert.equal(await p.locator("#reportList button").count(), 3);
     await shot("list");
@@ -137,6 +189,33 @@ const path = require("node:path");
     assert.equal(await p.inputValue("#draftMessage"), "我的决定是");
     assert.equal(await p.inputValue("#blockers"), "i");
     await p.click('#memberTabs [data-tab="runs"]');
+    await p.click('#memberTabs [data-tab="plans"]');
+    const cards = p.locator("#memberInfo .planCard");
+    assert.equal(await cards.count(), 2);
+    assert.match(await cards.first().innerText(), /晨间巡检/);
+    assert.doesNotMatch(await cards.last().innerText(), /下次触发/);
+    await cards.first().locator("summary").click();
+    await p.waitForSelector("code:has-text('Asia/Shanghai')");
+    await shot("plans");
+    await p.click('#memberTabs [data-tab="runs"]');
+    await p.click(".workTools button");
+    const search = p.locator(".workTools input");
+    await search.fill("demo-98");
+    assert.equal(await p.locator("#memberInfo .workRow").count(), 1);
+    await p.click("#memberInfo .workRow");
+    await p.waitForSelector(".taskCard:has-text('步道维护')");
+    await p.click(".archiveBack");
+    assert.equal(await search.inputValue(), "demo-98");
+    await search.fill("");
+    await p.setViewportSize({ width: 390, height: 800 });
+    await shot("tasks");
+    assert.ok(
+      await p
+        .locator("#memberInfo")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    await p.setViewportSize({ width: 1366, height: 820 });
+    await p.click(".workTools button");
     await p.click("#memberInfo .workRow.failed");
     await p.click(".taskActions button:first-child");
     assert.match(await p.innerText("#talkStatus"), /保留原草稿/);
@@ -172,11 +251,14 @@ const path = require("node:path");
     assert.deepEqual(await p.locator("#reports").boundingBox(), bounds);
     await shot("empty");
     await p.keyboard.press("Escape");
-    assert.equal(await p.getAttribute("#briefs", "aria-label"), "消息中心");
+    assert.equal(await p.getAttribute("#briefs", "aria-label"), "任务管理");
     await p.setViewportSize({ width: 1366, height: 820 });
     await feed(11, "blocked");
+    assert.equal(await p.getAttribute("#briefs", "data-count"), "1");
     await p.click("#teamPing");
     await p.waitForSelector(".taskCard:has-text('待决策')");
+    assert.equal(await p.getAttribute("#briefs", "data-count"), "0");
+    assert.equal(await p.locator("#briefs.hasNews").count(), 0);
     assert.equal(await p.inputValue("#recipient"), "p8");
     await feed(12, "done");
     await p.waitForSelector(".taskCard:has-text('已完成')");

@@ -169,7 +169,6 @@ export async function loadCast(id, sport = false, sources = new Map()) {
       bend = T.MathUtils.clamp((a + b) / 1.3, 0, 1.18);
     }
     fox?.(t, sit, mode, step, actor, bend);
-    skirt?.(sit, step, bend);
     const desk = sit > 0,
       talk = mode === "talk";
     const change = mode !== lastMode;
@@ -324,6 +323,15 @@ export async function loadCast(id, sport = false, sources = new Map()) {
         spec.scale,
         id === "jin",
       );
+    if (skirt) {
+      // The VRM gait has different timing from the compact avatar. Fit the
+      // front and back to both final hip angles after the gait is applied.
+      if (id === "rui" && motion?.phase === "walk" && !talk) {
+        const a = bone("leftUpperLeg").rotation.x;
+        const b = bone("rightUpperLeg").rotation.x;
+        skirt(sit, Math.max(0, -a, -b), bend, Math.max(0, a, b));
+      } else skirt(sit, step, bend);
+    }
     for (const c of cloth)
       c.rotation.x =
         desk && !skirt && !fox

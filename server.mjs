@@ -13,6 +13,7 @@ import { sandboxChat } from "./sandbox-chat.mjs";
 import { sandboxCast, wardrobeStore, savePortrait } from "./sandbox-cast.mjs";
 import { sandboxId, reader, records, issuePages, taskPages, redact } from "./readonly.mjs";
 import { createServer } from "node:http";
+import { localDesk } from "./local-desk.mjs";
 import { localWorkspaces, workspaceScope } from "./local-workspace.mjs";
 import { speakers, lines, packFile } from "./public/voice-lines.js";
 import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
@@ -302,7 +303,7 @@ async function createOffice(selection) {
     const runs = [];
     for (let i = 0; i < agents.length; i += 6) {
       await Promise.all(agents.slice(i, i + 6).map(async ({ id }) => {
-        const {runs: page} = await taskPages(multica,id);
+        const {runs: page} = await taskPages(multica,id).catch(() => ({ runs: [], partial: true }));
         for (const r of page) {
           if (r.completed_at) runs.push({
             id: r.id, agentId: id, issueId: r.issue_id, status: r.status,
@@ -321,8 +322,8 @@ async function createOffice(selection) {
     : null;
   let portraitFor;
   async function buildSnapshot() {
-    const includeHistory = DEMO || handleActions.enabled;
-    const [agentsRaw, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw, todoRaw] = await Promise.all([
+    const includeHistory = local || DEMO || handleActions.enabled;
+    const [agentsRaw, runtimesRaw, blockedRaw, squads, , schedules, reviewRaw, doneRaw, todoRaw, stages] = await Promise.all([
       multica(["agent", "list"]),
       multica(["runtime", "list"]),
       issuePage("blocked"),
@@ -333,8 +334,11 @@ async function createOffice(selection) {
         return snapshot?.schedules ?? [];
       }),
       // Issues "Em revisão" por agente: quem já entregou e espera revisão.
-      issuePage("in_review"), includeHistory ? issuePage("done") : { issues: [], partial: true },
-      includeHistory || local ? issuePage("todo").catch(() => null) : null,
+      issuePage("in_review"), includeHistory ? issuePage("done").catch(() => ({ issues: [], partial: true })) : { issues: [], partial: true },
+      includeHistory ? issuePage("todo").catch(() => null) : null,
+      includeHistory ? Promise.all(["in_progress", "backlog", "cancelled"].map(status =>
+        issuePage(status).catch(() => ({ issues: [], partial: true }))
+      )) : [],
     ]);
     const agents = records(agentsRaw,"agents");
     const inReview = new Map();
@@ -403,8 +407,11 @@ async function createOffice(selection) {
       speechReady: await speech.ready(),
       meetings: meetings.active().map(m => ({ ...m, title: redact(m.title), identifier: redact(m.identifier) })),
       partial: !DEMO || [blockedRaw, reviewRaw, doneRaw].some(page => page.partial),
-      todos: todoRaw?.issues.map(({id, identifier, title, agentId})=>({id, identifier, title, agentId})) ?? null,
+      todos: todoRaw?.issues.map(({id, identifier, title, agentId, updatedAt})=>({id, identifier, title, agentId, updatedAt})) ?? null,
       todosPartial: !!todoRaw?.partial,
+      // Keep task-only stages separate from notification and delivery metrics.
+      taskStages: stages.flatMap(page => page.issues),
+      tasksPartial: !todoRaw || [todoRaw, ...stages, blockedRaw, reviewRaw, doneRaw].some(page => page.partial),
       issues: [...blockedRaw.issues, ...reviewRaw.issues, ...doneRaw.issues],
       recent,
       historyAvailable: includeHistory,
@@ -594,8 +601,10 @@ async function createOffice(selection) {
   const handleActions = createActions({ multica, redact, onChange: refreshNow, onStart, onScheduleStart, acks, looks, meetings, history, manage: createManage({ multica, redact }), demo: DEMO });
   if (!DEMO && !sandbox && !local) await acks.load();
 
+  const desk = selection && localDesk(selection, officeBody, refreshNow, () => !stopped);
   // A pending switch builds an isolated first snapshot before any timers run.
   return {
+    desk,
     scope: binding?.scope ?? "",
     get snapshot() { return snapshot; },
     clients, officeBody, handleActions, conversations, speech, wardrobe, broadcast,
@@ -623,6 +632,8 @@ async function createOffice(selection) {
 const picker = local ? localWorkspaces(createOffice) : null;
 const pinned = local ? null : await createOffice();
 if (picker) await picker.initialize();
+// The offline demo announces readiness only once its first snapshot is available.
+else if (demoMode) await pinned.prepare();
 
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -646,6 +657,7 @@ createServer(async (req, res) => {
     const host = "127.0.0.1:" + req.socket.localPort;
     if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== "http://" + host))
       return res.writeHead(403).end();
+    if (url.pathname === "/api/desk" && picker.office.desk) return picker.office.desk(req, res);
     if (url.pathname === "/api/workspaces") return picker.handle(req, res);
   }
   const { snapshot, clients, officeBody, handleActions, conversations, speech, wardrobe, broadcast } = pinned ?? picker.office;
@@ -741,6 +753,6 @@ createServer(async (req, res) => {
     res.writeHead(404).end("não encontrado");
   }
 }).listen(PORT, HOST, function () {
-  console.log(`Escritório de Agentes em http://${HOST}:${this.address().port} (status a cada ${FAST_SECONDS}s, completo a cada ${POLL_SECONDS}s)${local ? " · Local read-only" : demoMode ? " · MODO DEMONSTRAÇÃO" : ""}`);
+  console.log(`Escritório de Agentes em http://${HOST}:${this.address().port} (status a cada ${FAST_SECONDS}s, completo a cada ${POLL_SECONDS}s)${local ? " · Local · read-only by default" : demoMode ? " · MODO DEMONSTRAÇÃO" : ""}`);
   pinned?.start();
 });

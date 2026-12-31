@@ -674,6 +674,30 @@ export function figure(p, id, style, portrait = false) {
     oval(wrist, tone, -s * 0.053, -0.009, -0.049, 0.068, 0.099, 0.071);
     limbs.push({ hip, knee, ankle, shoulder, elbow, wrist });
   }
+  if (outfit === "robot") {
+    // Keep the articulated skeleton so this outfit works seated and in motion.
+    for (const part of head.children) part.visible = false;
+    eyes.length = 0;
+    soft(head, cloth, 0, 0.04, 0, 0.87, 0.75, 0.68);
+    soft(head, 0x123340, 0, 0.035, -0.307, 0.745, 0.524, 0.128);
+    for (const s of [-1, 1]) {
+      const eye = group(head, s * 0.165, 0.07, -0.378);
+      oval(eye, 0x92ffdf, 0, 0, 0, 0.088, 0.17, 0.039);
+      eyes.push(eye);
+      soft(head, accent, s * 0.445, 0.02, 0, 0.11, 0.25, 0.24);
+      soft(head, accent, s * 0.234, -0.085, -0.376, 0.08, 0.025, 0.018);
+    }
+    soft(head, pants, 0, 0.46, 0, 0.035, 0.15, 0.035);
+    oval(head, accent, 0, 0.56, 0, 0.13, 0.13, 0.13);
+    soft(spine, pants, 0, 0.23, -0.19, 0.28, 0.148, 0.045);
+    for (let i=-1; i<=1; i++) soft(spine, 0x92ffdf, i*0.066, 0.23, -0.217, 0.04, 0.078, 0.012);
+    for (const { wrist, shoulder, knee } of limbs) {
+      for (const part of wrist.children) part.visible = false;
+      soft(wrist, pants, 0, -0.04, 0, 0.16, 0.18, 0.17);
+      oval(shoulder, accent, 0, 0, 0, 0.225, 0.2, 0.22);
+      oval(knee, accent, 0, 0, -0.095, 0.17, 0.16, 0.08);
+    }
+  }
   return { body, spine, head, limbs, eyes, seed, locks, coat, neck, waist };
 }
 function chair(root, color) {
@@ -879,5 +903,5 @@ export function animate(v, t, dt) {
     }
     wrist.rotation.x = -elbow.rotation.x - shoulder.rotation.x;
   });
-  if (["coffee", "sofa", "sea"].includes(m.phase)) relax(v, phase);
+  if (["coffee", "sofa", "sea", "window"].includes(m.phase)) relax(v, phase);
 }

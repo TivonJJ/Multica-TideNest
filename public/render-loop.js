@@ -2,7 +2,7 @@
 export function renderLoop(renderer, draw, resume, page = document, host = window) {
   let running;
   const sync = () => {
-    const visible = !page.hidden && host.tideWindowMode !== "hidden";
+    const visible = !page.documentElement?.dataset?.audioHost && !page.hidden && host.tideWindowMode !== "hidden";
     if (running === visible) return;
     if (visible && running === false) resume?.();
     running = visible;

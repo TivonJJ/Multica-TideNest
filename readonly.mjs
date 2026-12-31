@@ -53,7 +53,7 @@ export function allowed(args) {
     return (
       rest.length === 8 &&
       statusFlag === "--status" &&
-      ["blocked", "in_review", "done", "todo"].includes(status) &&
+      ["blocked", "in_review", "done", "todo", "backlog", "in_progress", "cancelled"].includes(status) &&
       limitFlag === "--limit" &&
       limit === "100" &&
       offsetFlag === "--offset" &&
@@ -66,6 +66,15 @@ export function allowed(args) {
 }
 
 export function reader(env = process.env) {
+  const execute = workspaceCommand(env);
+  return async (args) => {
+    if (!allowed(args)) throw Error("拒绝非只读命令或无效参数");
+    return execute(args);
+  };
+}
+
+// Internal transport. Only typed server operations construct argument lists.
+export function workspaceCommand(env) {
   const bin = env.MULTICA_BIN || (existsSync(desktop) ? desktop : "multica");
   const workspace = env.MULTICA_WORKSPACE_ID;
   const profile = env.MULTICA_PROFILE;
@@ -78,9 +87,9 @@ export function reader(env = process.env) {
       ),
     ),
   );
-  return async (args) => {
+  return async (args, { write = false } = {}) => {
     if (
-      !allowed(args) ||
+      !Array.isArray(args) ||
       (workspace && !validId(workspace)) ||
       (profile && !validId(profile))
     )
@@ -107,6 +116,7 @@ export function reader(env = process.env) {
       throw Error("Multica 读取失败");
     }
     try {
+      if (write && !stdout.trim()) return {};
       return JSON.parse(stdout, (key, value) => {
         if (
           workspace &&

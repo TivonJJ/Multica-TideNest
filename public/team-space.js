@@ -1,4 +1,5 @@
-import { tr } from "./i18n.js";
+import { planCharts } from "./team-charts.js";
+import { tr, locale } from "./i18n.js";
 import { dashboard, success } from "./metrics.js";
 import { glyph } from "./coastal-ui.js";
 
@@ -71,7 +72,27 @@ export function teamSpace(data, zone = "Asia/Shanghai") {
   });
   const ratio =
     wins + losses ? Math.round((100 * wins) / (wins + losses)) + "%" : "—";
+  const plans = planCharts(data.schedules ?? [], data.updatedAt);
+  const clock = new Intl.DateTimeFormat(locale, {
+    timeZone: zone,
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const agenda = plans.all.map((p) => ({
+    ...p,
+    label:
+      p.status !== "active"
+        ? tr("已暂停")
+        : Number.isFinite(Date.parse(p.nextRunAt))
+          ? clock.format(new Date(p.nextRunAt))
+          : tr("时间待定"),
+  }));
   return {
+    plans,
+    agenda,
     members,
     activity,
     counts,
@@ -156,7 +177,17 @@ export function teamRooms({ talk, pause, available }) {
     const rank = id === "ranking";
     stats.replaceChildren();
     let labels, values, rows, empty;
-    if (id === "activity") {
+    if (id === "plans") {
+      status(zone + " · " + tr("下次触发"));
+      labels = [tr("已启用"), tr("已暂停"), tr("未来 24 小时")];
+      values = [
+        model.plans.active.length,
+        model.plans.paused.length,
+        model.plans.upcoming.length,
+      ];
+      rows = model.agenda;
+      empty = tr("暂无即将触发的日程");
+    } else if (id === "activity") {
       status(tr("点击任务查看负责人") + (partial ? tr(" · 部分记录") : ""));
       labels = activity.map((group) => group.label);
       values = activity.map((group) => group.rows?.length);
@@ -204,16 +235,24 @@ export function teamRooms({ talk, pause, available }) {
       const member = members.get(rank ? r.id : r.agentId);
       const b = document.createElement(member ? "button" : "div"),
         title = document.createElement("strong"),
-        meta = document.createElement("small");
+        meta = document.createElement("small"),
+        badge = document.createElement("span");
+      badge.className = "roomBadge";
+      badge.dataset.status = r.status || "";
+      badge.textContent = rank ? "#" + r.rank : r.label || r.identifier || tr("待办");
+      b.append(badge);
       if (rank) {
-        title.textContent = r.rank + "　" + r.name;
+        title.textContent = r.name;
         meta.textContent = r.wins + tr(" 次成功 · ") + r.losses + tr(" 次失败");
         const bar = document.createElement("i");
         bar.style.width = (100 * r.wins) / Math.max(1, ranking[0].wins) + "%";
         b.append(bar);
       } else {
         title.textContent = r.title || tr("未命名任务");
-        meta.textContent = [r.label, r.identifier, member?.name || tr("未关联成员")]
+        meta.textContent = [
+          r.label && r.identifier,
+          member?.name || tr("未关联成员"),
+        ]
           .filter(Boolean)
           .join(" · ");
       }
@@ -224,6 +263,8 @@ export function teamRooms({ talk, pause, available }) {
           if (available()) {
             panel.close();
             talk.open(member.id, undefined, undefined, true);
+            if (id === "plans")
+              document.querySelector('#memberTabs [data-tab="plans"]')?.click();
           }
         };
       }

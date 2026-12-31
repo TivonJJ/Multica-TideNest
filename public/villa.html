@@ -194,7 +194,7 @@
               <button data-stop="fishing">钓鱼</button>
               <button id="walkSky">系统设置</button
               ><button id="walkGather">召集会议</button
-              ><button id="walkBriefs">消息</button>
+              ><button id="walkBriefs">任务管理</button>
               <button id="example" hidden>模拟通知</button>
             </div>
             <small
@@ -397,6 +397,7 @@
       <div id="roomTabs" role="group" aria-label="团队看板" hidden>
         <button data-room-view="whiteboard">待办概览</button>
         <button data-room-view="activity">团队动态</button>
+        <button data-room-view="plans">团队日程</button>
         <button data-room-view="ranking">今日执行榜</button>
       </div>
       <small id="roomStatus" role="status"></small>
@@ -422,26 +423,36 @@
         <button id="discuss" class="primary">带入对话草稿</button>
       </section>
     </dialog>
-    <dialog id="reports" class="sheet" aria-label="消息中心">
+    <dialog id="reports" class="sheet" aria-label="任务管理">
       <div class="inboxBar">
-        <h2>消息中心</h2>
+        <h2>任务管理</h2>
         <small id="inboxStatus" role="status"></small>
         <button id="markAll">全部已读</button>
         <form method="dialog">
-          <button id="closeReports" aria-label="关闭消息中心"></button>
+          <button id="closeReports" aria-label="关闭任务管理"></button>
         </form>
       </div>
       <p id="reportOffline" hidden role="status">
         连接中断或快照过期，暂停定位
       </p>
-      <div id="reportFilters" role="group" aria-label="筛选消息">
+      <div class="taskTools">
+        <input id="taskFilter" type="search" placeholder="搜索任务、编号或负责人" aria-label="搜索任务、编号或负责人" />
+        <button id="taskCreate" hidden>新建任务</button>
+        <button id="taskManage" hidden>批量管理</button>
+      </div>
+      <div id="reportFilters" role="group" aria-label="筛选任务">
         <button data-kind="all" aria-pressed="true">全部</button>
         <button data-kind="unread" aria-pressed="false">未读</button>
-        <button data-kind="blocked" aria-pressed="false">待决策</button>
+        <button data-kind="blocked" aria-pressed="false">已阻塞</button>
+        <button data-kind="in_progress" aria-pressed="false">进行中</button>
         <button data-kind="in_review" aria-pressed="false">待评审</button>
-        <button data-kind="done" aria-pressed="false">成果</button>
+        <button data-kind="todo" aria-pressed="false">待开始</button>
+        <button data-kind="backlog" aria-pressed="false">积压</button>
+        <button data-kind="done" aria-pressed="false">已完成</button>
+        <button data-kind="cancelled" aria-pressed="false">已取消</button>
         <button data-kind="failure" aria-pressed="false">失败</button>
       </div>
+      <small id="taskPartial" hidden>仅显示已同步的任务</small>
       <div id="reportList"></div>
       <div class="inboxFoot">
         <label
@@ -451,6 +462,7 @@
       </div>
       <h3>本页已记录的待办</h3>
       <div id="actionLog"></div>
+      <div id="taskEditor"></div>
     </dialog>
     <dialog id="workshop" class="sheet tideSheet" aria-labelledby="workTitle">
       <form method="dialog"><button class="tideClose" aria-label="关闭">×</button></form>
@@ -489,9 +501,11 @@
       <small id="digestDate"></small>
       <div id="digestNumbers"></div>
       <div id="digestItems"></div>
+      <textarea id="copyBriefText" aria-label="简报全文" readonly hidden></textarea>
       <div class="tideActions">
         <button id="digestMeet">发起晨会</button>
-        <button id="digestExport">导出日报</button>
+        <button id="digestCopy">复制简报</button>
+        <small id="copyStatus" role="status"></small>
       </div>
     </dialog>
     <dialog id="talk" aria-label="面对面对话">
@@ -549,6 +563,7 @@
         >
           <button data-tab="chat">对话</button
           ><button data-tab="runs">执行</button
+          ><button data-tab="plans">日程</button
           ><button data-tab="sessions">历史会话</button>
         </div>
         <section id="memberInfo" class="drawerOnly" hidden></section>

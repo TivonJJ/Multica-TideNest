@@ -42,7 +42,7 @@ enum LocalNotice {
   static func request(_ event: OfficeEvent?) -> UNNotificationRequest {
     let content = UNMutableNotificationContent()
     content.title = "TideNest"
-    content.body = event?.summary ?? "通知测试 · 点击打开消息中心"
+    content.body = event?.summary ?? "通知测试 · 点击打开任务管理"
     content.sound = nil
     return UNNotificationRequest(
       identifier: event == nil ? previewID : UUID().uuidString, content: content, trigger: nil)
@@ -136,7 +136,8 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
       row.state = checked ? .on : .off
     }
     action("打开 TideNest", #selector(reveal))
-    action("消息中心", #selector(openInbox))
+    action("任务管理", #selector(openInbox))
+    action("切换工作区…", #selector(showWorkspaces))
     action(original == nil ? "切换到悬浮窗" : "恢复大窗口", #selector(miniFromMenu))
     action("隐藏窗口", #selector(hideWindow))
     menu.addItem(.separator())
@@ -231,6 +232,7 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
     toggle(NSMenuItem())
   }
   @objc func hideWindow() {
+    releaseLook()
     window.orderOut(nil)
     syncMode()
   }
@@ -243,6 +245,18 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
   }
   func switchWindow() {
     if window.isKeyWindow && NSApp.isActive { hideWindow() } else { reveal() }
+  }
+
+  @objc func showWorkspaces() {
+    reveal()
+    guard trusted(web.url) else { return }
+    web.evaluateJavaScript(
+      """
+      (() => {
+        const page = document.getElementById("tideView")?.contentDocument || document
+        page.getElementById("workspaceButton")?.click()
+      })()
+      """)
   }
 
   @objc func openInbox() {
@@ -296,6 +310,9 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
     syncMode()
   }
 
+  func windowDidEnterFullScreen(_ notification: Notification) { syncMode(force: true) }
+  func windowDidExitFullScreen(_ notification: Notification) { syncMode(force: true) }
+
   func syncMode(force: Bool = false) {
     guard let window, !testing else { return }
     let mode = WindowMode.resolve(
@@ -305,6 +322,7 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
     resident.mode = mode
     web.evaluateJavaScript(
       """
+      window.tideFullscreen = \(window.styleMask.contains(.fullScreen));
       window.tideWindowMode = '\(mode.rawValue)';
       window.dispatchEvent(new Event('tidenest-window'));
       """)
@@ -316,6 +334,8 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
     deliverInbox()
   }
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    station.stop()
+    releaseLook(notify: false)
     if !testing && !quitting && process?.isRunning == true { webView.reload() }
   }
   @objc func wake() { syncMode(force: true) }
@@ -367,4 +387,52 @@ extension Host: NSWindowDelegate, NSMenuDelegate, UNUserNotificationCenterDelega
       done()
     }
   }
+}
+
+// WKWebView does not always expose the browser Pointer Lock API. Keep
+// relative input local to this key window and balance every cursor hide.
+extension Host {
+  func captureLook() -> Bool {
+    guard !testing, NSApp.isActive, let window, window.isKeyWindow, window.isVisible,
+          window.attachedSheet == nil else { return false }
+    if lookMonitor != nil { return true }
+    lookMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) {
+      [weak self] event in
+      guard let self, let window = self.window, window.isKeyWindow, NSApp.isActive else {
+        self?.releaseLook()
+        return event
+      }
+      let x = event.deltaX, y = event.deltaY
+      if x != 0 || y != 0 {
+        self.web.evaluateJavaScript(
+          "window.dispatchEvent(new CustomEvent('tidenest-motion',{detail:[\(x),\(y)]}))")
+      }
+      return nil
+    }
+    guard lookMonitor != nil else { return false }
+    // Keep absolute coordinates stationary. Repeated edge warps can return
+    // the whole distance to the center as an opposite camera delta.
+    guard CGAssociateMouseAndMouseCursorPosition(0) == .success else {
+      if let lookMonitor { NSEvent.removeMonitor(lookMonitor) }
+      lookMonitor = nil
+      return false
+    }
+    NSCursor.hide()
+    // Anchor clicks on the scene once, before any relative input is handled.
+    let rect = window.convertToScreen(web.convert(web.bounds, to: nil))
+    if let main = NSScreen.screens.first {
+      CGWarpMouseCursorPosition(CGPoint(x: rect.midX, y: main.frame.maxY - rect.midY))
+    }
+    return true
+  }
+  func releaseLook(notify: Bool = true) {
+    guard let monitor = lookMonitor else { return }
+    NSEvent.removeMonitor(monitor)
+    lookMonitor = nil
+    CGAssociateMouseAndMouseCursorPosition(1)
+    NSCursor.unhide()
+    if notify { web.evaluateJavaScript("window.dispatchEvent(new Event('tidenest-release'))") }
+  }
+  func windowDidResignKey(_ notification: Notification) { releaseLook() }
+  func applicationWillResignActive(_ notification: Notification) { releaseLook() }
 }

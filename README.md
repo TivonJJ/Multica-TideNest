@@ -5,7 +5,7 @@
 <h1 align="center">Multica TideNest</h1>
 
 <p align="center"><strong>A seaside office you can walk into, for the AI team you work with.</strong></p>
-<p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="#play-the-demo">Play the demo</a> · <a href="#connect-multica">Connect Multica</a> · <a href="#controls">Controls</a></p>
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="#play-the-demo">Play the demo</a> · <a href="#native-macos-app">macOS</a> · <a href="#connect-multica">Connect Multica</a> · <a href="#controls">Controls</a></p>
 
 ![TideNest’s glass-walled villa, with team desks, a café, a meeting room and the beach just beyond the pool](docs/tour/en/home-office.webp)
 
@@ -36,7 +36,7 @@ npm ci
 npm run demo
 ```
 
-Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. The interface follows your browser. Chinese locales use Simplified Chinese, and other locales default to English. Use the language menu next to the Settings title to override this choice. **Try this first** — press **I** to walk, **G** to pick a destination and **E** to interact. Double-click a teammate in the overview for a close-up.
+Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. The interface follows your browser. Chinese locales use Simplified Chinese, and other locales default to English. Use the language menu next to the Settings title to override this choice. **Try this first** — press **I** to walk, **G** to pick a destination and **E** to interact. Double-click a teammate in the overview for a close-up. Adjust **Mouse sensitivity** under **Settings → Weather** for mouse look and dragging during walks. The range is 25%–250%, with 100% as the default.
 
 **Prefer a Mac app?** The [optional macOS preview](desktop/macos/README.md) adds menu bar residency, a floating window, opt-in system notifications and native speech. The Web version works independently.
 
@@ -46,7 +46,7 @@ Open [127.0.0.1:3050](http://127.0.0.1:3050/). Click the scene to enable sound. 
 | --- | --- |
 | ![A task completion alert appears while you relax on a sunny beach](docs/tour/en/day-report.webp) | ![A smiling teammate reports back in the sunlit villa](docs/tour/en/day-entry.webp) |
 
-The message center separates decisions, reviews, results and failures. A successful run and a completed task are tracked separately. Turn on visits to let a teammate walk over during a break. You can also stay put and inspect the alert.
+Open **Tasks** to see blockers first, followed by the most recent activity. Filter by any of seven Multica stages or search titles, identifiers and owners. The badge counts unread alerts only. Reading a blocker leaves its task in the Blocked filter. Unread alerts and failed runs have separate filters. Each stage syncs up to 500 items. A partial list is labeled. In a locally bound workspace, create a task or open bulk editing for full-text search and status changes. A successful run and a completed task are tracked separately. Turn on visits to let a teammate walk over during a break. You can also stay put and inspect the alert.
 
 ### Walk over and ask
 
@@ -61,6 +61,8 @@ In this demo, Jin has finished the artwork for open day, but the printer needs a
 | ![A seated teammate and the face-to-face conversation controls](docs/tour/en/life-face-to-face.webp) | ![A meeting with a topic on the wall and speaker controls](docs/tour/en/day-meeting.webp) |
 
 Click a person to open their status drawer. Double-click for a face-to-face view. In the chat sandbox you can inspect previous conversations, send a question and hear the reply. Bring up to six people together, take turns, follow up and export notes. Meetings start as local rehearsals.
+
+On Web and macOS, open **Schedule** in the member drawer to see upcoming runs, previous results and trigger rules. In **Runs**, select **Tasks** to search the current snapshot by title, ID or status. Select it again to return to runs.
 
 | Who needs help? | What's coming up? |
 | --- | --- |
@@ -109,8 +111,10 @@ Click the lounge screen or press **M**. Put on *Afternoon Coffee* and watch the 
 </table>
 
 - **Vinyl** plays two offline loops, *Afternoon Coffee* and *Still Waters*. Set the in-game player to stop after 15, 30 or 60 minutes. Alerts stay on.
-- **Nature live** brings you birds at Jasper Ridge and waves off Marseille. Each of the four [Locus Sonus Vitae](https://locusonus.org/soundmap/) microphones connects only when selected. Pause to disconnect.
-- **Web radio** opens Groove Salad, Drone Zone or Secret Agent on [SomaFM](https://somafm.com/listen/) in a new tab and pauses the in-game player.
+- **Nature live** brings you birds at Jasper Ridge and waves off Marseille. Each of the seven [Locus Sonus Vitae](https://locusonus.org/soundmap/) microphones connects only when selected. Pause to disconnect.
+- **Web radio** plays [Old Forge Radio](https://oldforge.tech/radio/) Piano and Global in the app. A station connects to its server only when selected.
+- **Space** features six [NASA Artemis II](https://www.nasa.gov/artemisaudio/) crew recordings in English. Select an episode to stream it in Web or macOS. Drag the slider below the record to seek, or pause and resume within the current session.
+- **Play local files** on the record shelf lets you append, seek, favorite, shuffle and remove tracks. Files stay on the device. The queue and favorites last for this session. **Mix** offers separate wave, rain and fire levels. The sleep timer stops both ambience and music. Top navigation preserves active speech and explicitly selected tracks. Reloading, quitting or switching workspace ends playback.
 
 ### Take five
 
@@ -151,7 +155,7 @@ The cat, dog and lizard have their own wheel. Choose **Feed**, **Pet** or **Carr
 
 ### From a morning brief to a decision
 
-Open **Messages** for a daily brief. Pick a blocker, call the team together or export a report. The brief uses the current snapshot and highlights changes since your last visit. In the meeting room or Idea Lab, pick two to four teammates for a workshop. Capture notes locally, or review each turn before sending it in a chat-enabled sandbox. Edit the decision and pick an owner to draft a task.
+Open **Tasks** for a daily brief. Pick a blocker, call the team together or copy the full brief. If clipboard access is unavailable, copy the selected text manually. The brief uses the current snapshot and highlights changes since your last visit. In the meeting room or Idea Lab, pick two to four teammates for a workshop. Capture notes locally, or review each turn before sending it in a chat-enabled sandbox. Edit the decision and pick an owner to draft a task.
 
 Notification portraits blink and react in both styles. Encourage a teammate and they may greet you next time. Try a desk mascot, save three chibi looks per person or choose **Auto** in the graphics settings. Auto adjusts overview quality as the scene gets busier and restores detail when it can. High remains the default. Review photos before sharing them, as the office screens can show work details.
 
@@ -169,20 +173,67 @@ Notification portraits blink and react in both styles. Encourage a teammate and 
 | Use, reel in or pet / put down or stop | **F** / **R** |
 | Toggle mouse look / dismiss a panel | **L** / **Esc** |
 
+## Native macOS app
+
+**TideNest 2.4.5 for macOS** is a desktop preview for macOS 14 and later. Swift and AppKit handle the window, menu bar, notifications and native speech. WKWebView displays the same 3D office as the browser. The app starts its own bundled Node service automatically.
+
+### Run an existing app
+
+If you have `TideNest-2.4.5-macOS-arm64.zip`, unzip it on an Apple silicon Mac, move `TideNest.app` to Applications and open it. When updating, quit the previous version with **⌘Q** before replacing the app. Closing the window leaves the menu bar process running.
+
+The first launch opens a demo. To connect a real team, sign in to the Multica CLI on your Mac. Choose **Workspace** at the top of the window or **切换工作区…** in the waves menu, select a team and bind it. Open **Tasks** to inspect and edit tasks, review recent runs or copy the daily brief. Writes require confirmation.
+
+### Build from source
+
+Build from a Git checkout on macOS 14+ with Apple command line tools and a standalone Node.js 20.12+ distribution.
+
+```sh
+npm ci
+npm run build:mac
+npm run test:mac -- --webview
+open dist/TideNest.app
+```
+
+- This local build targets your Mac’s architecture. It is ad-hoc signed and has no Apple notarization. See [build and verification notes](desktop/macos/README.md) for Node binary and license requirements.
+
+### Window controls, notifications and local data
+
+- The app uses `127.0.0.1:3176` and stores the workspace selection in `~/Library/Application Support/TideNest/data/`. The browser and app keep separate preferences and workspace selections. Both can run at once using the default Web address of `127.0.0.1:3050` and the desktop port.
+- Closing the window keeps TideNest in the menu bar. **⇧⌘P** toggles the floating window. **⌘Q** stops the app and service. Enable the **⌥⌘T** global shortcut or login launch from the menu.
+- Toggle the entire macOS window with the full-screen button or ⌃⌘F. Escape dismisses the active panel or releases the pointer. Press Tab to release the pointer and L to resume mouse look. Adjust sensitivity under **Settings → Weather → Immersive walk**.
+- System notifications are opt-in. Use **测试系统通知** to try a silent preview. Background alerts show only an event category and open Tasks when clicked. Music stations use the native player with a Web fallback.
+
 ## Connect Multica
 
 | Start command | What it does |
 | --- | --- |
 | `npm run demo` | Fictional workspace. No Multica or Azure requests. |
-| `npm run local` | Choose a real workspace in Settings. Read-only, loopback only, no live Azure synthesis. |
+| `npm run local` | Loopback only. Open task details directly and confirm writes. Live Azure synthesis is disabled. |
 | `npm start` | Read the configured Multica workspace using the signed-in CLI. |
 | `npm run sandbox` | Open a local, isolated Chrome session for the dedicated `atm-sandbox` workspace. |
 | `npm run sandbox:chat` | Also allow real one-on-one messages in that sandbox. Sending a message can start agent work. |
 | `npm run sandbox:tasks` | A second confirmation creates a real backlog item in `atm-sandbox` without starting it. |
 
-**Pick a workspace locally.** Sign in to Multica, run `npm run local` and open [127.0.0.1:3050](http://127.0.0.1:3050/). Under **Settings → Character → Multica workspace**, select a workspace and click **Connect workspace**. The first launch opens the demo. TideNest checks access and loads a snapshot before switching all connected tabs. It remembers an opaque identifier in the ignored `data/local-workspace` file. Select **Demo data → Return to demo** to clear it.
+**Pick a workspace locally.** Sign in to Multica, run `npm run local` and open [127.0.0.1:3050](http://127.0.0.1:3050/). Under **Workspace** in the header or **Settings → Workspace**, select a workspace and click **Connect workspace**. The first launch opens the demo. TideNest checks access and loads a snapshot before switching all connected tabs. It remembers an opaque identifier in the ignored `data/local-workspace` file. Select **Demo data → Return to demo** to clear it.
 
 The picker uses the signed-in CLI or a matching desktop profile. Set `MULTICA_PROFILE` if needed and `MULTICA_BIN` for a custom CLI path. To pin one workspace without a picker, confirm the ID with `multica workspace list`, set `MULTICA_WORKSPACE_ID` and run `npm start`. Keep this single-user server on loopback.
+
+### Managing a connected workspace
+
+Local Web and Mac clients show history and output as soon as a workspace connects. Fixed deployments still require protected login for history. Open **Team schedule** on the team board or click either clock by the deck beds. The idle meeting screen shows the next three schedules. In Avatar Studio, the **Coast robot** outfit is available for chibi characters.
+
+Open a member’s history in the right drawer to read that person's sessions and older messages with a chat-enabled Multica profile. Read access ends when switching tabs or members, closing the drawer or reaching 30 minutes. The Manage tab opens the editor inside the drawer.
+
+Open **Tasks** and select any synced task. Wide screens show details and comments side by side. Return to your previous search, filter and scroll position. Create tasks or bulk edit within the panel. Workspace settings and member drawers also offer shortcuts. Each write requires confirmation. The panel locks on close or after 30 minutes. It uses your local Multica permissions. Only use this mode on a trusted single-user device and keep the service on loopback.
+
+| View | Actions |
+| --- | --- |
+| Tasks | Browse all issues by latest activity, search titles, descriptions and comments (up to 50 results), create tasks, change status, priority, assignee or due date, and apply one status to up to 50 issues. |
+| Details and runs | Inspect comments, timeline and run steps. Post a comment with an optional wake-up mention, cancel an active run or rerun a specific execution. |
+| Schedule | Create, edit, pause, resume and trigger schedules, and inspect past runs. Use five-field Cron and an IANA time zone. For example, `0 9 * * 1-5` in `Asia/Shanghai` means 9 a.m. on weekdays. |
+| Chat and members | Browse conversations or start a new one using a signed-in desktop profile. Edit instructions, model and individual skill assignments. |
+
+Each write prompts for confirmation. Messages, assignments and triggers can start real work. If delivery is uncertain, check Multica before retrying. Chat may be unavailable with CLI-only credentials.
 
 The sandbox commands require Chrome, Playwright (for example, `npm install -g playwright`) and a signed-in Multica desktop profile with exactly one accessible workspace named `atm-sandbox`. They open a separate browser session. Regular startup keeps chat and task creation disabled.
 

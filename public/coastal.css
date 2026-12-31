@@ -309,11 +309,12 @@ html:not(.home) #panelToggle,
 }
 .settingTabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 18px;
 }
 .settingTabs button {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -366,6 +367,16 @@ html:not(.home) #panelToggle,
   flex: 1;
   min-width: 60px;
 }
+.lookSpeed {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+}
+:is(#mix, #sounds) .lookSpeed label { margin: 0; }
+.lookSpeed output { font: 700 14px system-ui; font-variant-numeric: tabular-nums; color: #117568; }
+:is(#mix, #sounds) #resetLookSpeed { font-size: 12px; padding: 5px 9px; }
+.lookSpeed input { grid-column: 1 / -1; width: 100%; margin: 0; height: 24px; cursor: pointer; }
 :is(#mix, #sounds) input[type="checkbox"] {
   appearance: none;
   position: relative;
@@ -418,11 +429,12 @@ html:not(.home) #panelToggle,
   flex: none;
 }
 .fmDeck {
+  position: relative;
   display: grid;
-  grid-template-columns: min(31%, 108px) 1fr;
+  grid-template-columns: min(31%, 108px) minmax(0, 1fr);
   align-items: center;
   gap: 16px;
-  padding: 14px;
+  padding: 14px 14px 24px;
   border-radius: 17px;
   background:
     radial-gradient(circle at 14% 20%, #427972, transparent 62%),
@@ -435,7 +447,8 @@ html:not(.home) #panelToggle,
 .fmInfo {
   min-width: 0;
 }
-#fmSource {
+.fmMeta {
+  height: 16px;
   font: 700 11px/1.3 system-ui;
   letter-spacing: 0.045em;
   color: #90e4cd;
@@ -444,7 +457,7 @@ html:not(.home) #panelToggle,
   display: block;
   margin: 3px 0 7px;
   font-size: 18px;
-  overflow-wrap: anywhere;
+  line-height: 24px;
 }
 .fmTransport {
   display: flex;
@@ -495,10 +508,27 @@ html:not(.home) #panelToggle,
   padding: 7px 4px;
   max-width: 118px;
 }
+#fmTitle, .fmMeta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 #radioState:not(:empty) {
-  margin: 10px 0;
-  color: #955117;
-  font: 600 12px system-ui;
+  color: #ffda91;
+}
+#radioState:not(:empty) + #fmSource,
+#radio #fmSeek[hidden] {
+  display: none;
+}
+#radio #fmSeek {
+  position: absolute;
+  bottom: 4px;
+  left: 6%;
+  width: 88%;
+  height: 12px;
+  margin: 0;
+  accent-color: #ffcb70;
+  cursor: pointer;
 }
 .fmTabs {
   display: flex;
@@ -524,12 +554,17 @@ html:not(.home) #panelToggle,
 }
 .fmStations > div {
   grid-area: 1 / 1;
+  min-width: 0;
+  align-self: start;
+  max-height: 246px;
+  overflow-y: auto;
+  padding: 2px;
 }
 /* Reserve the tallest shelf so switching tabs keeps the controls in place. */
 .fmStations > div[inert] {
   visibility: hidden;
 }
-:is(#mix, #sounds) .fmStations :is(button, div > a) {
+:is(#mix, #sounds) .fmStations button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -559,11 +594,12 @@ html:not(.home) #panelToggle,
   font: 500 11px system-ui;
   text-align: right;
 }
-.fmStations a:hover {
-  text-decoration: underline;
+.fmStations span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.fmStations a {
-  color: #106e61;
+.fmStations em {
+  max-width: 42%;
 }
 #radio .fmStations small {
   margin-top: 8px;
@@ -1010,8 +1046,12 @@ html:not(.home) #viewport.expanded nav {
   padding: 6px 22px 6px 10px;
   font-size: 13px;
 }
-:lang(en) .settingTabs button {
-  padding-inline: 6px;
+/* Let long labels use their natural width, including in compact Mac windows. */
+:lang(en):is(#mix, #sounds) {
+  width: min(560px, 94vw);
+}
+@media (max-width: 420px) {
+  :lang(en) .settingTabs button { flex-basis: 29%; }
 }
 @media (max-width: 480px) {
   :is(#mix, #sounds) .languagePicker select {
@@ -1054,4 +1094,149 @@ html:not(.home) #viewport.expanded nav {
   max-width: 32vw;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.coastalHeader #workspaceButton {
+  margin-left: auto;
+  flex: none;
+  padding: 9px 14px;
+  color: #fff9e9;
+  border-radius: 22px;
+  border: 1px solid #c0ffed5c;
+  background: var(--glass-sea);
+  box-shadow: var(--float-shadow);
+}
+.coastalHeader #workspaceButton + #connection { margin-left: 0; min-width: 0; overflow: hidden; }
+@media (max-width: 920px) { .coastalHeader #workspaceButton + #connection { display: none; } }
+:is(#mix, #sounds) .settingTabs button { padding-inline: 4px; }
+@media (max-width: 580px) {
+  .coastalHeader #workspaceButton { display: none; }
+  .settingTabs svg { display: none; }
+  :is(#mix, #sounds) .settingTabs button { padding-inline: 2px; font-size: 12px; }
+}
+#radio #audioFiles[hidden] { display: none; }
+
+/* Workspace tools share the task panel palette across both views. */
+#desk, dialog#digest {
+  box-sizing: border-box;
+  width: min(1024px, 94vw);
+  max-width: 96vw;
+  height: min(850px, 90dvh);
+  max-height: 94dvh;
+  padding: clamp(12px, 2vw, 24px);
+  color-scheme: dark;
+  color: #f5f4de;
+  background: linear-gradient(148deg, #1d4b4e, #123638 75%);
+  font: 14px/1.55 system-ui, sans-serif;
+  border-radius: 22px;
+  border: 1px solid #7db7ad66;
+  box-shadow: 0 4px #08292c, 0 22px 64px #031d2366;
+  overflow-wrap: anywhere;
+}
+#desk[open], #digest[open] { display: flex; flex-direction: column; gap: 10px; }
+#desk::backdrop, #digest::backdrop { background: #061f26a6; backdrop-filter: blur(5px); }
+#desk :is(.deskHead, .deskNav, .deskSelect) { display: flex; gap: 6px; align-items: center; }
+#desk .deskHead { justify-content: space-between; font-size: 17px; }
+#desk .deskHead button { font-size: 21px; padding: 1px 10px; flex-shrink: 0; }
+#desk .deskPage { overflow: auto; overscroll-behavior: contain; padding: 0 3px; min-height: 0; container-type:inline-size; }
+#desk .deskNote { color: #ffd09b; }
+#desk .deskNote:empty, #desk .deskNav:empty { display: none; }
+#desk section, #desk form {
+  box-sizing: border-box; background: #0c30365c; padding: 16px;
+  border: 1px solid #a8e0d52e; border-radius: 16px; margin: 0 0 12px; display: block;
+  min-width: 0;
+}
+#desk h3 { font-size: 16px; margin: 0 0 9px; color: #e7fff6; }
+#desk p { white-space: pre-wrap; font-weight: 400; color: #d4ebe6; }
+#desk button, #digest button {
+  border: 0; box-shadow: none; background: #ffffff16; color: #c6f7e6;
+  border-radius: 11px; padding: 9px 12px; cursor: pointer; font: 600 13px system-ui; margin: 2px 0;
+  text-shadow:none; max-width: 100%; overflow-wrap: anywhere;
+}
+#desk .deskNav { padding: 4px; background: #082d32aa; border-radius: 13px; }
+#desk .deskNav button { flex: 1; padding-inline: 2px; margin: 0; min-width:0; background: none; }
+#desk button:not(:disabled):hover, #digest button:not(:disabled):hover { background: #28645f; color:white; }
+#desk .deskNav [aria-pressed=true] { background: linear-gradient(#2e9689,#19786f); color:white; }
+#desk .primary, #digest #digestCopy { background: #90e4cb; color: #113934; }
+#desk label { display: block; font-size: 13px; margin: 6px 0 12px; color: #b4d9d3; }
+#desk :is(input:not([type=checkbox]),select,textarea), #digest textarea {
+  box-sizing: border-box; padding: 9px; width: 100%; min-width: 0; font: 14px system-ui;
+  color: #edfff9; background: #092f33; border: 1px solid #51837e; border-radius: 10px; margin-top: 5px;
+}
+#desk :is(input:not([type=checkbox]),select,textarea) { display: block; }
+#desk textarea, #digest textarea { min-height: 98px; resize: vertical; }
+#desk input[type=checkbox] { accent-color: #60ccb4; margin: 0 6px; }
+#desk .deskRow { justify-content:stretch; justify-items:start; grid-template-columns:minmax(0,1fr); box-sizing:border-box; text-align: left; background: transparent; display: grid; gap: 5px; padding: 10px 4px; width: 100%; min-width: 0; border-top: 1px solid #b5dfda29; border-radius: 0; color:#edfff9; }
+#desk small, #digest small { color: #b2d4ce; font-weight: 450; }
+#desk :focus-visible, #digest :focus-visible { outline: 2px solid #ffcd8c; outline-offset:-2px; }
+@container (min-width: 580px) {
+  #desk .issueFields { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap:14px; }
+  #desk .issueFields > :not(label) { grid-column:1/-1; }
+  #desk .issueFields button { justify-self:start; }
+}
+#reports #taskEditor:empty { display: none; }
+#reports:has(#taskEditor > #desk) > :not(#taskEditor) { display:none; }
+#taskEditor { min-height:0; height:100%; }
+#taskEditor #desk, #memberInfo #desk {
+  position: static; margin: 0; max-width: none; width:100%; max-height:none;
+  box-shadow:none; border:none;
+}
+#taskEditor #desk { height:100%; padding:0; background:none; }
+#taskEditor #desk .deskHead button { font-size:14px; padding: 8px 12px; }
+#memberInfo #desk { padding:12px; height:auto; border-radius:15px; }
+#memberInfo #desk .deskHead { font-size:14px; }
+#memberInfo #desk .deskPage { overflow:visible; }
+#memberInfo #desk section { padding:10px; }
+#desk .issueColumns { display:grid; gap:14px; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:start; }
+#desk .issueColumns > div { min-width:0; }
+@container (max-width: 740px) {
+  #desk .issueColumns { display:block; }
+}
+html[data-audio-host] { overflow: hidden; }
+html[data-audio-host] body > :not(#tideView) { visibility: hidden; }
+#tideView { position: fixed; inset: 0; width: 100%; height: 100%; border: none; z-index: 2147483646; background: #faf9f4; }
+
+#radio #fmQueue > div, #radio #fmLayers label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#radio #fmQueue > div button {
+  width: auto;
+  justify-content: center;
+  min-width: 34px;
+}
+#radio #fmQueue .fmTrack {
+  flex: 1;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+#radio #fmLayers label {
+  min-height: 46px;
+  font-size: 13px;
+}
+#radio #fmLayers input { flex: 1; min-width: 0; accent-color: #108573; }
+#fmLayers output { width: 4ch; text-align: right; }
+
+#desk .deskRow.deskRun {
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 6px 14px;
+}
+#desk .runState {
+  padding: 5px 10px;
+  border-radius: 9px;
+  color: #ace9f8;
+  background: #338d9933;
+}
+#desk .runState[data-tone=success] { color: #99e8ce; background: #33ab8733; }
+#desk .runState[data-tone=failure] { color: #ffbdac; background: #c4524433; }
+#desk .runInfo { display: grid; min-width: 0; gap: 4px; }
+#desk .deskRun time { font-size: 12px; color: #afd1cc; font-weight: 450; }
+@container (max-width: 540px) {
+  #desk .deskRow.deskRun { grid-template-columns: auto minmax(0,1fr); gap: 5px 8px; }
+  #desk .deskRun time { grid-column: 2; }
 }

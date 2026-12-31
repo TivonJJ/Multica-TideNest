@@ -1,6 +1,6 @@
 import { localizeDemo } from "./demo-language.js";
 import { tr, locale } from "./i18n.js";
-import { workspaceStatus, reloadWorkspace } from "./workspace.js";
+import { openDesk, workspaceStatus, reloadWorkspace } from "./workspace.js";
 import { alerts } from "./alerts.js";
 import { teamCharts, planCharts } from "./team-charts.js";
 import { settings, glyph } from "./coastal-ui.js";
@@ -340,6 +340,13 @@ function detail(r) {
  ${person(r) ? ("<button id=\"customize\">" + tr("设置形象") + "</button>") : ""}
  <h3>${tr("最近事件")}</h3>${events.map(([t, s]) => `<p>${date(t)}　${s}</p>`).join("") || tr("暂无时间记录")}
  <h3>${tr("关联执行")}</h3>${related.map((x) => `<p>${badge(x)}　${date(when(x))}<br><small>${esc(x.id)}</small></p>`).join("") || tr("暂无记录")}<h3>${tr("交付链接")}</h3>${tr("未关联")}`;
+  if (data.canBind && !data.demo) {
+    const button = document.createElement("button");
+    button.textContent = tr("管理工作区");
+    button.onclick = () => openDesk(r.type === "schedule" ? "plan" : issue ? "issue" : "agent",
+      r.type === "schedule" ? r.id : issue || r.agentId);
+    $("locate").before(button);
+  }
   if (!d.open) {
     d.show();
     $("close").focus({ preventScroll: true });
@@ -477,7 +484,7 @@ function render(route = false, events = []) {
     );
   if (route) {
     $("notice").textContent =
-      data.historyAvailable === false ? tr("历史与产出需启用登录保护。") : "";
+      data.historyAvailable === false ? tr("历史与产出仅在本机绑定工作区或启用登录保护后提供。") : "";
     const id =
       q.get("item") ??
       (q.has("s")
@@ -561,7 +568,7 @@ window.onhashchange = () => {
   render(true);
 };
 window.onkeydown = (e) => {
-  if ($("sounds").open || e.key !== "Escape") return;
+  if ($("sounds").open || $("desk")?.open || e.key !== "Escape") return;
   if (tab() === "3d") location.hash = "v=work";
   else closeDetail();
 };

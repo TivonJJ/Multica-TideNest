@@ -78,11 +78,17 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     );
     assert.ok(await p.isEnabled("#digestMeet"));
     assert.doesNotMatch(await p.innerText("#digestDate"), /Offline/);
-    const [brief] = await Promise.all([
-      p.waitForEvent("download"),
-      p.click("#digestExport"),
-    ]);
-    assert.match(brief.suggestedFilename(), /TideNest.*txt/);
+    assert.equal(await p.locator("#digestExport").count(),0);
+    await p.evaluate(()=>Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+      writeText:async text=>{window.copied=text}
+    }}));
+    await p.click("#digestCopy");
+    await p.waitForSelector("#copyStatus:text('Copied')");
+    assert.match(await p.evaluate(()=>window.copied),/Daily brief/i);
+    await p.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error("denied")}});
+    await p.click("#digestCopy");
+    await p.waitForSelector("#copyBriefText:visible");
+    assert.equal(await p.inputValue("#copyBriefText"),await p.evaluate(()=>window.copied));
     await p.click("#digestMeet");
     await p.waitForSelector("#invite[open]");
     assert.ok(await p.inputValue("#agenda"));

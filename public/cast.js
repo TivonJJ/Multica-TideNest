@@ -98,6 +98,7 @@ export const labels = {
   shirt: tr("衬衫"),
   pinafore: tr("背带装"),
   hoodie: tr("连帽衫"),
+  robot: tr("巡海机器人"),
   blazer: tr("西装"),
   jacket: tr("工装"),
   glasses: tr("圆框眼镜"),
@@ -175,6 +176,7 @@ export const choices = {
       [
         ...new Set([
           ...wardrobe[slot],
+          ...(slot === "outfit" ? ["robot"] : []),
           ...(slot === "accent" ? [0xf3bacc] : []), // Legacy fox pin.
           ...founders.map((p) => p[i + 1]),
           ...Object.values(characters).map((c) => c.style[slot]),

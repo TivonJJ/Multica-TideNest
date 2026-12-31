@@ -153,6 +153,10 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
       await p.locator(".settingContent").evaluate((el) => el.scrollTop),
       0,
     );
+    assert.equal(await p.inputValue("#lookSensitivity"), "100");
+    await p.fill("#lookSensitivity", "175");
+    assert.equal(await p.innerText("#lookValue"), "175%");
+    await checkScroll();
     await p.selectOption("#dayTime", "dusk");
     await p.selectOption("#weather", "rain");
     await p.click("#closeSettings");
@@ -164,6 +168,10 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.click("#settingsButton");
     assert.equal(await p.inputValue("#dayTime"), "dusk");
     assert.equal(await p.inputValue("#weather"), "rain");
+    assert.equal(await p.inputValue("#lookSensitivity"), "175");
+    assert.equal(await p.innerText("#lookValue"), "175%");
+    await p.click("#resetLookSpeed");
+    assert.equal(await p.inputValue("#lookSensitivity"), "100");
     await shot("settings");
     await tab("audio");
     await shot("audio");
@@ -201,11 +209,11 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await shot("fullscreen");
     await p.click("#sceneSettings");
     await p.keyboard.press("Escape");
-    await p.waitForSelector("#mix", {state:"hidden"});
+    await p.waitForSelector("#mix", { state: "hidden" });
     await p.click("#panelToggle");
     await p.waitForSelector("#memberSearch");
     await p.keyboard.press("Escape");
-    await p.waitForSelector("#memberSearch", {state:"hidden"});
+    await p.waitForSelector("#memberSearch", { state: "hidden" });
     await p.keyboard.press("Escape");
     await checkFullscreen(true);
     assert.ok(await p.evaluate(() => !!document.fullscreenElement));
@@ -215,7 +223,7 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await p.click("#walkMembers");
     await p.waitForSelector("#memberSearch");
     await p.keyboard.press("Escape");
-    await p.waitForSelector("#memberSearch", {state:"hidden"});
+    await p.waitForSelector("#memberSearch", { state: "hidden" });
     await p.keyboard.press("Escape");
     assert.ok(await p.isVisible("#viewport.walking"));
     assert.ok(await p.evaluate(() => !!document.fullscreenElement));
@@ -233,7 +241,9 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
       };
     });
     await p.click("#expand");
-    await p.waitForFunction(() => window.lockAttempt && !document.fullscreenElement);
+    await p.waitForFunction(
+      () => window.lockAttempt && !document.fullscreenElement,
+    );
     assert.deepEqual(await p.evaluate(() => window.lockAttempt), ["Escape"]);
     await p.keyboard.press("Escape");
     await checkFullscreen(true);
@@ -274,11 +284,121 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await checkScroll();
     await shot("audio-scrolled");
     await p.click("#closeMix");
+    await p.evaluate(() => {
+      window.originalRadio = document.getElementById("radio");
+    });
     await p.click(".homeLinks a[href*=work]");
-    await p.click("#audio-settings");
-    await tab("radio");
-    assert.equal(await p.inputValue("#station"), "cove");
-    assert.equal(await p.getAttribute("#listen", "aria-pressed"), "true");
+    const board = p.frameLocator("#tideView");
+    await board.locator("#audio-settings").waitFor();
+    assert.equal(await board.locator("#fmMini").count(), 0);
+    await board.locator("#audio-settings").click();
+    await board.locator('[data-section="radio"]').click();
+    assert.equal(await board.locator("#station").inputValue(), "cove");
+    assert.equal(
+      await board.locator("#listen").getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.ok(
+      await p.evaluate(
+        () =>
+          window.originalRadio ===
+          document
+            .querySelector("#tideView")
+            .contentDocument.getElementById("radio"),
+      ),
+    );
+    await board.locator("#closeSettings").click();
+    await board.locator("#home").click();
+    await p.waitForSelector("#tideView", { state: "detached" });
+    assert.ok(
+      await p.evaluate(
+        () => window.originalRadio === document.getElementById("radio"),
+      ),
+    );
+    // Observe the real walk camera state in this isolated demo only.
+    await p.route("**/walk.js", async route => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace("const position = { ...stops.entry", "const position = window.testView = { ...stops.entry");
+      await route.fulfill({response,body});
+    });
+    // Simulate the AppKit bridge without taking over the tester's cursor.
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.addInitScript(() => {
+      window.webkit = {
+        messageHandlers: {
+          tideWindow: {
+            async postMessage(msg) {
+              if (msg.action === "fullscreen") {
+                window.tideFullscreen = !window.tideFullscreen;
+                window.dispatchEvent(new Event("tidenest-window"));
+              }
+              if (msg.action === "look") window.captured = msg.capture;
+              return true;
+            },
+          },
+        },
+      };
+    });
+    await p.goto(url);
+    await p.waitForSelector("#viewport[data-view=house]");
+    await p.click("#expand");
+    await p.waitForSelector('#expand[aria-pressed="true"]');
+    assert.equal(await p.evaluate(() => document.fullscreenElement), null);
+    await p.keyboard.press("i");
+    await p.waitForFunction(
+      () =>
+        window.captured &&
+        document.documentElement.hasAttribute("data-native-look"),
+    );
+    const expectedYaw = await p.evaluate(() => {
+      const before = window.testView.yaw;
+      for(let i=0;i<40;i++) window.dispatchEvent(new CustomEvent("tidenest-motion",{detail:[32,0]}));
+      return before - 1280 * 0.003;
+    });
+    const checkYaw = async () => assert.ok(Math.abs(await p.evaluate(()=>window.testView.yaw) - expectedYaw) < 1e-6);
+    await checkYaw();
+    await p.evaluate(() => {
+      const slider = document.getElementById("lookSensitivity");
+      window.beforeLook = {...window.testView};
+      slider.value = 50;
+      slider.dispatchEvent(new Event("input"));
+      window.dispatchEvent(new CustomEvent("tidenest-motion", {detail:[80,40]}));
+    });
+    assert.ok(await p.evaluate(() =>
+      Math.abs(window.testView.yaw - window.beforeLook.yaw + 0.12) < 1e-6 &&
+      Math.abs(window.testView.pitch - window.beforeLook.pitch + 0.06) < 1e-6));
+    await p.evaluate(() => {
+      document.getElementById("resetLookSpeed").click();
+      window.dispatchEvent(new CustomEvent("tidenest-motion", {detail:[-40,-20]}));
+    });
+    await checkYaw();
+    await p.keyboard.down("x");
+    await p.waitForSelector("#chat:visible");
+    await p.evaluate(() =>
+      window.dispatchEvent(
+        new CustomEvent("tidenest-motion", { detail: [75, 0] }),
+      ),
+    );
+    await p.waitForSelector("#chat .lit");
+    await p.keyboard.press("Escape");
+    await p.keyboard.up("x");
+    await p.keyboard.press("Tab");
+    await p.waitForFunction(() => window.captured === false);
+    await p.keyboard.press("l");
+    await p.waitForFunction(() => window.captured);
+    await checkYaw();
+    await p.keyboard.press("Escape");
+    await p.waitForFunction(() => !window.captured);
+    await p.click("#leave");
+    await p.click("#briefs");
+    await p.evaluate(() => window.tideEscape());
+    assert.equal(await p.isVisible("#reports"), false);
+    await p.click("#sceneSettings");
+    await p.evaluate(() => window.tideEscape());
+    assert.equal(await p.isVisible("#mix"), false);
+    assert.equal(await p.evaluate(() => window.tideFullscreen), true);
+    await p.click("#expand");
+    await p.waitForSelector('#expand[aria-pressed="false"]');
     assert.deepEqual(errors, []);
     console.log(
       "看板、日程图表筛选、设置跨页、放大、I / M、默认开启声音、手机布局和只读检查通过",

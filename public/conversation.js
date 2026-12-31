@@ -83,6 +83,7 @@ export function conversation({
         fresh: fresh.checked,
       });
   }
+  const managed = () => snapshot().canBind && !snapshot().demo && available() && selected() && !selected().trial;
   function controls() {
     const can = enabled();
     const member = selected();
@@ -103,17 +104,17 @@ export function conversation({
       ? tr("快照不可用，发送已暂停")
       : can
         ? tr("atm-sandbox · 发送会启动真实 Agent")
-        : tr("只读预览 · 仅草稿");
+        : managed() ? tr("在管理面板核对后发送") : tr("只读预览 · 仅草稿");
     to.disabled = issues.disabled = draft.disabled = busy;
     $("askWhy").disabled = busy || !issues.value;
     $("askProgress").disabled = $("decide").disabled = busy;
     fresh.disabled = busy || !can;
-    send.disabled = busy || !can || !draft.value.trim();
+    send.disabled = busy || (!can && !managed()) || !draft.value.trim();
     send.title = busy
       ? tr("发送中…")
       : can
         ? tr("发送到 Multica")
-        : tr("预览模式，无法发送");
+        : managed() ? tr("在管理面板核对后发送") : tr("预览模式，无法发送");
     send.setAttribute("aria-label", send.title);
     send.setAttribute("aria-busy", String(busy));
   }
@@ -200,7 +201,6 @@ export function conversation({
   $("showHistory").onclick = () =>
     historyMode(!panel.classList.contains("history"));
   function load() {
-    voice.stop();
     if (!drawer.active()) view.focus(selected());
     latest = null;
     historyMode(false);
@@ -304,6 +304,7 @@ export function conversation({
     controls();
   }
   to.onchange = () => {
+    voice.stop();
     receipt = report = agenda = null;
     drawer.reset();
     load();
@@ -316,7 +317,8 @@ export function conversation({
     }
   };
   $("assign").onclick = () =>
-    assign(selected(), draft.value.trim() || report?.title || agenda || "");
+    managed() ? drawer.openDesk("create", { agentId:to.value, draft:draft.value.trim() }) :
+      assign(selected(), draft.value.trim() || report?.title || agenda || "");
   $("followUp").onclick = () =>
     insert(
       tr("关于 ") +
@@ -376,7 +378,6 @@ export function conversation({
   function cleanup() {
     if (panel.open || !needsCleanup) return;
     needsCleanup = false;
-    voice.stop();
     receipt = report = agenda = latest = null;
     view.close();
     panel.classList.remove("drawer");
@@ -389,6 +390,19 @@ export function conversation({
   }
   panel.onclose = cleanup;
   send.onclick = async () => {
+    if (managed() && draft.value.trim() && !busy) {
+      const agentId = to.value, original = draft.value;
+      return drawer.openDesk("sessions", {
+        agentId, draft: original, issueId:issues.value,
+        sent() {
+          if (to.value === agentId && draft.value === original) {
+            draft.value = "";
+            remember();
+            controls();
+          }
+        }
+      });
+    }
     if (!enabled() || busy || !draft.value.trim()) return;
     const id = to.value,
       token = ++version;

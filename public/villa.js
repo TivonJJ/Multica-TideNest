@@ -146,7 +146,7 @@ for (const args of [
   ["expand", "expand", tr("界面全屏")],
   ["walkExpand", "expand", tr("界面全屏")],
   ["panelToggle", "members", tr("员工列表")],
-  ["briefs", "bell", tr("消息中心")],
+  ["briefs", "tasks", tr("任务管理")],
   ["gather", "meeting", tr("海景会议室")],
   ["studioMix", "radio", tr("潮汐电台 · M")],
   ["sceneSettings", "gear", tr("系统设置")],
@@ -202,8 +202,14 @@ orbit.addEventListener("change", () => {
 });
 // Fullscreen belongs to the document. Walking only changes the scene layout.
 const root = document.documentElement;
-const fullscreen = () => document.fullscreenElement === root;
 let fallback = false;
+const nativeHost = window.frameElement?.id === "tideView" ? parent : window;
+const nativeWindow = nativeHost.webkit?.messageHandlers?.tideWindow;
+const fullscreen = () => nativeWindow ? !!nativeHost.tideFullscreen : document.fullscreenElement === root;
+if (nativeWindow) {
+  window.addEventListener("tidenest-window", syncFullscreen);
+  syncFullscreen();
+}
 function syncFullscreen() {
   const on = fullscreen() || fallback;
   for (const id of ["expand", "walkExpand"]) {
@@ -239,6 +245,10 @@ document.addEventListener("fullscreenchange", async () => {
   }
 });
 async function toggleFullscreen() {
+  if (nativeWindow) {
+    await nativeWindow.postMessage({action:"fullscreen"}).catch(() => {});
+    return;
+  }
   if (fallback) fallback = false;
   else if (fullscreen()) {
     try {
@@ -854,7 +864,7 @@ function rebuild() {
   if (inVilla()) {
     if (villa.furnish(group.length)) {
       walk.layoutChanged();
-      layoutChanged = previousActors.some((v) => v.stationKey);
+      layoutChanged = true;
     }
     renderBoard();
   }
@@ -1226,7 +1236,7 @@ $("previewSpeaker").onclick = async () => {
   await speakLine("preview", active, "wave", {preview:true});
   $("identityHint").textContent = $("voiceStatus").textContent || tr("请检查角色音量。");
 };
-$("mix").addEventListener("close", () => stopLine("preview"));
+
 function controls() {
   syncIdentity();
   renderDirectory();

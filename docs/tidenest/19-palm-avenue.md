@@ -30,8 +30,9 @@
 
 播放时休息室屏幕同步显示黑胶，暂停或加载失败后恢复海景。提示音响起时电台短暂降低音量，之后自动恢复。上一台、下一台在当前播放的音源组内循环。定时暂停可选 15、30、60 分钟，独立于环境声和提示音。
 
-- **自然直播**。在 [Locus Sonus Vitae](https://locusonus.org/soundmap/) 的四个户外麦克风之间切换。点选后浏览器直接连接收音点，暂停即断开。直播受收音点和本地网络影响，离线时可重试、换台或切回本地唱片。刷新或换页不会自动重连。
-- **音乐电台**。在新标签页打开 [SomaFM](https://somafm.com/listen/) 官网收听 Groove Salad、Drone Zone 或 Secret Agent。打开时暂停游戏内电台，外部播放由官网控制。
+- **自然直播**。在 [Locus Sonus Vitae](https://locusonus.org/soundmap/) 的七个户外麦克风之间切换。点选后浏览器直接连接收音点，暂停即断开。直播受收音点和本地网络影响，离线时可重试、换台或切回本地唱片。刷新后不会自动重连。
+- **电台**提供 [Old Forge Radio](https://oldforge.tech/radio/) 的 Piano 和 Global 两个频道，点选后在应用内直播。
+- **太空**收录六段 [NASA 阿耳忒弥斯二号](https://www.nasa.gov/artemisaudio/) 绕月飞行英文原声。Web 和 macOS 均在点选后直连音源，支持拖动唱片下方的进度条和暂停续听。
 
 ## 验证
 

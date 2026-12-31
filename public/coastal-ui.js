@@ -34,6 +34,7 @@ const paths = {
     '<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1H2Zm14-15a3.5 3.5 0 0 1 0 6.5m2 3a5 5 0 0 1 4 5.5h-2"/>',
   meeting:
     '<rect x="3" y="4" width="18" height="13" rx="3"/><path d="M12 17v4m-4 0h8M7 12l3-3 3 2 4-4"/>',
+  tasks: '<rect x="4" y="4" width="16" height="17" rx="3"/><path d="m7 10 1.5 1.5 2.5-3M14 10h3M7 16h3m4 0h3"/>',
   bell: '<path d="M4 17c-1-1 2-3 2-6V9a6 6 0 1 1 12 0v2c0 3 3 5 2 6H4ZM10 20a2.3 2.3 0 0 0 4 0M12 3V2"/>',
   radio:
     '<rect x="2.5" y="7" width="19" height="14" rx="3"/><path d="m5 7 13-5m-3 11h3m-3 3h2"/><circle cx="8.6" cy="14" r="3.1"/>',
@@ -73,6 +74,7 @@ function preferences() {
   const fields = {
     characterMode: "characters",
     graphicsQuality: "quality",
+    lookSensitivity: "lookSensitivity",
     carpetColor: "carpet",
     animateNotices: "noticeAnimation",
     dayTime: "time",
@@ -102,7 +104,9 @@ function preferences() {
       if (
         el.options
           ? !Array.from(el.options).some((o) => o.value === value)
-          : !/^([0-9]{1,2}|100)$/.test(value)
+          : !/^\d{1,3}$/.test(value) ||
+            Number(value) < Number(el.min || 0) ||
+            Number(value) > Number(el.max || 100)
       )
         return;
       el.value = value;
@@ -149,6 +153,14 @@ export function settings(villa) {
   tabs.className = "settingTabs";
   const sky = document.createElement("section");
   sky.innerHTML = weatherFields + `<fieldset>
+    <legend>${tr("沉浸漫游")}</legend>
+    <div class="lookSpeed">
+      <label for="lookSensitivity">${tr("鼠标灵敏度")}</label>
+      <output id="lookValue" for="lookSensitivity">100%</output>
+      <button type="button" id="resetLookSpeed">${tr("恢复默认")}</button>
+      <input type="range" id="lookSensitivity" min="25" max="250" step="5" value="100">
+    </div>
+  </fieldset><fieldset>
     <legend>${tr("3D 画面")}</legend>
     <label>${tr("画质")}<select id="graphicsQuality">
       <option value="auto">${tr("自动画质")}</option>
@@ -166,6 +178,18 @@ export function settings(villa) {
     </select></label>
     ${villa ? `<button type="button" id="scenePhoto">${tr("拍摄场景 · P")}</button><small>${tr("保存无界面的照片，画面可能包含任务大屏。")}</small>` : ""}
   </fieldset>`;
+  const sensitivity = sky.querySelector("#lookSensitivity");
+  const value = sky.querySelector("#lookValue");
+  function showSensitivity() {
+    value.value = sensitivity.value + "%";
+    sensitivity.setAttribute("aria-valuetext", value.value);
+  }
+  showSensitivity();
+  sensitivity.addEventListener("input", showSensitivity);
+  sky.querySelector("#resetLookSpeed").onclick = () => {
+    sensitivity.value = sensitivity.defaultValue;
+    sensitivity.dispatchEvent(new Event("input", { bubbles: true }));
+  };
   const radio = $("radio"),
     audio = document.createElement("section");
   audio.className = "audioControls";
@@ -188,20 +212,24 @@ export function settings(villa) {
   </fieldset>`;
   const binding = document.createElement("fieldset");
   binding.innerHTML = ("<legend>" + tr("Multica 工作区") + "</legend><strong id=\"workspaceStatus\">" + tr("正在读取绑定…") + "</strong><p>" + tr("由当前服务绑定。角色和音色偏好保存在本机。") + "</p>");
-  characters.append(binding);
+  const workspace = document.createElement("section");
+  workspace.append(binding);
+  content.append(workspace);
   content.append(sky, characters, audio, radio);
   form.append(tabs, content);
   languagePicker(form);
-  const panels = { sky, characters, audio, radio };
+  const panels = { sky, characters, workspace, audio, radio };
   const labels = {
     sky: tr("天气"),
     characters: tr("角色"),
+    workspace: tr("工作区"),
     audio: tr("声音"),
     radio: tr("电台"),
   };
   const symbols = {
     sky: "sun",
     characters: "members",
+    workspace: "board",
     audio: "sound",
     radio: "radio",
   };
@@ -210,7 +238,7 @@ export function settings(villa) {
     for (const tab of tabs.children)
       tab.setAttribute("aria-pressed", String(tab.dataset.section === id));
     dialog.dataset.section = id;
-    if (id === "characters") showWorkspaceChoices();
+    if (id === "workspace") showWorkspaceChoices();
     content.scrollTop = 0;
   }
   for (const [key, label] of Object.entries(labels)) {
@@ -229,6 +257,13 @@ export function settings(villa) {
     choose(id);
     if (!dialog.open) dialog.showModal();
   };
+  const shortcut = document.createElement("button");
+  shortcut.id = "workspaceButton";
+  shortcut.type = "button";
+  shortcut.textContent = tr("工作区");
+  shortcut.setAttribute("aria-haspopup", "dialog");
+  shortcut.onclick = () => open("workspace");
+  $("connection").before(shortcut);
   $(button).onclick = () => open(villa ? "sky" : "audio");
   if (villa) {
     for (const id of ["walkSky", "sceneSettings", "walkSettings"])

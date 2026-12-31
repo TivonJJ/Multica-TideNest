@@ -193,6 +193,7 @@ export function villaAudio(onPlayback, selected) {
       if ($("effects").checked) playEffect(name);
     },
     notify(kind, item) {
+      if (document.documentElement.dataset.audioHost) return;
       const level = Number($("ringVolume").value) / 100;
       const status = item?.status ?? (item?.done ? "done" : item?.kind);
       const agent = item?.agentId && selected?.(item.agentId);

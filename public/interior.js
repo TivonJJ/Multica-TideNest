@@ -266,7 +266,7 @@ function screen(p, x, y, z, w, h, action, reverse = false) {
   if (reverse) surface.rotation.y = Math.PI;
   surface.position.set(x, y, z + (reverse ? -0.09 : 0.09));
   if (action) surface.userData.station = action;
-  if (action === "whiteboard" || action === "activity" || !action)
+  if (action === "whiteboard" || action === "activity" || action === "plans" || !action)
     surface.userData.workDisplay = true;
   p.add(surface);
   return {
@@ -328,7 +328,18 @@ function runner(p) {
 
 function displays(house) {
   const ideas = screen(house, 11.14, 2.47, 0.35, 2.86, 1.57, "ideas");
-  const meeting = screen(house, 11.04, 2.142, -7.48, 4.21, 2.16);
+  const meeting = screen(house, 11.04, 2.142, -7.48, 4.21, 2.16, "plans");
+  // Twin alarm clocks at the deck beds. Only times are visible from outside.
+  const alarms = [8.55, 10.98].map((x, i) => {
+    const stand = group(house, x, 0, -10.27);
+    soft(stand, oak, 0, 0.245, 0, 0.51, 0.49, 0.46);
+    soft(stand, i ? teal : coral, 0, 0.685, 0, 0.51, 0.38, 0.22);
+    for (const side of [-1, 1])
+      oval(stand, gold, side * 0.152, 0.894, 0, 0.18, 0.12, 0.16);
+    const face = screen(stand, 0, 0.685, 0.065, 0.36, 0.18, "plans");
+    if (face) face.surface.userData.workDisplay = false;
+    return face;
+  });
   const tv = screen(house, -10.84, 2.04, 0.362, 2.89, 1.67, "radio");
   const { x, z, width } = teamScreen;
   const cabinet = group(house, x, 0, z);
@@ -390,7 +401,7 @@ function displays(house) {
   const player = turntable(tv, (c, h) => horizon(c, h, tr("休息一下")));
   let last;
   function report(
-    { counts, todos, todosPartial: partial, activity, partial: limited },
+    { counts, todos, todosPartial: partial, activity, partial: limited, agenda = [], zone },
     stale,
     topics = [],
   ) {
@@ -405,8 +416,9 @@ function displays(house) {
         rows?.[0]?.identifier ||
         (rows ? (rows.length ? tr("未命名任务") : tr("暂无")) : tr("未载入")),
     }));
+    const next = agenda.filter(p => p.status === "active" && Number.isFinite(Date.parse(p.nextRunAt))).slice(0,3);
     const key = JSON.stringify([
-      counts,
+      next, zone, counts,
       stale,
       topics,
       lines,
@@ -417,7 +429,28 @@ function displays(house) {
     ]);
     if (last === key) return;
     last = key;
+    alarms.forEach((clock,i) => clock?.paint((c,h) => {
+      c.fillStyle = "#12343c";
+      c.fillRect(0,0,1024,h);
+      c.fillStyle = "#9ff7d8";
+      c.font = "bold 305px monospace";
+      c.fillText(stale ? "―" : next[i]?.label.match(/\d{2}:\d{2}/)?.[0] || "--:--", 48, 365, 930);
+    }));
     meeting?.paint((c, h) => {
+      if (!topics.length && next.length && !stale) {
+        base(c,h,tr("下次触发") + " · " + zone);
+        c.font = "bold 60px system-ui";
+        c.fillText(tr("团队日程"),45,90);
+        next.forEach((p,i) => {
+          const y = 195 + 99*i;
+          c.fillStyle = "#8be2ce";
+          c.font = "bold 43px system-ui";
+          c.fillText(p.label,45,y,290);
+          c.fillStyle = "#fff9e8";
+          c.fillText(ellipsis(c,p.title || tr("未命名任务"),620),365,y);
+        });
+        return;
+      }
       if (!topics.length && !stale) return horizon(c, h, tr("海景会议室"));
       c.fillStyle = "#103e48";
       c.fillRect(0, 0, 1024, h);

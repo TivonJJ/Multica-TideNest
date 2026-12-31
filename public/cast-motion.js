@@ -128,6 +128,7 @@ export function applyMotion(
       actor.gesturing ||
       phase === "sofa" ||
       phase === "sea" ||
+      phase === "window" ||
       phase === "coffee" ||
       phase === "report" ||
       actor.thinking ||

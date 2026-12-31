@@ -11,7 +11,7 @@ import { redact, sandboxId } from "./readonly.mjs";
 
 const valid = (id) =>
   typeof id === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(id);
-export async function sandboxChat(env, read) {
+async function profileApi(env) {
   const profile = env.MULTICA_PROFILE;
   if (!valid(profile)) throw Error("对话模式需要明确的 Multica 桌面配置");
   const config = JSON.parse(
@@ -50,6 +50,22 @@ export async function sandboxChat(env, read) {
     if (!res.ok) throw Error("Multica 未接受请求");
     return res.json();
   };
+  return api;
+}
+
+export async function localChat(env, read) {
+  const workspace = env.MULTICA_WORKSPACE_ID;
+  const api = await profileApi(env);
+  const rows = await api("workspaces");
+  if (!(Array.isArray(rows) ? rows : rows.workspaces)?.some(w => w.id === workspace))
+    throw Error("工作区不匹配");
+  return conversationService(workspace, api, read, null).operation;
+}
+
+export async function sandboxChat(env, read) {
+  const profile = env.MULTICA_PROFILE;
+  const workspace = env.MULTICA_WORKSPACE_ID;
+  const api = await profileApi(env);
   if (sandboxId(await api("workspaces")) !== workspace)
     throw Error("对话工作区不匹配");
   // Verify chat access without creating a session or loading message bodies.
@@ -396,6 +412,7 @@ export function conversationService(workspace, api, read, create) {
       return send(502);
     }
   };
+  handler.operation = handle;
   handler.speechReply = (id, key) => {
     const receipt = receipts.get(id);
     if (receipt && receipt.key === key && receipt.sid === sessions.get(id) && receipt.expires > Date.now())

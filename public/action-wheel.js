@@ -82,7 +82,7 @@ export function actionWheel(panel, cancel) {
             {
               visit: tr("找成员"),
               soundButton: tr("电台"),
-              walkBriefs: tr("消息"),
+              walkBriefs: tr("任务管理"),
               walkGather: tr("开会"),
               leave: tr("退出漫游"),
               route: tr("带路"),
@@ -155,11 +155,12 @@ export function actionWheel(panel, cancel) {
       y = ((e.clientY - r.top) * 2) / r.height - 1;
     return !held && Math.hypot(x, y) > 1 ? -1 : sliceAt(x, y, buttons.length);
   }
+  const locked = () => document.pointerLockElement || document.documentElement.hasAttribute("data-native-look");
   window.addEventListener("pointermove", (e) => {
-    if (!panel.hidden && !document.pointerLockElement) select(point(e));
+    if (!panel.hidden && !locked()) select(point(e));
   });
   window.addEventListener("mousemove", (e) => {
-    if (panel.hidden || !document.pointerLockElement) return;
+    if (panel.hidden || !locked()) return;
     // Some browsers report the OS cursor warp as the first locked move.
     if (Math.hypot(e.movementX, e.movementY) > 320) return;
     dx += e.movementX / 90;
