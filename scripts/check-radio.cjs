@@ -96,6 +96,10 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     };
     await page.goto(url + "/dashboard.html#v=work");
     await open();
+    assert.equal(
+      await page.locator("[data-source=music], #fmConnect, #macVolume").count(),
+      0,
+    );
     await page.click("[data-record=cove]");
     await playing("cove");
     await shot("vinyl");
@@ -112,6 +116,14 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
     await shot("live");
     await page.fill("#musicVolume", "70");
     assert.equal(await page.evaluate(() => window.stream.volume), 0.7);
+    await page.evaluate(() => {
+      const first = window.tidePlayer.voice(window);
+      window.endSecondVoice = window.tidePlayer.voice(window);
+      first();
+    });
+    assert.equal(await page.evaluate(() => window.stream.volume), 0.175);
+    await page.evaluate(() => window.endSecondVoice());
+    await page.waitForFunction(() => window.stream.volume === 0.7);
     await page.click("#fmNext");
     await playing("jasper_ridge_birdcast");
     await page.click("#fmPrev");
@@ -266,9 +278,234 @@ const url = "http://127.0.0.1:" + (process.env.PORT || 3050);
       ["play", "volume", "stop", "play", "stop"],
     );
     assert.equal(calls[1].level, 0.35);
+    // macOS Music is opt-in, with no access to a real player or library here.
+    await page.addInitScript(() => {
+      const current = (window.macTrack = {
+        title: "Blue Hour",
+        artist: "TideNest Quartet",
+        album: "By the Pier",
+        position: 28,
+        duration: 180,
+        volume: 64,
+        playing: true,
+      });
+      window.macCalls = [];
+
+      window.denied = true;
+      window.webkit ??= { messageHandlers: {} };
+      window.webkit.messageHandlers.tideMusic = {
+        async postMessage(msg) {
+          window.macCalls.push(msg);
+          if (window.denied) return { error: "denied" };
+          if (msg.action === "library")
+            return { items: [{ index: 3, name: "Ocean <Blue>" }] };
+          if (msg.action === "recommendations")
+            return {
+              items: [{ key: "0", name: "New Music", type: "playlist" }],
+            };
+          if (msg.action === "catalog") return true;
+          if (msg.action === "playlist")
+            Object.assign(current, { title: msg.name, playing: true });
+          if (msg.action === "artwork") {
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = 200;
+            const c = canvas.getContext("2d");
+            const sky = c.createLinearGradient(0, 0, 0, 125);
+            sky.addColorStop(0, "#354961");
+            sky.addColorStop(1, "#ff9464");
+            c.fillStyle = sky;
+            c.fillRect(0, 0, 200, 200);
+            c.fillStyle = "#ffe3a0";
+            c.beginPath();
+            c.arc(120, 103, 41, 0, 2 * Math.PI);
+            c.fill();
+            for (let i = 0; i < 4; i++) {
+              c.fillStyle = ["#267575", "#155365", "#143d51", "#10253a"][i];
+              c.beginPath();
+              for (let x = 0; x <= 200; x++)
+                c.lineTo(x, 120 + i * 23 + 9 * Math.sin(i + x / 32));
+              c.lineTo(200, 200);
+              c.lineTo(0, 200);
+              c.fill();
+            }
+            c.fillStyle = "#fff6cc";
+            c.font = "italic 28px Georgia";
+            c.fillText("Blue Hour", 15, 40);
+            return { artwork: canvas.toDataURL("image/jpeg") };
+          }
+          if (msg.action === "pause") current.playing = false;
+          if (msg.action === "play") current.playing = true;
+          if (msg.action === "next") current.title = "Moonrise";
+          if (msg.action === "previous") current.title = "Blue Hour";
+          if (msg.action === "volume") current.volume = msg.value;
+          if (msg.action === "seek") current.position = msg.value;
+          if (msg.action === "station")
+            Object.assign(current, {
+              title: msg.station,
+              duration: 0,
+              playing: true,
+            });
+          return { ...current };
+        },
+      };
+    });
+    await page.evaluate(() => localStorage.setItem("tidenest.language", "zh"));
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await page.reload();
+    await open();
+    assert.equal(await page.getAttribute("#listen", "aria-pressed"), "false");
+    assert.equal(
+      await page.innerText(".fmTabs button:first-child"),
+      "Apple Music",
+    );
+    assert.equal(await page.locator("[data-source=mix],#fmLayers").count(), 0);
+    await page.waitForSelector("[data-source=music][aria-pressed=true]");
+    await shot("apple-home");
+    await page.click("[data-source=music]");
+    assert.deepEqual(await page.evaluate(() => window.macCalls), []);
+    await page.click("#fmConnect");
+    await page.waitForSelector('[data-shelf=music] small:text("自动化")');
+    await page.evaluate(() => {
+      window.denied = false;
+    });
+    await page.click("#fmConnect");
+    await playing("music");
+    await page.waitForSelector(".fmRecord img");
+    assert.equal(await page.innerText("#fmTitle"), "Blue Hour");
+    assert.equal(await page.inputValue("#macVolume"), "64");
+    assert.equal(await page.inputValue("#fmSeek"), "28");
+    await page.evaluate(async () => {
+      const {availableSpeech,speakLine,stopLine} = await import("/voice.js");
+      const audio = window.webkit.messageHandlers.tideAudio;
+      window.webkit.messageHandlers.tideAudio = {
+        postMessage: async msg => { window.fakeVoice = msg; return true; }
+      };
+      availableSpeech([],false);
+      const agent = { id:"test", characterId:"aki" };
+      await speakLine("test",agent,"wave");
+      await speakLine("test",agent,"reply",{detail:{content:"模拟回复"}});
+      window.endVoice = () => {
+        window.dispatchEvent(new CustomEvent("tidenest-voice-end",{detail:window.fakeVoice.id}));
+        stopLine();
+        window.webkit.messageHandlers.tideAudio = audio;
+      };
+    });
+    const ducks = () => page.evaluate(() => window.macCalls.map(x=>x.action).filter(x=>["duck","restore"].includes(x)));
+    await page.waitForTimeout(950);
+    assert.deepEqual(await ducks(),["duck"]);
+    await page.evaluate(()=>window.endVoice());
+    await page.waitForFunction(()=>window.macCalls.some(x=>x.action==="restore"));
+    assert.deepEqual(await ducks(),["duck","restore"]);
+    await shot("mac-music");
+    if (process.env.SHOTS)
+      await page.locator("#radio").screenshot({
+        path: path.join(process.env.SHOTS, "mac-music-panel.png"),
+      });
+    await page.keyboard.press("Escape");
+    await page.click("#home");
+    const villa = page.frameLocator("#tideView");
+    await villa
+      .locator('#radio[data-playing="music"]')
+      .waitFor({ state: "attached" });
+    await villa.locator("#studioMix").click();
+    assert.equal(await villa.locator("#fmTitle").innerText(), "Blue Hour");
+    const dialog = villa.locator("#mix");
+    const tabs = villa.locator(".amCategories button");
+    assert.equal(Math.round((await dialog.boundingBox()).width), 640);
+    assert.equal(
+      await tabs.evaluateAll(
+        (nodes) => new Set(nodes.map((b) => b.offsetTop)).size,
+      ),
+      1,
+    );
+    if (process.env.SHOTS)
+      await dialog.screenshot({
+        path: path.join(process.env.SHOTS, "mac-music-zh.png"),
+      });
+    await page.setViewportSize({ width: 390, height: 710 });
+    assert.ok((await dialog.boundingBox()).width <= 390);
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await page.evaluate(() => localStorage.removeItem("tidenest.language"));
+    await villa.locator("#closeMix").click();
+    await villa.locator(".homeLinks a[href*=work]").click();
+    await page.waitForSelector("#tideView", { state: "detached" });
+    await open();
+    await playing("music");
+    await page.click("#fmNext");
+    assert.equal(await page.innerText("#fmTitle"), "Moonrise");
+    await page.click("#fmPrev");
+    assert.equal(await page.innerText("#fmTitle"), "Blue Hour");
+    await page.fill("#fmSeek", "55");
+    await page.fill("#macVolume", "37");
+    assert.deepEqual(
+      await page.evaluate(() => [
+        window.macTrack.position,
+        window.macTrack.volume,
+      ]),
+      [55, 37],
+    );
+    await page.evaluate(() =>
+      Object.assign(window.macTrack, {
+        title: "Outside <Music>",
+        playing: false,
+        volume: 56,
+      }),
+    );
+    await page.waitForSelector("#listen[aria-pressed=false]");
+    assert.equal(await page.innerText("#fmTitle"), "Outside <Music>");
+    assert.equal(await page.inputValue("#macVolume"), "56");
+    await page.click("#listen");
+    await playing("music");
+    await page.selectOption("#fmTimer", "15");
+    await page.waitForSelector("#listen[aria-pressed=false]");
+    assert.equal(await page.evaluate(() => window.macTrack.playing), false);
+    await page.click("[data-am=picks]");
+    await page.click(".amItems button:first-child");
+    assert.equal(
+      await page.evaluate(() =>
+        window.macCalls.some((m) => m.key === "coffee"),
+      ),
+      true,
+    );
+    await page.click("[data-am=recommendations]");
+    await page.waitForSelector('.amItems button:has-text("New Music")');
+    await page.evaluate(() =>
+      Object.assign(window.macTrack, {
+        playing: false,
+        title: "",
+        artist: "",
+        album: "",
+        duration: 0,
+      }),
+    );
+    await page.waitForSelector('#fmTitle:text("尚未播放")');
+    await page.click("#listen");
+    await page.click('.amItems button:has-text("Ocean <Blue>")');
+    await playing("music");
+    assert.equal(await page.innerText("#fmTitle"), "Ocean <Blue>");
+    await page.click("[data-am=radio]");
+    await page.click("[data-stream=piano]");
+    await playing("music");
+    assert.equal(await page.innerText("#fmTitle"), "piano");
+    assert.equal(await page.isVisible("#fmSeek"), false);
+    await page.click("#fmConnect");
+    assert.equal(await page.evaluate(() => window.macTrack.playing), true);
+    assert.equal(await page.inputValue("#musicVolume"), "35");
+    assert.equal(await page.locator(".fmRecord img").count(), 0);
+    await page.click("#fmConnect");
+    await playing("music");
+    await page.click("[data-source=local]");
+    await page.click("[data-record=latte]");
+    await playing("latte");
+    assert.equal(await page.evaluate(() => window.macTrack.playing), false);
+    assert.equal(
+      await page.evaluate(() => window.macCalls.at(-1).action),
+      "disconnect",
+    );
     assert.deepEqual(errors, []);
     console.log(
-      "Radio controls, privacy, retries, timer and mobile layout passed",
+      "Radio controls, privacy, retries, timer, mobile layout and simulated Music sync passed",
     );
   } finally {
     await browser.close();

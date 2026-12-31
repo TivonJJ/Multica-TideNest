@@ -48,6 +48,7 @@ export function turntable(tv, idle) {
     grooves.arc(0, 0, r, 0, Math.PI * 2);
     grooves.stroke();
   }
+  const bareVinyl = grooves.getImageData(0, 0, 456, 456);
   const pickup = arm.material.map.image.getContext("2d");
   pickup.lineCap = "round";
   circle(pickup, 487, 82, 42, "#192836");
@@ -94,9 +95,19 @@ export function turntable(tv, idle) {
     const warm = track.id === "latte";
     const accent = warm ? "#ffb256" : "#72e6cd";
     elapsed.material.color.set(accent);
-    circle(grooves, 0, 0, 76, accent);
-    circle(grooves, 0, 0, 61, warm ? "#df6843" : "#2187ac");
-    circle(grooves, 0, -34, 15, "#ffefaa");
+    grooves.putImageData(bareVinyl, 0, 0);
+    if (track.cover) {
+      grooves.save();
+      grooves.beginPath();
+      grooves.arc(0, 0, 155, 0, Math.PI * 2);
+      grooves.clip();
+      grooves.drawImage(track.cover, -155, -155, 310, 310);
+      grooves.restore();
+    } else {
+      circle(grooves, 0, 0, 76, accent);
+      circle(grooves, 0, 0, 61, warm ? "#df6843" : "#2187ac");
+      circle(grooves, 0, -34, 15, "#ffefaa");
+    }
     circle(grooves, 0, 0, 9, "#141f28");
     vinyl.material.map.needsUpdate = true;
     tv.paint((c, h) => {
@@ -109,7 +120,15 @@ export function turntable(tv, idle) {
       circle(c, 620, 114, 11, accent);
       c.fillStyle = accent;
       c.font = "bold 36px system-ui";
-      c.fillText(track.live ? "TideNest   LIVE" : "TideNest   FM", 650, 126);
+      c.fillText(
+        track.id === "music"
+          ? "Apple Music"
+          : track.live
+            ? "TideNest   LIVE"
+            : "TideNest   FM",
+        650,
+        126,
+      );
       c.fillStyle = "#fff6df";
       c.font = "bold 84px system-ui";
       c.fillText(track.title, 602, 250, 390);

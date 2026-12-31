@@ -109,8 +109,8 @@ export function villaAudio(onPlayback, selected) {
       true,
     );
   };
-  const station = radio(onPlayback),
-    playing = new Set(),
+  radio(onPlayback);
+  const playing = new Set(),
     fx = new Map();
   let context;
   onAudioGesture(() => {
@@ -208,7 +208,6 @@ export function villaAudio(onPlayback, selected) {
       const now = performance.now();
       function play() {
         if (performance.now() - now > 500) return;
-        station.duck();
         if (ring()) tone(context, kind, level, playing);
         if (speak()) void speakLine(reports, agent, status, { detail: item });
       }

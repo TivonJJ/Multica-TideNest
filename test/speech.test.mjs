@@ -128,3 +128,27 @@ test("本机同源限制、无配置、云端失败和限流均不泄露内部�
   assert.equal(await post(), 429);
   assert.equal(count, 20);
 });
+
+test("原生实时合成仅接受当前角色回执，不发送工具记录、固定台词或任务标题",async ()=>{
+  const calls=[];
+  const server=speechService("127.0.0.1",{
+    repliesOnly:true,
+    speechReply:(id,key)=>id==="a"&&key==="current"?"模拟回复":null
+  },async()=>({}),async body=>{calls.push(body);return Buffer.from("test")});
+  async function post(message){
+    const req=Readable.from([JSON.stringify(message)]);
+    req.socket={localPort:3050};
+    req.headers={host:"127.0.0.1:3050",origin:"http://127.0.0.1:3050","content-type":"application/json"};
+    const res=Object.assign(new EventEmitter(),{setHeader(){},writeHead(code){this.code=code;return this},end(){}});
+    await server.handle(req,res,snap);
+    return res.code;
+  }
+  const turn={speaker:"yuki",lang:"zh",kind:"reply",agentId:"a",receipt:"current"};
+  assert.equal(await post(data),404);
+  assert.equal(await post({...turn,text:"tool result"}),404);
+  assert.equal(await post({...turn,receipt:"old"}),404);
+  assert.equal(await post(turn),200);
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].includes(speakers.yuki[0]+"Neural"));
+  assert.match(calls[0],/模拟回复/);
+});

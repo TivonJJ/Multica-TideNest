@@ -6,7 +6,7 @@ import { language, tr } from "./i18n.js";
 import { workshop } from "./workshop.js";
 import { voiceProfile, setTone, setSpeaker, availableSpeech, speakLine, stopLine } from "./voice.js";
 import { speakers } from "./voice-lines.js";
-import { workspaceStatus, preferenceKey, reloadWorkspace } from "./workspace.js";
+import { openDesk, setDeskScene, workspaceOffline, workspaceStatus, preferenceKey, reloadWorkspace } from "./workspace.js";
 import {
   characters,
   characterRegistry,
@@ -433,35 +433,57 @@ const portrait = noticePortrait(
   () => memberSnapshot.agents ?? [],
   castPool,
 );
+setDeskScene({
+  portrait: (slot, agentId) => portrait(slot, { agentId, still: true }),
+  locate(agentId) {
+    if ($("reports").open) $("reports").close();
+    return locateMember({agentId});
+  },
+  reply(agentId, detail) {
+    const member = agents.find(a => a.id === agentId);
+    if (member && $("dialogVoice").checked)
+      void speakLine("teamDesk",member,"reply",{detail});
+  },
+  stop: () => stopLine("teamDesk"),
+});
+const teamButton = button(tr("团队总览"), () => {
+  memberPanel.hidePopover();
+  openDesk();
+});
+teamButton.id = "directoryTeam";
+teamButton.hidden = true;
+$("memberSearch").before(teamButton);
+function locateMember(item) {
+  const member = agents.find((a) => a.id === item.agentId);
+  if (!member || !available()) return false;
+  if (!walk.active && !dirty) {
+    select(member);
+    if (!inVilla()) view("house");
+    const person = actors.find((v) => v.agent.id === member.id);
+    if (person && host.clientWidth > 650) {
+      const { x, z } = person.motion;
+      // Offset the lens so the selected desk stays in the uncovered area.
+      const offset =
+        (442 * 15 * Math.tan((camera.fov * Math.PI) / 360)) /
+        host.clientHeight;
+      orbit.target.set(x + offset, 1.35, z);
+      camera.position.set(x + offset, 10.35, z + 12);
+      orbit.update();
+    }
+  }
+  if (!item.issueId && !item.runId) return talk.open(member.id, undefined, undefined, true);
+  return talk.inspect(member.id, {
+    issueId: item.issueId,
+    runId: item.runId,
+  });
+}
 const reports = briefings({
   portrait,
   plan,
   open: talk.open,
   available,
   ping: (kind, item) => walk.notify(kind, item),
-  locate(item) {
-    const member = agents.find((a) => a.id === item.agentId);
-    if (!member || !available()) return false;
-    if (!walk.active && !dirty) {
-      select(member);
-      if (!inVilla()) view("house");
-      const person = actors.find((v) => v.agent.id === member.id);
-      if (person && host.clientWidth > 650) {
-        const { x, z } = person.motion;
-        // Offset the lens so the selected desk stays in the uncovered area.
-        const offset =
-          (442 * 15 * Math.tan((camera.fov * Math.PI) / 360)) /
-          host.clientHeight;
-        orbit.target.set(x + offset, 1.35, z);
-        camera.position.set(x + offset, 10.35, z + 12);
-        orbit.update();
-      }
-    }
-    return talk.inspect(member.id, {
-      issueId: item.issueId,
-      runId: item.runId,
-    });
-  },
+  locate: locateMember,
   pause: () => walk.forTalk(),
   redraw: () => (invalidate = true),
 });
@@ -1416,6 +1438,7 @@ window.addEventListener("storage", (e) => {
 const events = new EventSource("/api/events");
 events.addEventListener?.("workspace", reloadWorkspace);
 events.onerror = () => {
+  workspaceOffline();
   connected = false;
   $("loadScene").textContent = tr("连接中断，正在重试…");
   // Samples do not depend on the workspace stream.
@@ -1436,6 +1459,7 @@ events.onmessage = (e) => {
   if (!workspaceStatus(data)) return;
   availableSpeech(data.voiceFiles, data.speechReady);
   memberSnapshot = data;
+  teamButton.hidden = !data.canBind || data.demo;
   const resetReports = !connected || stale;
   meetings = data.meetings ?? [];
   topics = meetings

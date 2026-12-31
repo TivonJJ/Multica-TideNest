@@ -20,7 +20,7 @@ res="$app/Contents/Resources"
 site="$res/site"
 mkdir -p "$bin" "$site" "$stage/TideNest.iconset"
 cp desktop/macos/Info.plist "$app/Contents/"
-swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -O desktop/macos/{Audio,Resident,main}.swift -o "$bin/TideNest"
+swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -O desktop/macos/{Audio,Music,Resident,main}.swift -o "$bin/TideNest"
 swift desktop/macos/Icon.swift "$stage/TideNest.iconset"
 iconutil -c icns -o "$res/TideNest.icns" "$stage/TideNest.iconset"
 cp "$runtime" "$bin/node"
@@ -36,7 +36,7 @@ git ls-files -z -- public | while IFS= read -r -d '' file; do
   esac
 done
 # Also allow a first build before the desktop bridge is staged.
-cp public/fm-mixer.js public/audio-navigation.js public/desk.js public/desktop-audio.js public/render-loop.js "$site/public/"
+cp public/team-overview.js public/fm-mixer.js public/audio-navigation.js public/desk.js public/desktop-audio.js public/desktop-music.js public/render-loop.js "$site/public/"
 for file in three/build/three.module.js three/examples/jsm three/LICENSE three/package.json @pixiv/three-vrm/lib/three-vrm.module.min.js @pixiv/three-vrm/LICENSE @pixiv/three-vrm/package.json; do
   mkdir -p "$site/node_modules/$(dirname "$file")"
   cp -R "node_modules/$file" "$site/node_modules/$file"

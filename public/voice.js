@@ -99,7 +99,8 @@ export function availableSpeech(files, enabled) {
     const label =
       (pack.size ? tr("固定语音 ") + pack.size + tr(" 条 · ") : "") +
       (online
-        ? tr("Azure 已配置，自动模式将任务标题和新回复摘要发送至 Azure 合成。")
+        ? desktopAudio() ? tr("自动模式优先用角色声线，将新回复摘要发送至 Azure 合成。")
+          : tr("Azure 已配置，自动模式将任务标题和新回复摘要发送至 Azure 合成。")
         : tr("实时合成未启用，动态内容使用本机语音。"));
     if (badge.textContent !== label) badge.textContent = label;
   }
@@ -116,6 +117,7 @@ export function stopLine(owner) {
   window.tideSpeaking = false;
   const old = current;
   current = undefined;
+  old.release?.();
   old.abort?.abort();
   old.clip?.pause();
   if (old.url) URL.revokeObjectURL(old.url);
@@ -150,9 +152,18 @@ export async function speakLine(
   const status = $("voiceStatus");
   window.tideSpeaking = true;
   const job = (current = { owner, end });
+  function speaking() {
+    if (current !== job) return;
+    // Only a playing voice owns a duck, never synthesis, a chime or an effect.
+    try {
+      job.release ??= window.top?.tidePlayer?.voice(window);
+    } catch {} // Standalone page embedded by a different origin.
+    start?.();
+  }
   const finish = () => {
     if (current !== job) return;
     current = undefined;
+    job.release?.();
     window.tideSpeaking = false;
     if (job.url) URL.revokeObjectURL(job.url);
     end?.();
@@ -174,7 +185,7 @@ export async function speakLine(
     if (!clip) return false;
     job.clip = clip;
     note(source);
-    start?.();
+    speaking();
     return true;
   }
   async function audio(url, speed, source) {
@@ -190,7 +201,7 @@ export async function speakLine(
       clip.onerror = finish;
       if (current === job) {
         note(source);
-        start?.();
+        speaking();
       }
       return true;
     } catch {
@@ -215,7 +226,7 @@ export async function speakLine(
     if ($("soundStatus"))
       $("soundStatus").textContent = tr("Azure 语音包缺少这句，已切回本机。");
   }
-  if (mode === "auto" && online && !detail?.demo) {
+  if (mode === "auto" && online && !detail?.demo && (!desktopAudio() || (dynamic && kind === "reply"))) {
     const request = { speaker: cue.id, kind, lang: speechLanguage() };
     if (dynamic) {
       request.agentId = agent.id;
@@ -237,6 +248,15 @@ export async function speakLine(
       ) {
         const blob = await response.blob();
         if (current !== job) return;
+        if (desktopAudio() && blob.size < 2200000) {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          let binary = "";
+          for (let i = 0; i < bytes.length; i += 16384)
+            binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+          if (current !== job) return;
+          if (await native({ mp3: btoa(binary), rate: cue.packRate }, tr("Azure 实时 · ") + cue.voice))
+            return;
+        }
         job.url = URL.createObjectURL(blob);
         if (await audio(job.url, cue.packRate, tr("Azure 实时 · ") + cue.voice))
           return;
@@ -278,9 +298,7 @@ export async function speakLine(
     rate: cue.rate,
     volume,
   });
-  line.onstart = () => {
-    if (current === job) start?.();
-  };
+  line.onstart = speaking;
   line.onend = finish;
   line.onerror = () => {
     job.line = null;

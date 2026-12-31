@@ -179,6 +179,16 @@ function planCard(plan) {
   return card;
 }
 
+export async function memberCall(auth, op, fields = {}) {
+  const response = await fetch("/api/desk", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-TideNest": "desk" },
+    body: JSON.stringify({ ...auth, op, ...fields }),
+  });
+  if (!response.ok) throw Error();
+  return response.json();
+}
+
 export function memberDrawer({
   selected,
   available,
@@ -215,18 +225,9 @@ export function memberDrawer({
     });
   }
   let access, lockTimer;
-  async function archiveCall(auth, op, fields = {}) {
-    const response = await fetch("/api/desk", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-TideNest": "desk" },
-      body: JSON.stringify({ ...auth, op, ...fields }),
-    });
-    if (!response.ok) throw Error();
-    return response.json();
-  }
   function lockArchive() {
     clearTimeout(lockTimer);
-    if (access?.token) void archiveCall(access, "lock").catch(() => {});
+    if (access?.token) void memberCall(access, "lock").catch(() => {});
     access = null;
   }
   async function readArchive(op, fields) {
@@ -236,13 +237,13 @@ export function memberDrawer({
       const auth = { agentId: selected().id, scope: snapshot().binding.scope };
       access = auth;
       try {
-        auth.token = (await archiveCall(auth, "archiveAccess")).token;
+        auth.token = (await memberCall(auth, "archiveAccess")).token;
       } catch (e) {
         if (access === auth) lockArchive();
         throw e;
       }
       if (auth !== access) {
-        void archiveCall(auth, "lock").catch(() => {});
+        void memberCall(auth, "lock").catch(() => {});
         throw Error();
       }
       lockTimer = setTimeout(() => show("chat"), 30 * 60000);
@@ -253,7 +254,7 @@ export function memberDrawer({
       access.scope !== snapshot().binding.scope
     )
       throw Error();
-    return archiveCall(access, op, fields);
+    return memberCall(access, op, fields);
   }
   function inspect(ref) {
     listTop = tab() === "runs" ? body.scrollTop : 0;

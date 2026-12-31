@@ -182,3 +182,13 @@ test("recent runs retain schedule identity and redact failure details", async ()
   assert.equal(items[0].title, "Daily");
   assert.doesNotMatch(items[0].error, /hiddentext/);
 });
+
+test("总览摘要仅限该成员的执行中记录，文本沿用脱敏规则", async () => {
+  const {run, data} = setup();
+  data.agents[0].work = [{ id:"r",status:"running" }, { id:"q",status:"queued" }];
+  await assert.rejects(run({op:"progress",agentId:"a",id:"unknown"}));
+  await assert.rejects(run({op:"progress",agentId:"a",id:"q"}));
+  const result = await run({op:"progress",agentId:"a",id:"r"});
+  assert.ok(result.about);
+  assert.doesNotMatch(JSON.stringify(result),/hiddentext/);
+});

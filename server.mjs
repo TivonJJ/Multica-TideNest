@@ -136,7 +136,10 @@ async function createOffice(selection) {
   const binding = local ? selection?.binding ?? null : pinnedBinding;
   const multica = DEMO ? createDemoCli() : selection?.read ?? (sandbox ? reader() : reader({ ...process.env, MULTICA_BIN: process.env.MULTICA_BIN || "multica" }));
   const conversations = sandbox && process.env.ATM_CHAT === "1" ? await sandboxChat(process.env, multica) : null;
-  const speech = speechService(HOST, conversations, local ? async () => null : undefined);
+  const nativeChat = selection && process.env.TIDENEST_MAC_EVENTS === "1"
+    ? { repliesOnly: true } : null;
+  const speech = speechService(HOST, nativeChat || conversations,
+    local && !nativeChat ? async () => null : undefined);
 
   // "Claude (Studio-Mac)" → "Studio-Mac"
   function machineOf(runtime) {
@@ -601,7 +604,7 @@ async function createOffice(selection) {
   const handleActions = createActions({ multica, redact, onChange: refreshNow, onStart, onScheduleStart, acks, looks, meetings, history, manage: createManage({ multica, redact }), demo: DEMO });
   if (!DEMO && !sandbox && !local) await acks.load();
 
-  const desk = selection && localDesk(selection, officeBody, refreshNow, () => !stopped);
+  const desk = selection && localDesk(selection, officeBody, refreshNow, () => !stopped, nativeChat);
   // A pending switch builds an isolated first snapshot before any timers run.
   return {
     desk,

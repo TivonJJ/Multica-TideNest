@@ -23,6 +23,7 @@ export function audioNavigation(radio) {
     });
   function restore() {
     if (!frame) return;
+    radio.attachPlayback(null);
     placeholder.replaceWith(radio.root);
     frame.remove();
     frame = null;
@@ -48,10 +49,24 @@ export function audioNavigation(radio) {
     }
     if (push) history.pushState({ tideView: true }, "", url);
   }
+  const voices = new Set();
   window.tidePlayer = {
-    attach(root, child) {
+    voice(source) {
+      if (source !== window && source !== frame?.contentWindow) return;
+      const line = {};
+      if (!voices.size) radio.speech(true);
+      voices.add(line);
+      const release = () => {
+        source.removeEventListener("pagehide", release);
+        if (voices.delete(line) && !voices.size) radio.speech(false);
+      };
+      source.addEventListener("pagehide", release, { once: true });
+      return release;
+    },
+    attach(root, child, onPlayback) {
       if (child !== frame?.contentWindow) return;
       root.replaceWith(radio.root);
+      radio.attachPlayback(onPlayback);
       return radio;
     },
     navigate(url) {

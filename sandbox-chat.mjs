@@ -53,13 +53,13 @@ async function profileApi(env) {
   return api;
 }
 
-export async function localChat(env, read) {
+export async function localChat(env, read, progress) {
   const workspace = env.MULTICA_WORKSPACE_ID;
   const api = await profileApi(env);
   const rows = await api("workspaces");
   if (!(Array.isArray(rows) ? rows : rows.workspaces)?.some(w => w.id === workspace))
     throw Error("工作区不匹配");
-  return conversationService(workspace, api, read, null).operation;
+  return conversationService(workspace, api, read, null, progress);
 }
 
 export async function sandboxChat(env, read) {
@@ -110,7 +110,7 @@ export async function sandboxChat(env, read) {
   );
 }
 
-export function conversationService(workspace, api, read, create) {
+export function conversationService(workspace, api, read, create, progress) {
   // Opaque handles belong to one member and process. The browser cannot
   // choose a remote session ID or change the destination of future messages.
   const handles = new Map();
@@ -294,21 +294,41 @@ export function conversationService(workspace, api, read, create) {
       // Correlate a reply with the submitted turn without exposing remote IDs.
       const last = rows.at(-1),
         receipt = receipts.get(id);
-      const matches =
+      const submitted = receipt?.message && rows.find((row) =>
+        row.role === "user" && row.id === receipt.message);
+      if (receipt && !receipt.task && submitted && valid(submitted.input_task_id ?? submitted.task_id))
+        receipt.task = submitted.input_task_id ?? submitted.task_id;
+      const belongs =
         last?.role === "assistant" &&
-        !last.failure_reason &&
         receipt?.sid === session &&
         (receipt.task && (last.input_task_id ?? last.task_id)
           ? receipt.task === (last.input_task_id ?? last.task_id)
           : receipt.message &&
             rows.findLast((row) => row.role === "user")?.id ===
               receipt.message);
+      const matches = belongs && !last.failure_reason;
+      const ownTurn = receipt && data.receipt === receipt.key &&
+        receipt.sid === session && receipt.expires > Date.now();
+      // Never accept a run ID from the chat UI. A slow CLI call must not delay replies.
+      if (ownTurn && !belongs && progress && valid(receipt.task) &&
+          !receipt.loading && Date.now() >= (receipt.next ?? 0)) {
+        receipt.loading = true;
+        Promise.resolve().then(() => progress(receipt.task))
+          .then((items) => { receipt.steps = items; })
+          .catch(() => {})
+          .finally(() => {
+            receipt.loading = false;
+            receipt.next = Date.now() + 2200;
+          });
+      }
       if (receipt) {
         receipt.excerpt = matches ? messages.at(-1).content.slice(0,600) : null;
       }
       return {
         active: true,
         messages,
+        ...(ownTurn && receipt.steps ? { steps: receipt.steps } : {}),
+        ...(ownTurn && belongs && last.failure_reason ? { failed: true } : {}),
         ...(receipt ? { replyTo: matches ? receipt.key : null } : {}),
       };
     }

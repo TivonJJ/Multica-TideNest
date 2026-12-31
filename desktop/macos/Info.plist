@@ -10,6 +10,8 @@
 <key>CFBundleVersion</key><string>13</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAppleMusicUsageDescription</key><string>在你选择「为你推荐」时，读取 Apple Music 推荐的歌单与电台。Show your personal Apple Music playlists and stations.</string>
+<key>NSAppleEventsUsageDescription</key><string>允许 TideNest FM 显示「音乐」的当前曲目和封面，并控制播放、进度和音量。TideNest FM can show the current song and artwork and control playback, position and volume in Music.</string>
 <key>NSLocationUsageDescription</key><string>Use your approximate location for local weather when you request it.</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>

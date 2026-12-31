@@ -130,10 +130,16 @@ final class Audio: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
     }
     guard action == "voice", level > 0 else { return false }
     let rate = amount("rate", 1, 0.65...1.45)
-    if let file = data["file"] as? String {
-      guard let url = Sounds.clip(file, under: root),
-        let player = try? AVAudioPlayer(contentsOf: url)
-      else { return false }
+    if data["file"] != nil || data["mp3"] != nil {
+      let player: AVAudioPlayer
+      if let file = data["file"] as? String, let url = Sounds.clip(file, under: root),
+        let packaged = try? AVAudioPlayer(contentsOf: url) {
+        player = packaged
+      } else if let encoded = data["mp3"] as? String, encoded.utf8.count <= 3_000_000,
+        let bytes = Data(base64Encoded: encoded),
+        let live = try? AVAudioPlayer(data: bytes, fileTypeHint: AVFileType.mp3.rawValue) {
+        player = live
+      } else { return false }
       stop()
       active = id
       clip = player
@@ -171,6 +177,11 @@ final class Audio: NSObject, AVAudioPlayerDelegate, AVSpeechSynthesizerDelegate 
 // Live MP3 playback is independent of alert and speech muting. A station
 // identifier is the only source the WebView can supply.
 final class StationPlayer {
+  static func url(_ name: String) -> URL? {
+    guard ["piano", "global"].contains(name) else { return nil }
+    return URL(string: "https://radio.oldforge.tech/listen/\(name)/radio.mp3")
+  }
+
   private var player: AVPlayer?
   private var observation: NSKeyValueObservation?
   private var failure: NSKeyValueObservation?
@@ -198,8 +209,7 @@ final class StationPlayer {
       return true
     }
     guard action == "play", let name = body["station"] as? String,
-      ["piano", "global"].contains(name),
-      let url = URL(string: "https://radio.oldforge.tech/listen/\(name)/radio.mp3")
+      let url = Self.url(name)
     else { return false }
     stop()
     current = id

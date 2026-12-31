@@ -70,21 +70,30 @@ export function briefings({
   const editor = $("taskEditor");
   function edit(view, id) {
     if (!managed || !available() || editor.childElementCount) return;
-    if (!panel.open) panel.showModal();
+    if (!panel.open) {
+      panel.showModal();
+      list();
+    }
     const origin = document.activeElement;
     const top = $("reportList").scrollTop;
     return openDesk(view, id, {
       body: editor,
       tasks: true,
+      setEditing: (active) => panel.toggleAttribute("data-editing", active),
       ready: () => panel.open && managed,
       exit() {
+        list();
         $("reportList").scrollTop = top;
         (origin?.isConnected && panel.contains(origin) ? origin : search).focus({preventScroll:true});
       },
     });
   }
-  panel.addEventListener("close", () => editor.querySelector("dialog[open]")?.close());
+  panel.addEventListener("close", () => {
+    // A queued close from opening the digest can arrive after we reopened.
+    if (!panel.open) editor.querySelector("dialog[open]")?.close();
+  });
   $("taskCreate").onclick = () => edit("create");
+  $("reportTeam").onclick = () => openDesk();
   $("taskManage").onclick = () => edit("issues");
   let filter = "all",
     hideTimer,
@@ -179,8 +188,8 @@ export function briefings({
       b.dataset.total = String(group.length);
       if (key === filter) rows = group;
     }
-    $("taskCreate").hidden = $("taskManage").hidden = !managed;
-    $("taskCreate").disabled = $("taskManage").disabled = !available();
+    $("reportTeam").hidden = $("taskCreate").hidden = $("taskManage").hidden = !managed;
+    $("reportTeam").disabled = $("taskCreate").disabled = $("taskManage").disabled = !available();
     const signature = JSON.stringify([
       available(),
       filter,

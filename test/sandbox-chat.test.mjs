@@ -334,3 +334,26 @@ test("详情只读核对快照、工作区、状态、负责人，只返回本�
   assert.deepEqual((await f.post(request)).data.notes, []);
   assert.deepEqual(f.writes, []);
 });
+
+test("当前回执只查询服务端确认的执行，忽略前端指定的任务和过期轮次", async () => {
+  const reads = [];
+  const chat = conversationService("w", async (path,body)=>{
+    if(path==="chat/sessions") return {id:"s",agent_id:"a",workspace_id:"w"};
+    return body ? {task_id:"real"} : [];
+  }, null, null, async task=>{
+    reads.push(task);
+    return [{type:"tool_use",tool:"Read"}];
+  });
+  const call = args=>chat.operation({agentId:"a",...args},{id:"a",blocked:[]},{});
+  const {receipt}=await call({op:"send",text:"QA"});
+  const history=key=>call({op:"history",receipt:key,taskId:"wrong"});
+  await history("old");
+  assert.deepEqual(reads,[]);
+  await history(receipt);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal((await history(receipt)).steps[0].tool,"Read");
+  assert.deepEqual(reads,["real"]);
+  assert.equal((await history("old")).steps,undefined);
+  await call({op:"send",text:"Next"});
+  assert.equal((await history(receipt)).steps,undefined);
+});

@@ -229,7 +229,7 @@ export async function loadCast(id, sport = false, sources = new Map()) {
         0.009 * wave +
         (talk ? (look.nod ?? 0) : 0),
       yaw + gazeX * 0.14,
-      roll,
+      roll + (talk ? (look.tilt ?? 0) : 0),
     );
     for (const [side, s] of [
       ["left", 1],
@@ -299,13 +299,15 @@ export async function loadCast(id, sport = false, sources = new Map()) {
           }
         }
       }
+      const lift = talk && side === "right" ? look.raise ?? 0 : 0;
+      if (lift) hand.rotation.x += 1.38 * lift;
       for (const finger of ["Index", "Middle", "Ring", "Little"]) {
         for (const phalanx of ["Proximal", "Intermediate", "Distal"]) {
           const part = joint(finger + phalanx);
           if (part)
             part.rotation.z =
               s *
-              (desk
+              (lift ? 0.15 + lift * (finger === "Index" ? 0.52 : 0.95) : desk
                 ? 0.09
                 : motion?.phase === "walk" && !actor.busyArms
                   ? 0.31

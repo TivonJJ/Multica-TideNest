@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mouthLevel, replyMood } from "../public/speech-motion.js";
+import { mouthLevel, replyMood, waitingPose } from "../public/speech-motion.js";
 import { applyExpression } from "../public/cast-motion.js";
 
 test("对话和会议口型有起落、换气，结束后归零", () => {
@@ -43,4 +43,17 @@ test("不同回复触发表情，VRM 旧版惊讶和五种口型不串到下一�
   applyExpression(manager, null, 0, 0, false);
   for (const key of ["Surprised", ...vowels])
     assert.equal(values.get(key), 0, key);
+});
+
+test("等待回复时先思考再扫视，每轮回到中立姿态", () => {
+  const rest = { raise: 0, x: 0, y: 0, tilt: 0, nod: 0 };
+  for (const working of [true, false]) {
+    for (const t of [0, 9, 18])
+      for (const [k, v] of Object.entries(waitingPose(t, working)))
+        assert.ok(Math.abs(v - rest[k]) < 1e-7);
+    assert.ok(waitingPose(1.7, working).x > 0);
+    assert.ok(waitingPose(10.7, working).x < 0);
+    assert.ok(waitingPose(5.5, working).y < 0);
+  }
+  assert.notEqual(waitingPose(5, true).x, waitingPose(5, false).x);
 });

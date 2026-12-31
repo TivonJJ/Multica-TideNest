@@ -458,6 +458,7 @@
         <label
           ><input id="visits" type="checkbox" checked />允许漫游时来访</label
         >
+        <button id="reportTeam" type="button" hidden>团队总览</button>
         <button id="openDigest" type="button">每日简报</button>
       </div>
       <h3>本页已记录的待办</h3>
@@ -575,6 +576,10 @@
           ></label>
           <div id="issueInfo" hidden></div>
         </div>
+        <details id="turnActivity" hidden>
+          <summary><span></span></summary>
+          <div role="log" aria-label="执行步骤"></div>
+        </details>
         <div class="prompts">
           <button id="askProgress" aria-label="问问进度" title="问问进度">
             <svg viewBox="0 0 24 24" aria-hidden="true">

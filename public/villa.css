@@ -897,6 +897,10 @@ kbd {
 #names.dense button:not(:hover, :focus-visible) {
   max-width: 74px;
 }
+#names button[data-task]:not([data-task=""]):is(:hover,:focus-visible)::after {
+  content:attr(data-task);display:block;overflow:hidden;text-overflow:ellipsis;
+  color:#ffe9b5;max-width:210px;font-size:11px;
+}
 #names button.blocked {
   background: #884421ed;
   color: #ffedd3;
@@ -1163,6 +1167,7 @@ body:has(#talk[open]) {
   gap: 15px;
 }
 #recipient {
+  text-overflow: ellipsis;
   font-size: clamp(25px, 2.3vw, 36px);
   font-weight: 700;
   text-shadow: 0 2px 10px #102a2a45;
@@ -3584,4 +3589,29 @@ html:lang(en) #transcript .user::before { content: "Me  "; }
   #reportList button { grid-template-columns: 84px minmax(0,1fr) auto; gap: 3px 16px; padding: 10px 12px; }
   #reportList strong { white-space: normal; line-height:1.45; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   #reportList time { font-size:12px; }
+}
+
+#directoryTeam:not([hidden]) {
+  display:block; width:100%; margin-bottom:10px; padding:10px;
+  color:white; background:#18786e; border:0; border-radius:12px; cursor:pointer;
+}
+#talk[data-waiting] #talkState { color:#ffe6ac; }
+#talk[data-waiting] #talkState::after {
+  content:""; display:inline-block; width:5px; height:5px; margin:0 12px 2px 5px;
+  border-radius:50%; background:currentColor; box-shadow:6px 0,12px 0;
+}
+@media(prefers-reduced-motion:no-preference) {
+  #talk[data-waiting] #talkState::after { animation:thinkingDots 1.4s ease-in-out infinite alternate; }
+}
+@keyframes thinkingDots { from {opacity:.36;transform:translateY(1px)} to {opacity:1;transform:translateY(-2px)} }
+#turnActivity {
+  background:#123c39ed;color:#f8f5df;border-radius:14px;padding:9px 13px;
+  font-size:13px;line-height:1.55;min-width:0;overflow-wrap:anywhere;
+}
+#turnActivity summary {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;color:#a5f5d8}
+#turnActivity > div {max-height:16dvh;overflow:auto;overscroll-behavior:contain}
+#turnActivity > div > div {border-top:1px solid #ffffff26;padding:6px 0}
+#talk.drawer #turnActivity {flex-shrink:0}
+@media (prefers-reduced-motion:no-preference) {
+  #turnActivity > div {scroll-behavior:smooth}
 }

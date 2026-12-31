@@ -99,7 +99,7 @@ export function noticePortrait(renderer, members, castPool) {
     const active = () =>
       photo.isConnected && !card.hidden && pool === castPool?.();
     const animated = () =>
-      active() &&
+      !item.still && active() &&
       !document.hidden &&
       !reduced.matches &&
       toggle?.checked !== false;

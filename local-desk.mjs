@@ -1,4 +1,5 @@
 // Loopback only. No CLI arguments, URLs, credentials or workspace IDs from the browser.
+import { summarize } from "./context.mjs";
 import { randomUUID } from "node:crypto";
 import { validId, records, redact, workspaceCommand } from "./readonly.mjs";
 import { createManage } from "./manage.mjs";
@@ -95,6 +96,7 @@ export function operations(
   snapshot,
   active,
   execute = workspaceCommand(selection.environment),
+  speech,
 ) {
   const workspace = selection.environment.MULTICA_WORKSPACE_ID;
   const managed = createManage({ multica: execute, redact });
@@ -102,6 +104,18 @@ export function operations(
     check(active() && !snapshot().stale, 409);
     return execute(args, { write: true });
   };
+  async function progress(task) {
+    check(active() && !snapshot().stale, 409);
+    const rows = records(await execute(["issue", "run-messages", id(task)]), "messages");
+    return rows.filter((m) => ["text", "tool_use", "tool_result"].includes(m.type))
+      .sort((a,b) => (a.seq ?? 0) - (b.seq ?? 0)).slice(-20)
+      .map((m) => ({
+        at: m.created_at,
+        type: m.type,
+        tool: short(m.tool),
+        text: redact(m.type === "text" ? m.content : m.input?.description).slice(0,160),
+      }));
+  }
   let chat;
   return async (b) => {
     const data = snapshot();
@@ -261,11 +275,19 @@ export function operations(
         ]);
         return { items: records(result, "tasks", "runs").map(run) };
       }
+      case "progress": {
+        const a = member(b.agentId);
+        check(a.work?.some((r) => r.id === id(b.id) && r.status === "running"), 409);
+        const rows = records(await execute(["issue", "run-messages", b.id]), "messages");
+        const { about, now } = summarize(rows);
+        return { about: redact(about), now: redact(now) };
+      }
       case "steps": {
         const result = await execute(["issue", "run-messages", id(b.id)]);
         return {
           items: records(result, "messages").map((m) => ({
             type: short(m.tool ?? m.type),
+            kind: short(m.type),
             at: m.created_at,
             text: redact(
               m.content ?? m.output ?? m.input?.description ?? m.input?.command,
@@ -442,13 +464,14 @@ export function operations(
       case "history":
       case "send": {
         const a = member(b.agentId);
-        chat ??= localChat(selection.environment, selection.read).catch((e) => {
+        chat ??= localChat(selection.environment, selection.read, progress).catch((e) => {
           chat = null;
           throw e;
         });
         const handle = await chat;
         check(active(), 409);
-        return handle(b, a, data);
+        if (speech) speech.speechReply = handle.speechReply;
+        return handle.operation(b, a, data);
       }
       default:
         check(false);
@@ -457,8 +480,8 @@ export function operations(
   };
 }
 
-export function localDesk(selection, snapshot, refresh, active) {
-  const perform = operations(selection, snapshot, active);
+export function localDesk(selection, snapshot, refresh, active, speech) {
+  const perform = operations(selection, snapshot, active, undefined, speech);
   const sessions = new Map();
   let writing = false;
   return async (req, res) => {
@@ -491,14 +514,14 @@ export function localDesk(selection, snapshot, refresh, active) {
       const now = Date.now();
       for (const [key, { expires }] of sessions)
         if (expires <= now) sessions.delete(key);
-      // Opening a member's history grants read access to that member only.
-      if (b.op === "archiveAccess") {
+      // Keep the read-only archive and current conversation separate.
+      if (b.op === "archiveAccess" || b.op === "chatAccess") {
         check(
           snapshot().agents.some((a) => a.id === id(b.agentId)),
           404,
         );
         const token = randomUUID();
-        sessions.set(token, { expires: now + 30 * 60000, agentId: b.agentId });
+        sessions.set(token, { expires: now + 30 * 60000, agentId: b.agentId, grant: b.op });
         return reply(200, { token });
       }
       if (b.op === "openPanel") {
@@ -514,7 +537,7 @@ export function localDesk(selection, snapshot, refresh, active) {
       const access = sessions.get(b.token);
       if (access.agentId) {
         check(
-          ["sessions", "transcript"].includes(b.op) &&
+          (access.grant === "chatAccess" ? ["history", "send"] : ["sessions", "transcript"]).includes(b.op) &&
             b.agentId === access.agentId,
           403,
         );

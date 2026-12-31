@@ -5,8 +5,8 @@ import { radio, tone } from "./radio.js";
 import { monitor, names, quiet } from "./events.js";
 const $ = (id) => document.getElementById(id);
 export function alerts() {
-  const station = radio(),
-    read = monitor(),
+  radio();
+  const read = monitor(),
     muted = new Set();
   let audio,
     enabled = soundOn("chimes"),
@@ -57,7 +57,6 @@ export function alerts() {
     const level = Number($("volume").value) / 100;
     if (!level) return;
     stop();
-    station.duck();
     tone(audio, kind, level, playing);
   }
 

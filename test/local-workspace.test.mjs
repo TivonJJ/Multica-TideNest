@@ -126,6 +126,17 @@ console.log(JSON.stringify(mock[args.slice(0,2).join(" ")]));
       await desk({ op: "archiveAccess", agentId: "a" })
     ).json();
     assert.ok(archive.token);
+    const chat = await (await desk({ op: "chatAccess", agentId: "a" })).json();
+    assert.ok(chat.token);
+    for (const op of ["sessions", "transcript", "issues", "update"])
+      assert.equal(
+        (await desk({ ...chat, op, agentId: "a", confirm: true })).status,
+        403,
+      );
+    assert.equal((await desk({ ...chat, op: "history", agentId: "b" })).status, 403);
+    assert.equal((await desk({ ...chat, op: "send", agentId: "a" })).status, 409);
+    assert.equal((await desk({ ...chat, op: "lock" })).status, 200);
+    assert.equal((await desk({ ...chat, op: "history", agentId: "a" })).status, 403);
     for (const op of ["issues", "send", "update", "history", "agent"])
       assert.equal(
         (await desk({ ...archive, op, agentId: "a", confirm: true })).status,

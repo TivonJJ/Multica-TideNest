@@ -60,7 +60,7 @@ In this demo, Jin has finished the artwork for open day, but the printer needs a
 | --- | --- |
 | ![A seated teammate and the face-to-face conversation controls](docs/tour/en/life-face-to-face.webp) | ![A meeting with a topic on the wall and speaker controls](docs/tour/en/day-meeting.webp) |
 
-Click a person to open their status drawer. Double-click for a face-to-face view. In the chat sandbox you can inspect previous conversations, send a question and hear the reply. Bring up to six people together, take turns, follow up and export notes. Meetings start as local rehearsals.
+Click a person to open their status drawer. Double-click for a face-to-face view. With a connected local workspace, click Send or press ⌘ Enter to send directly. Enter inserts a new line. Characters gesture while waiting, and radio volume drops during character speech. In the chat sandbox you can inspect previous conversations, send a question and hear the reply. Bring up to six people together, take turns, follow up and export notes. Meetings start as local rehearsals.
 
 On Web and macOS, open **Schedule** in the member drawer to see upcoming runs, previous results and trigger rules. In **Runs**, select **Tasks** to search the current snapshot by title, ID or status. Select it again to return to runs.
 
@@ -113,8 +113,9 @@ Click the lounge screen or press **M**. Put on *Afternoon Coffee* and watch the 
 - **Vinyl** plays two offline loops, *Afternoon Coffee* and *Still Waters*. Set the in-game player to stop after 15, 30 or 60 minutes. Alerts stay on.
 - **Nature live** brings you birds at Jasper Ridge and waves off Marseille. Each of the seven [Locus Sonus Vitae](https://locusonus.org/soundmap/) microphones connects only when selected. Pause to disconnect.
 - **Web radio** plays [Old Forge Radio](https://oldforge.tech/radio/) Piano and Global in the app. A station connects to its server only when selected.
+- **Apple Music (native macOS only)** Press **M → Apple Music → Connect to Music** and allow Automation when prompted. The radio follows the current track, artwork and playback state in the Mac Music app. Pause, skip, adjust Music’s volume, seek within supported tracks or open Piano and Global in Music. Disconnecting or quitting TideNest leaves Music playing. [Mac instructions](desktop/macos/README.md#music)
 - **Space** features six [NASA Artemis II](https://www.nasa.gov/artemisaudio/) crew recordings in English. Select an episode to stream it in Web or macOS. Drag the slider below the record to seek, or pause and resume within the current session.
-- **Play local files** on the record shelf lets you append, seek, favorite, shuffle and remove tracks. Files stay on the device. The queue and favorites last for this session. **Mix** offers separate wave, rain and fire levels. The sleep timer stops both ambience and music. Top navigation preserves active speech and explicitly selected tracks. Reloading, quitting or switching workspace ends playback.
+- **Play local files** on the record shelf lets you append, seek, favorite, shuffle and remove tracks. Files stay on the device. The queue and favorites last for this session. On the Web, **Mix** offers separate wave, rain and fire levels. The sleep timer stops both ambience and music. Top navigation preserves active speech and explicitly selected tracks. Reloading, quitting or switching workspace stops the internal player.
 
 ### Take five
 
@@ -248,6 +249,8 @@ AZURE_SPEECH_KEY=
 AZURE_SPEECH_REGION=
 AZURE_SPEECH_ENDPOINT=
 ```
+
+Open **Team overview** from Members or Tasks to review current work and chat in place. On macOS, Auto uses the selected Azure voice for new reply excerpts (up to 180 characters) when configured. See [Mac speech settings](desktop/macos/README.md#team-overview-and-reply-speech).
 
 In automatic mode, the local server uses the pack first. With Azure configured it can send missing lines, task titles (up to 80 characters) and excerpts of new agent replies (up to 180 characters) to Azure for synthesis. Charges may apply. Live audio is never saved to the pack. If Azure is unavailable, TideNest tries an installed system voice.
 

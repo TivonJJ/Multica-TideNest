@@ -67,6 +67,7 @@ export function speechService(
     } catch {
       return fail(400);
     }
+    if (conversations?.repliesOnly && (data?.kind !== "reply" || !data.receipt)) return fail(404);
     const body = speechBody(data, snapshot, conversations?.speechReply);
     if (!body) return fail(404);
     const env = await config();

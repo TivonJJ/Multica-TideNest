@@ -1,3 +1,4 @@
+import { overview } from "./team-overview.js";
 import { stateName } from "./work-detail.js";
 import { success, failure } from "./metrics.js";
 import { tr, locale } from "./i18n.js";
@@ -28,6 +29,33 @@ function node(tag, text = "", cls = "") {
   n.className = cls;
   return n;
 }
+// Format common task notes without interpreting workspace HTML or opening links.
+function taskNote(text) {
+  const box = node("div", "", "taskNote");
+  let code;
+  for (const line of (text || "").split("\n")) {
+    if (line.startsWith("```")) {
+      if (code) code = null;
+      else box.append(code = node("pre"));
+      continue;
+    }
+    if (code) {
+      code.append(line + "\n");
+      continue;
+    }
+    if (!line.trim()) continue;
+    const heading = /^#{1,6}\s+/.test(line);
+    const block = node(heading ? "h4" : "p");
+    const content = line.replace(/^#{1,6}\s+/, "").replace(/^[-*]\s+/, "• ");
+    for (const part of content.split(/(\*\*[^*]+\*\*|`[^`]+`)/))
+      block.append(part.startsWith("**") && part.endsWith("**") && part.length>4
+        ? node("strong",part.slice(2,-2))
+        : part.startsWith("`") && part.endsWith("`") && part.length>2
+          ? node("code",part.slice(1,-1)) : part);
+    box.append(block);
+  }
+  return box;
+}
 function button(text, click, cls = "") {
   const n = node("button", text, cls);
   n.type = "button";
@@ -56,7 +84,7 @@ function field(parent, title, value = "", type = "text") {
 }
 const translated = (obj) =>
   Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, tr(v)]));
-export function open(snapshot, first = "issues", target, mount) {
+export function open(snapshot, first = "overview", target, mount, scene) {
   if (document.getElementById("desk")) return;
   const dialog = node("dialog"),
     heading = node("div", "", "deskHead"),
@@ -64,6 +92,10 @@ export function open(snapshot, first = "issues", target, mount) {
     body = node("div", "", "deskPage"),
     note = node("div", "", "deskNote");
   dialog.id = "desk";
+  if (!mount) dialog.classList.add("teamDesk");
+  let stopOverview;
+  const drafts = new Map();
+  const overviewState = { drafts };
   dialog.setAttribute("aria-label", tr("管理工作区"));
   note.setAttribute("role", "status");
   const { scope, label: team } = snapshot().binding;
@@ -100,6 +132,7 @@ export function open(snapshot, first = "issues", target, mount) {
     window.addEventListener("keydown", escape, true);
     mount.body.append(dialog);
     dialog.show();
+    mount.setEditing?.(true);
   } else {
     document.body.append(dialog);
     dialog.showModal();
@@ -127,8 +160,10 @@ export function open(snapshot, first = "issues", target, mount) {
   }
   dialog.onclose = () => {
     window.removeEventListener("keydown", escape, true);
+    stopOverview?.();
     clearTimeout(timer);
     dialog.remove();
+    mount?.setEditing?.(false);
     if (mount?.ready()) mount.exit();
     if (token) void request("lock").catch(() => {});
   };
@@ -202,6 +237,7 @@ export function open(snapshot, first = "issues", target, mount) {
     );
   }
   const tabs = {
+    ...(!mount && { overview: "团队总览", activity: "工作动态", output: "成果中心" }),
     issues: "任务",
     plans: "日程",
     runs: "执行",
@@ -243,8 +279,99 @@ export function open(snapshot, first = "issues", target, mount) {
     parent.append(line);
     return line;
   }
+  function memberPicker(view) {
+    const wrap = node("div", "", "memberPicker");
+    const panel = node("div", "", "memberMenu");
+    const search = node("input");
+    const list = node("div", "", "memberOptions");
+    const title = node("span", tr("成员"));
+    const trigger = button("", () => toggle(panel.hidden), "memberTrigger");
+    title.id = "memberPickerLabel";
+    trigger.id = "memberPickerButton";
+    panel.id = "memberPickerMenu";
+    trigger.setAttribute("aria-labelledby", title.id + " " + trigger.id);
+    trigger.setAttribute("aria-controls", panel.id);
+    search.type = "search";
+    search.placeholder = tr("搜索员工");
+    search.setAttribute("aria-label", search.placeholder);
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-labelledby", title.id);
+    const members = Object.entries(people);
+    function identity(parent, name) {
+      const avatar = node("span", Array.from(name.trim())[0] || "·", "memberInitial");
+      avatar.setAttribute("aria-hidden", "true");
+      parent.append(avatar, node("span", name));
+      parent.title = name;
+    }
+    function populate() {
+      const q = search.value.trim().toLowerCase();
+      const matches = members.filter(([, name]) => name.toLowerCase().includes(q));
+      list.replaceChildren(...matches.map(([id, name]) => {
+        const option = button("", async () => {
+          toggle(false);
+          if (id !== agent) {
+            agent = id;
+            await go(view, null, true);
+          }
+          body.querySelector(".memberTrigger")?.focus({ preventScroll: true });
+        });
+        identity(option, name);
+        if (id === agent) option.setAttribute("aria-current", "true");
+        return option;
+      }));
+      if (!matches.length) list.append(node("small", tr("暂无匹配记录")));
+      list.scrollTop = 0;
+    }
+    function toggle(open) {
+      panel.hidden = !open;
+      trigger.setAttribute("aria-expanded", String(open));
+      if (!open) return;
+      search.value = "";
+      populate();
+      search.focus({ preventScroll: true });
+      const current = list.querySelector("[aria-current]");
+      if (current) list.scrollTop = current.offsetTop - list.clientHeight / 2;
+    }
+    search.oninput = populate;
+    wrap.onkeydown = (e) => {
+      if (e.isComposing) return;
+      if (e.key === "Escape" && !panel.hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggle(false);
+        trigger.focus();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (panel.hidden) toggle(true);
+        const down = e.key === "ArrowDown";
+        const next = list.contains(e.target)
+          ? down ? e.target.nextElementSibling : e.target.previousElementSibling
+          : down ? list.firstElementChild : list.lastElementChild;
+        if (next?.tagName === "BUTTON") next.focus();
+        else search.focus();
+      } else if (e.key === "Enter" && e.target === search) {
+        e.preventDefault();
+        list.querySelector("button")?.click();
+      }
+    };
+    identity(trigger, people[agent]);
+    toggle(false);
+    panel.append(search, list);
+    wrap.append(title, trigger, panel);
+    body.append(wrap);
+  }
+  function dismissPicker(event) {
+    const picker = body.querySelector(".memberPicker");
+    if (picker && !picker.contains(event.target)) {
+      picker.querySelector(".memberMenu").hidden = true;
+      picker.querySelector(".memberTrigger").setAttribute("aria-expanded", "false");
+    }
+  }
+  dialog.addEventListener("pointerdown", dismissPicker);
+  dialog.addEventListener("focusin", dismissPicker);
   function who(view) {
     if (mount && agent === mount.agentId) return;
+    if (!mount && agent) return memberPicker(view);
     const picker = field(body, "成员", agent, people);
     picker.onchange = () => {
       agent = picker.value;
@@ -308,6 +435,8 @@ export function open(snapshot, first = "issues", target, mount) {
     }
   }
   async function render(view, ref) {
+    stopOverview?.();
+    stopOverview = null;
     current = [view, ref];
     body.dataset.page = view;
     body.replaceChildren();
@@ -319,7 +448,20 @@ export function open(snapshot, first = "issues", target, mount) {
         String(tab.dataset.view === (group[view] || view)),
       );
     if (previous.length) body.append(button(tr("‹ 返回"), back));
-    if (view === "issues") {
+    if (["overview", "activity", "output"].includes(view)) {
+      stopOverview = overview({
+        body, view, snapshot, request, node, button, time, scene, taskNote,
+        locate: scene && !document.querySelector("#talk[open]") ? id => {
+          dialog.close();
+          scene.locate(id);
+        } : null,
+        state: overviewState, busy: () => busy, perform,
+        navigate(name, id, member) {
+          agent = member;
+          go(name, id);
+        },
+      });
+    } else if (view === "issues") {
       const form = node("form");
       body.append(form);
       const input = field(form, "搜索标题、正文和评论", query, "search");
@@ -406,7 +548,7 @@ export function open(snapshot, first = "issues", target, mount) {
         timeline,
       } = await request("issue", { id: ref });
       const box = card([i.identifier, i.title].filter(Boolean).join(" · "));
-      box.append(node("p", i.description));
+      box.append(taskNote(i.description));
       box.classList.add("issueFields");
       const keep =
         i.assigneeType && i.assigneeType !== "agent"
@@ -441,7 +583,7 @@ export function open(snapshot, first = "issues", target, mount) {
       chat.classList.add("issueDiscussion");
       for (const c of comments)
         row(chat, people[c.author] || c.authorType, time(c.at)).append(
-          node("p", c.text),
+          taskNote(c.text),
         );
       const text = field(chat, "添加评论", "", "textarea");
       const wake =
@@ -599,7 +741,9 @@ export function open(snapshot, first = "issues", target, mount) {
     } else if (view === "agent") {
       if (people[ref]) agent = ref;
       who(view);
-      body.append(
+      const actions = node("div", "", "memberActions");
+      body.append(actions);
+      actions.append(
         button(tr("新建任务"), () => go("create")),
         button(tr("对话"), () => go("sessions")),
         button(tr("设置形象"), () => {

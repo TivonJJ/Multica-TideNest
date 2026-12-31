@@ -641,12 +641,31 @@ html:not(.home) #panelToggle,
     0 5px 9px #112b3433;
 }
 [data-tone="cove"] .fmRecord,
+[data-tone="music"] .fmRecord,
 [data-tone="live"] .fmRecord {
   --label: #2187ac;
   --ring: #72e6cd;
 }
+.fmRecord:has(img) {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #102c33;
+}
+.fmRecord img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+#radio [data-shelf="music"] small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+#radio .fmMusicStations {
+  margin-top: 14px;
+}
 @media (prefers-reduced-motion: no-preference) {
-  #radio:not([data-playing=""])[data-playing] .fmRecord {
+  #radio:not([data-playing=""])[data-playing] .fmRecord:not(:has(img)) {
     animation: vinyl-spin 1.8s linear infinite;
   }
 }
@@ -1174,8 +1193,8 @@ html:not(.home) #viewport.expanded nav {
   #desk .issueFields > :not(label) { grid-column:1/-1; }
   #desk .issueFields button { justify-self:start; }
 }
-#reports #taskEditor:empty { display: none; }
-#reports:has(#taskEditor > #desk) > :not(#taskEditor) { display:none; }
+#reports:not([data-editing]) #taskEditor { display: none; }
+#reports[data-editing] > :not(#taskEditor) { display:none; }
 #taskEditor { min-height:0; height:100%; }
 #taskEditor #desk, #memberInfo #desk {
   position: static; margin: 0; max-width: none; width:100%; max-height:none;
@@ -1239,4 +1258,346 @@ html[data-audio-host] body > :not(#tideView) { visibility: hidden; }
 @container (max-width: 540px) {
   #desk .deskRow.deskRun { grid-template-columns: auto minmax(0,1fr); gap: 5px 8px; }
   #desk .deskRun time { grid-column: 2; }
+}
+
+/* Native Apple Music browser */
+:is(#mix, #sounds)[data-section="radio"]:has(#radio.macFM) {
+  width: min(640px, 94vw);
+}
+:is(#mix, #sounds) #radio.macFM .fmTabs [data-source=music] {
+  flex: 1.6;
+  white-space: nowrap;
+  min-width: 80px;
+}
+:is(#mix, #sounds) #radio.macFM .fmTabs [data-source=music][aria-pressed=true],
+#radio.macFM[data-linked] #listen {
+  background: linear-gradient(#ff6179, #db2347);
+  color: white;
+  box-shadow: 0 2px 0 #9f1e3a;
+}
+#radio.macFM[data-linked] .fmDeck {
+  background: radial-gradient(ellipse at 12% 0%, #b94160, transparent 66%),
+    linear-gradient(120deg,#592b42,#271e32);
+}
+#radio.macFM[data-linked] .fmMeta { color: #ffdce1; }
+#radio.macFM[data-linked] #fmSeek,
+#radio.macFM #macVolume { accent-color: #f45069; }
+#radio.macFM:not([data-linked]):not([data-playing]:not([data-playing=""])):has([data-shelf=music]:not([inert])) :is(.fmDeck,.fmMix) {
+  display: none;
+}
+#radio.macFM .fmStations:has([data-shelf=music]:not([inert])) {
+  display: block;
+}
+#radio.macFM .fmStations:has([data-shelf=music]:not([inert])) > [inert] {
+  display: none;
+}
+#radio.macFM :is(.fmInfo, .fmMeta, .fmRecord) { display: block; }
+#radio.macFM [data-shelf=music] {
+  /* The villa applies wrapping flex layout to all divs inside fieldsets. */
+  display: block;
+  max-height: none;
+  overflow: visible;
+}
+#radio.macFM .amHead, #radio.macFM .amCategories {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#radio.macFM .amHead { justify-content: space-between; }
+#radio.macFM .amHead strong { font: 750 18px system-ui; letter-spacing: -.04em; }
+#radio.macFM:not([data-linked]) .amHead {
+  background: radial-gradient(ellipse at 8% 110%, #ff6378, transparent 59%),
+    linear-gradient(135deg,#c32650,#41223d);
+  color: white;
+  border-radius: 16px;
+  padding: 22px 14px;
+}
+#radio.macFM .amHead strong::before { content: "♫ "; }
+#radio.macFM #fmConnect {
+  width: auto;
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 18px;
+  color: #b01c41;
+  background: #fff2ee;
+  font-size: 12px;
+}
+#radio.macFM .amCategories {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 12px 0 5px;
+}
+#radio.macFM .amCategories button {
+  justify-content: center;
+  margin: 0;
+  padding: 7px 1px;
+  font-size: 12px;
+}
+:is(#mix, #sounds) #radio.macFM .amCategories button[aria-pressed=true] {
+  background: #ffe5e6;
+  color: #ac193a;
+  box-shadow: none;
+}
+#radio.macFM .amItems {
+  display: block;
+  max-height: 200px;
+  overflow-y: auto;
+  font: 500 13px/1.6 system-ui;
+  padding: 4px 0;
+}
+@media (min-width: 640px) {
+  #radio.macFM .amItems:has(button) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 14px;
+  }
+}
+#radio.macFM:not([data-linked]) .amItems { max-height: 312px; }
+#radio.macFM .amItems button {
+  padding: 6px;
+  margin: 0;
+  background: transparent;
+  border-radius: 9px;
+}
+#radio.macFM .amItems button:hover { background: #f5f0e8; }
+#radio.macFM .amItems b {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  color: white;
+  background: linear-gradient(135deg,#fa4663,#862444);
+  border-radius: 9px;
+  font: 800 21px system-ui;
+}
+#radio.macFM .amItems button:nth-child(3n+2) b { background: linear-gradient(150deg,#65bccc,#314675); }
+#radio.macFM .amItems button:nth-child(3n) b { background: linear-gradient(150deg,#efa844,#ad4225); }
+#radio.macFM .amItems em { color: #65766d; }
+
+/* The standalone desk keeps navigation visible while each pane scrolls. */
+#desk.teamDesk[open] {
+  width:min(1380px,92vw);height:min(960px,90dvh);display:grid;
+  grid-template-columns:144px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);
+  color-scheme:light;background:#f8f8ef;color:#183f3b;border:2px solid #fffefa;
+  box-shadow:0 5px #c6a572,0 20px 70px #06282755;gap:0;padding:0;overflow:hidden;
+}
+#desk.teamDesk .deskHead {grid-column:1/-1;padding:14px 22px;background:#fffdf5;border-bottom:1px solid #dae4d9}
+#desk.teamDesk .deskHead button {background:#ffe2c7;color:#913f24}
+#desk.teamDesk .deskNav {grid-area:2/1/4/2;align-items:stretch;flex-direction:column;background:#e8efe4;padding:16px 10px;border-radius:0;overflow:auto}
+#desk.teamDesk .deskNav button {flex:none;padding:12px 10px;text-align:left;background:transparent}
+#desk.teamDesk .deskNav button[aria-pressed=true], #desk.teamDesk .primary {background:#13776d;color:white}
+#desk.teamDesk .deskNote {grid-area:2/2;color:#804321;padding:6px 20px}
+#desk.teamDesk .deskPage {grid-area:3/2;padding:18px;min-width:0}
+#desk.teamDesk :is(section,form) {background:#fffef9;border-color:#d7e4dc}
+#desk.teamDesk :is(h3,p,.deskRow) {color:#183f3b}
+#desk.teamDesk :is(small,label,time) {color:#506e68}
+#desk.teamDesk :is(select,textarea,input:not([type=checkbox])) {background:white;border-color:#c5d9d0;color:#183f3b}
+#desk.teamDesk button {color:#18584f;background:#e3f0e7}
+#desk.teamDesk .deskRow {background:transparent;border-color:#d8e4db}
+#desk.teamDesk button:not(:disabled):hover {background:#d2e8dc;color:#0c4e43}
+#desk.teamDesk button.primary:not(:disabled):hover {background:#0b5c54;color:white}
+#desk.teamDesk button:disabled {opacity:.55;cursor:default}
+#desk.teamDesk :focus-visible {outline:3px solid #db8d29}
+#desk.teamDesk .runState {color:#285a55;background:#e5eee9}
+#desk.teamDesk .runState[data-tone=failure] {color:#a23322;background:#ffe5dc}
+#desk.teamDesk .runState[data-tone=success] {color:#116246;background:#dcf5e6}
+#desk .teamLayout {display:grid;height:100%;gap:16px;grid-template-columns:minmax(0,1fr)}
+#desk .teamLayout.split {grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}
+#desk .teamMain, #desk .teamSide {display:flex;min-width:0;min-height:0;flex-direction:column;gap:12px}
+#desk .teamMain {overflow:auto}
+#desk .teamTop, #desk .teamTools, #desk .teamActions, #desk .teamChoices {display:flex;align-items:center;justify-content:space-between;gap:6px}
+#desk .teamTop h3 {font-size:21px;margin:0}
+#desk .teamTop small {font-size:12px;text-align:right}
+#desk .teamTools input {margin:0;flex:1}
+#desk .teamSummary {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+#desk .teamSummary button {display:grid;gap:4px;background:#fffef9;border:1px solid #dce6db;padding:10px 2px;font-size:12px;place-content:center}
+#desk .teamSummary b {font-size:22px;font-variant-numeric:tabular-nums}
+#desk .teamSummary [data-filter=needs] {color:#935118}
+#desk .teamSummary button[aria-pressed=true] {background:#145c55;color:white;border-color:#145c55}
+#desk .teamList {display:grid;gap:9px;overflow:auto;overscroll-behavior:contain;align-content:start;min-height:120px;padding-right:4px;grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr))}
+#desk .teamLayout h4 {margin:6px 0 1px;font-size:14px;grid-column:1/-1}
+#desk .teamList button {display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-content:start;align-items:center;text-align:left;gap:8px;background:#fffef9;color:#183f3b;border-radius:16px;border:1px solid #dae5d9;margin:0;padding:14px;box-shadow:0 2px 0 #1a6d5810}
+#desk .teamList button[aria-pressed=true] {border-color:#218e7d;box-shadow:inset 0 0 0 1px #218e7d;background:#edf9f1}
+#desk .teamFace {position:relative;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:#f8e5c7;width:38px;height:38px;font-size:20px}
+#desk .teamFace canvas {position:absolute;width:100%;height:100%;inset:0;transform:none;box-sizing:border-box;border-radius:50%}
+#desk .teamPerson strong, #desk .teamTask,#desk .teamNow {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.5}
+#desk .teamPerson strong {font-size:15px}
+#desk .teamBadge {padding:4px 7px;font-size:11px;white-space:nowrap;border-radius:20px;background:#eef1e9;color:#48625e}
+#desk [data-tone=work] .teamBadge {background:#d5f3e6;color:#11664b}
+#desk [data-tone=attention] .teamBadge {background:#ffeac7;color:#914711}
+#desk .teamTask,#desk .teamNow {grid-column:1/-1}
+#desk .teamTask {font-size:14px}
+#desk .teamPerson small {grid-column:1/3;font-size:12px}
+#desk .teamPerson .teamNow {grid-column:1/-1;color:#246f63}
+#desk .teamArrow {grid-column:3;justify-self:end;font-size:18px}
+#desk button.teamEvent {grid-column:1/-1;grid-template-columns:auto minmax(0,1fr);gap:5px 10px}
+#desk .teamEvent small {grid-column:2}
+#desk .teamSide {position:relative;background:#fffef9;border:1px solid #d5e1d7;padding:16px;border-radius:18px;overflow:auto}
+#desk .teamSide[hidden] {display:none}
+#desk .teamSide .sideClose {position:absolute;right:12px;top:10px;padding:4px 9px;font-size:18px}
+#desk .teamSide h3 {padding-right:32px}
+#desk .teamInfo {flex:1;overflow:auto;min-height:150px;overscroll-behavior:contain}
+#desk .teamInfo small {display:block;margin:5px 0;font-size:12px}
+#desk .teamActions,#desk .teamChoices {justify-content:flex-start;flex-wrap:wrap;margin:10px 0}
+#desk .teamActions button,#desk .teamChoices button {font-size:12px;padding:7px 10px}
+#desk .teamSteps>div {padding:2px 12px;border-left:2px solid #92cbb8;margin:4px 0;background:#f5f8f2}
+#desk .teamSteps p {margin:4px 0;font-size:13px}
+#desk .teamChat {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid #dce7dd;padding-top:10px;gap:6px}
+#desk .teamChat :is(strong,textarea,.teamMessages) {grid-column:1/-1}
+#desk .teamChat textarea {min-height:60px;max-height:120px;margin:0}
+#desk .teamMessages {max-height:14dvh;overflow:auto;overscroll-behavior:contain}
+#desk .teamMessages p {font-size:13px;background:#f0f3eb;border-radius:10px;padding:8px 10px;margin:4px 12% 4px 0}
+#desk .teamMessages .user {margin:4px 0 4px 12%;background:#daf2e7}
+@container (max-width:739px) {
+  #desk .teamLayout.split {grid-template-columns:minmax(0,1fr)}
+  #desk .teamLayout.split .teamMain {display:none}
+  #desk .teamList {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:1000px) {
+  #desk.teamDesk[open]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);width:96vw}
+  #desk.teamDesk .deskHead {padding:9px 12px;font-size:15px}
+  #desk.teamDesk .deskNav {grid-area:2/1;flex-direction:row;flex-wrap:wrap;padding:6px;gap:3px}
+  #desk.teamDesk .deskNav button {flex:1 0 22%;font-size:12px;text-align:center;padding:7px 2px}
+  #desk.teamDesk .deskNote {grid-area:3/1}
+  #desk.teamDesk .deskPage {grid-area:4/1;padding:10px}
+  #desk .teamSummary button {font-size:11px}
+  #desk .teamTop h3 {font-size:17px}
+}
+#desk .taskNote {font-size:14px;min-width:0;line-height:1.7}
+#desk .taskNote h4 {margin:12px 0 6px;font-size:15px}
+#desk .taskNote p {margin:5px 0}
+#desk .taskNote pre, #desk .taskNote code {white-space:pre-wrap;background:#72988320;padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+
+/* Native menus retain platform keyboard navigation and VoiceOver support. */
+:root {
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' fill='none' stroke='%23236159' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+:is(#mix, #sounds, #workshop, #officePanel, #board, #desk, #invite, #ideaForm)
+  select:not([multiple]):not([size]) {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  background-image: var(--select-arrow);
+  background-position: right 11px center;
+  background-repeat: no-repeat;
+  padding-right: 35px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+:is(#mix,#sounds) :is(#fmTimer,.languagePicker select):not([multiple]) {
+  background-position: right 5px center;
+  padding-right: 24px;
+}
+#desk:not(.teamDesk) select:not([multiple]):not([size]) {
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3.5 6 4.5 4.5L12.5 6' fill='none' stroke='%23b5e6d7' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#desk.teamDesk select:not([multiple]):not([size]) {
+  background-image: var(--select-arrow);
+  min-height: 41px;
+  padding-left: 13px;
+  font-weight: 550;
+  border-radius: 12px;
+  box-shadow: 0 2px 3px #153f3610;
+}
+:is(#mix,#sounds,#desk,#workshop,#board,#officePanel) select:disabled { cursor: default; opacity: .62; }
+:is(#mix,#sounds,#desk,#workshop,#board,#officePanel) select:not(:disabled):hover {
+  border-color: #72b4a4;
+}
+:is(#mix,#sounds,#desk,#workshop,#board,#officePanel) select:not(:disabled):focus-visible,
+#desk.teamDesk .memberPicker :is(button,input):focus-visible {
+  outline: 2px solid #258678;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px #339b871c;
+}
+#desk:not(.teamDesk) select:focus-visible { outline-color: #93e2d0; }
+#desk .memberPicker {
+  position:relative;
+  max-width: 620px;
+  margin: 2px 0 14px;
+  font-size: 13px;
+  color: #496b64;
+  font-weight: 600;
+}
+#desk.teamDesk .memberPicker button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  text-align: left;
+  background: transparent;
+  color: #19483f;
+}
+#desk.teamDesk .memberPicker .memberTrigger {
+  margin-top: 6px;
+  padding: 9px 14px;
+  border: 1px solid #bed6cc;
+  border-radius: 14px;
+  background: #fffefa;
+  box-shadow: 0 2px 4px #2649320c;
+}
+#desk .memberTrigger span:last-child {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#desk .memberInitial {
+  display: grid;
+  place-items: center;
+  background: #d7efe5;
+  color: #185e55;
+  font-size: 14px;
+  font-weight: 750;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+#desk .memberTrigger::after {
+  content: "";
+  margin-left: auto;
+  flex: 0 0 16px;
+  height: 16px;
+  background: var(--select-arrow) center no-repeat;
+}
+#desk .memberTrigger[aria-expanded=true]::after { transform: rotate(180deg); }
+#desk.teamDesk .memberPicker .memberTrigger:is(:hover, [aria-expanded=true]) {
+  border-color: #328f80;
+  box-shadow: 0 0 0 3px #338c8015;
+}
+#desk .memberMenu {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 7px);
+  left: 0;
+  right: 0;
+  padding: 9px;
+  border-radius: 16px;
+  border: 1px solid #ccdfd5;
+  background: #fffefa;
+  box-shadow: 0 10px 28px #123b3424, 0 2px 6px #1138310d;
+}
+#desk.teamDesk .memberMenu input[type=search] {
+  margin: 0 0 9px;
+  border: 1px solid #c3dcd0;
+  background: #f4f8f1;
+  padding: 10px 12px;
+}
+#desk .memberOptions {
+  position: relative;
+  max-height: clamp(100px, 36dvh, 320px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+#desk.teamDesk .memberOptions button:not(:disabled):hover { background: #eef5ec; }
+#desk.teamDesk .memberOptions button[aria-current] { background: #e0f3eb; }
+#desk .memberOptions [aria-current] .memberInitial { color: white; background: #1a796e; }
+#desk .memberOptions [aria-current]::after { content: "✓"; margin-left: auto; color: #147064; }
+#desk .memberActions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+@media (forced-colors: active) {
+  select:not([multiple]):not([size]) { appearance: auto !important; background-image: none !important; }
 }

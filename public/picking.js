@@ -181,7 +181,13 @@ export function villaPicking({
       ids.add(a.id);
       if (b.textContent !== a.name) {
         b.textContent = a.name;
-        b.title = a.name;
+      }
+      const run = a.work?.[0];
+      const task = run?.issue?.title || run?.about || run?.label;
+      const caption = task || a.blocked[0]?.title || "";
+      if (b.dataset.task !== caption) {
+        b.dataset.task = caption;
+        b.title = [a.name, caption].filter(Boolean).join(" · ");
       }
       b.classList.toggle("selectedMember", $("recipient").value === a.id);
       b.classList.toggle("inReach", !!walk.thirdView && !!v.attentive);

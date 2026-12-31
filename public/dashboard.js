@@ -1,6 +1,6 @@
 import { localizeDemo } from "./demo-language.js";
 import { tr, locale } from "./i18n.js";
-import { openDesk, workspaceStatus, reloadWorkspace } from "./workspace.js";
+import { openDesk, workspaceOffline, workspaceStatus, reloadWorkspace } from "./workspace.js";
 import { alerts } from "./alerts.js";
 import { teamCharts, planCharts } from "./team-charts.js";
 import { settings, glyph } from "./coastal-ui.js";
@@ -631,6 +631,7 @@ async function refresh() {
       source.addEventListener?.("workspace", reloadWorkspace);
       source.onmessage = (e) => accept(JSON.parse(e.data));
       source.onerror = () => {
+        workspaceOffline();
         online = false;
         sync();
       };

@@ -30,7 +30,7 @@ export async function speechConfig(env = process.env) {
   let file = {};
   try {
     file = util.parseEnv(
-      await readFile(new URL("./.env.azure", import.meta.url), "utf8"),
+      await readFile(env.TIDENEST_SPEECH_FILE || new URL("./.env.azure", import.meta.url), "utf8"),
     );
   } catch (e) {
     if (e.code !== "ENOENT" && !env.AZURE_SPEECH_KEY) return;

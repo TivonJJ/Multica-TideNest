@@ -27,12 +27,78 @@ func service(at directory: URL, port: Int) throws -> Process {
     "HOST": "127.0.0.1", "PORT": String(port), "TIDENEST_SPEECH_DISABLED": "1",
     "LOOK_FILE": directory.appendingPathComponent("data/looks.json").path,
   ]
-  if !testing { p.environment?["TIDENEST_MAC_EVENTS"] = "1" }
+  if !testing {
+    p.environment?["TIDENEST_MAC_EVENTS"] = "1"
+    let env = ProcessInfo.processInfo.environment
+    p.environment?["TIDENEST_SPEECH_DISABLED"] = env["TIDENEST_SPEECH_DISABLED"]
+    for key in ["ATM_SPEECH_DISABLED", "AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION", "AZURE_SPEECH_ENDPOINT"] {
+      p.environment?[key] = env[key]
+    }
+    // Finder launches have no shell variables. Keep credentials outside the signed bundle.
+    var config = directory.appendingPathComponent(".env.azure")
+    let dist = Bundle.main.bundleURL.deletingLastPathComponent()
+    let project = dist.deletingLastPathComponent()
+    if !FileManager.default.fileExists(atPath: config.path), dist.lastPathComponent == "dist",
+      FileManager.default.fileExists(atPath: project.appendingPathComponent("desktop/macos/build.sh").path) {
+      config = project.appendingPathComponent(".env.azure")
+    }
+    p.environment?["TIDENEST_SPEECH_FILE"] = config.path
+  }
   return p
 }
 
 // Test the packaged runtime without opening a window or reading a user's workspace.
 func selfTest() throws {
+  // Optional read-only check against a running Music. No playback commands or
+  // track details in the log. Normal self-tests never request Automation.
+  if CommandLine.arguments.contains("--music-read") {
+    NSApplication.shared.setActivationPolicy(.accessory)
+    let bridge = MusicBridge()
+    defer { bridge.disconnect() }
+    for action in ["connect", "sync", "artwork", "library"] {
+      var response: [String: Any]?
+      bridge.handle(["action": action], launch: false) { result, _ in
+        response = result as? [String: Any] ?? [:]
+      }
+      let until = Date().addingTimeInterval(90)
+      while response == nil && Date() < until {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+      }
+      guard let response, response["error"] == nil else {
+        print("Music check:", response?["error"] as? String ?? "timeout")
+        throw URLError(.cannotConnectToHost)
+      }
+      if action == "library" {
+        print("Music playlists:", (response["items"] as? [[String:Any]])?.count ?? 0)
+      } else if action == "artwork" {
+        print("Music cover available:", (response["artwork"] as? String)?.isEmpty == false)
+      } else {
+        guard response["playing"] is Bool, response["volume"] is Int else {
+          throw URLError(.cannotParseResponse)
+        }
+        print("OK: Music", action, "track available:", (response["title"] as? String)?.isEmpty == false,
+          "position available:", response["position"] != nil)
+      }
+    }
+    return
+  }
+  precondition(MusicCommand(["action":"playlist", "index":0, "name":"QA"]) == nil)
+  precondition(MusicCommand(["action":"playlist", "index":1, "name":"QA"]) == .playlist(1,"QA"))
+  precondition(MusicCommand(["action": "open", "url": "file:///"]) == nil)
+  precondition(MusicCommand(["action": "station", "station": "../other"]) == nil)
+  precondition(MusicCommand(["action": "station", "station": "piano"]) == .station(StationPlayer.url("piano")!))
+  precondition(MusicCommand(["action": "volume", "value": 101.0]) == nil)
+  precondition(MusicCommand(["action": "seek", "value": -0.1]) == nil)
+  precondition(MusicCommand(["action": "volume", "value": NSNumber(value: 59)]) == .volume(59))
+  precondition(MusicCommand(["action": "seek", "value": 42.25]) == .seek(42.25))
+  precondition(Bundle.main.object(forInfoDictionaryKey: "NSAppleEventsUsageDescription") != nil)
+  var duck = MusicDucking()
+  precondition(duck.lower(0) == nil && duck.lower(64) == 16)
+  precondition(duck.lower(16) == nil && duck.display(16) == 64)
+  precondition(duck.restore(16) == 64 && !duck.active)
+  precondition(duck.lower(80) == 20 && duck.restore(35) == nil)
+  precondition(duck.lower(80) == 20 && duck.display(50) == 50 && duck.restore(20) == nil)
+  print("OK: Music command, voice ducking, manual volume, position and station restrictions")
   precondition(WindowMode.resolve(visible: false, mini: true) == .hidden)
   precondition(WindowMode.resolve(visible: true, mini: true) == .mini)
   precondition(WindowMode.resolve(visible: true, mini: false) == .main)
@@ -211,7 +277,104 @@ func selfTest() throws {
     }
     guard memberCheck == true else { throw URLError(.cannotDecodeContentData) }
     print("OK: member schedule and task search in WKWebView")
+    var musicCheck: Bool?
+    host.web.callAsyncJavaScript(
+      """
+        const find = id => document.getElementById(id)
+        const toggle = find('fmConnect')
+        if (!toggle || !window.webkit.messageHandlers.tideMusic) return false
+        const waitFor = async check => {
+          for (let i = 0; i < 30; ++i) {
+            if (check()) return true
+            await new Promise(resolve => setTimeout(resolve, 30))
+          }
+          return false
+        }
+        toggle.click()
+        if (!await waitFor(() => find('radio').dataset.playing === 'music')) return false
+        if (find('fmTitle').textContent !== 'QA Music' || find('macVolume').value !== '61'
+            || find('fmSeek').value !== '15.5' || find('fmSeek').hidden) return false
+        find('listen').click()
+        if (!await waitFor(() => find('listen').getAttribute('aria-pressed') === 'false')) return false
+        toggle.click()
+        return find('macVolume').hidden && !find('musicVolume').hidden && find('fmSeek').hidden
+      """, arguments: [:], in: nil, in: .page
+    ) { result in
+      musicCheck = (try? result.get() as? Bool) ?? false
+    }
+    let musicLimit = Date().addingTimeInterval(8)
+    while musicCheck == nil && Date() < musicLimit {
+      RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+    }
+    guard musicCheck == true else { throw URLError(.cannotParseResponse) }
+    print("OK: simulated Music connect, playback, progress, volume, pause and disconnect in WKWebView")
     if testFullscreen { try host.testFullscreenEscape() }
+    var returnCheck: String?
+    host.web.callAsyncJavaScript(
+      """
+        const find = selector => document.querySelector(selector)
+        const wait = async selector => {
+          for (let i = 0; i < 40; i++) {
+            if (find(selector)?.getClientRects().length) return true
+            await new Promise(resolve => setTimeout(resolve, 50))
+          }
+          return false
+        }
+        find('#talk[open]')?.close()
+        const data = JSON.parse(window.lastSnapshot)
+        data.updatedAt = new Date(Date.parse(data.updatedAt)+2000).toISOString()
+        const issue = {id:'digest-qa',title:'Digest QA',status:'done',agentId:data.agents[0].id,
+          updatedAt:data.updatedAt,priority:'low'}
+        data.issues.push(issue)
+        Object.assign(data, {demo:false,canBind:true,binding:{scope:'fixture',label:'QA'}})
+        const {workspaceStatus} = await import('/workspace.js')
+        workspaceStatus({...data, canBind:false})
+        const fetch = window.fetch
+        window.fetch = (url, init) => url !== '/api/desk' ? fetch(url,init) :
+          Promise.resolve(Response.json({token:'test',issue,comments:[],runs:[],timeline:[],messages:[],skills:[],items:[{type:"text",text:"QA action"}]}))
+        window.demoEvents.dispatchEvent(new MessageEvent('message',{data:JSON.stringify(data)}))
+        find('#briefs').click()
+        find('#reportTeam').click()
+        if (!await wait('#desk .teamPerson')) return 'missing team overview'
+        find('#desk .teamPerson').click()
+        if (!await wait('#desk .teamSide textarea')) return 'missing team chat'
+        if (!await wait('#desk .teamFace canvas')) return 'missing portrait'
+        find('#desk .deskNav [data-view="agent"]').click()
+        if (!await wait('#desk .deskPage:not([inert]) .memberTrigger')) return 'missing member picker'
+        find('#desk .memberTrigger').click()
+        if (!await wait('#desk .memberOptions [aria-current]')) return 'missing selected member'
+        const search = find('#desk .memberMenu input')
+        search.value = data.agents[1].name
+        search.dispatchEvent(new Event('input'))
+        const choice = [...document.querySelectorAll('#desk .memberOptions button')].find(b=>b.title===search.value)
+        if (!choice) return 'missing filtered member'
+        choice.click()
+        if (!await wait('#desk .deskPage:not([inert]) .memberTrigger') || find('#desk .memberTrigger').title!==data.agents[1].name)
+          return 'member selection not applied: '+find('#desk .deskNote')?.textContent
+        find('#desk .deskHead button').click()
+        await new Promise(resolve => setTimeout(resolve, 80))
+        find('#openDigest').click()
+        const task = [...document.querySelectorAll('#digestItems button')].find(b=>b.textContent.includes(issue.title))
+        if (!task) return 'missing brief item'
+        task.click()
+        if (!await wait('#taskEditor .issueFields')) return 'missing detail'
+        find('#desk .deskHead button').click()
+        if (!await wait('#reports[open] #taskFilter')) return 'missing filters'
+        if (!await wait('#reportList button')) return 'missing rows'
+        return 'ok'
+      """, arguments: [:], in: nil, in: .page
+    ) { result in
+      do { returnCheck = try result.get() as? String } catch { returnCheck = String(describing: error) }
+    }
+    let returnLimit = Date().addingTimeInterval(8)
+    while returnCheck == nil && Date() < returnLimit {
+      RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+    }
+    guard returnCheck == "ok" else {
+      print("Daily brief navigation:", returnCheck ?? "timeout")
+      throw URLError(.cannotParseResponse)
+    }
+    print("OK: team overview, portrait, member search and selection, chat input, daily brief and return to task list in WKWebView")
     print(
       "OK: hidden WKWebView, WebGL villa, simulated blocker delivered one chime and one voice request"
     )
@@ -249,6 +412,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
   var window: NSWindow!
   var web: WKWebView!
   let station = StationPlayer()
+  let music = MusicBridge()
   var escapeMonitor: Any?
   var lookMonitor: Any?
   var original: NSRect?
@@ -285,6 +449,8 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       self, contentWorld: .page, name: "tideWindow")
     config.userContentController.addScriptMessageHandler(
       self, contentWorld: .page, name: "tideRadio")
+    config.userContentController.addScriptMessageHandler(
+      self, contentWorld: .page, name: "tideMusic")
     station.changed = { [weak self] id, state in
       self?.web.evaluateJavaScript(
         "window.dispatchEvent(new CustomEvent('tidenest-radio',{detail:{id:\(id),state:'\(state)'}}))")
@@ -499,6 +665,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
     if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
     quitting = true
     resident.removeShortcut()
+    music.disconnect(wait: true)
     station.stop()
     audio.reset()
     if let p = process, p.isRunning { p.terminate() }
@@ -512,6 +679,17 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       origin.host == "127.0.0.1", origin.port == port, let body = message.body as? [String: Any]
     else {
       replyHandler(false, nil)
+      return
+    }
+    if message.name == "tideMusic" {
+      if testing {
+        // Exercise the native reply path without launching Music or prompting for Automation.
+        let command = MusicCommand(body)
+        if command == .connect || command == .pause {
+          replyHandler(["title": "QA Music", "playing": command == .connect, "artist": "QA",
+            "position": 15.5, "duration": 120, "volume": 61], nil)
+        } else { replyHandler(false, nil) }
+      } else { music.handle(body, reply: replyHandler) }
       return
     }
     if message.name == "tideRadio" {
@@ -581,6 +759,7 @@ final class Host: NSObject, NSApplicationDelegate, WKNavigationDelegate,
   }
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
     releaseLook()
+    music.disconnect()
     station.stop()
     audio.reset()
   }

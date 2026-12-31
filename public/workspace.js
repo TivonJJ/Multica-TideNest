@@ -2,15 +2,22 @@ import { tr } from "./i18n.js";
 // The server owns the Multica connection. Browser preferences use only its
 // opaque scope. No client-controlled workspace goes into a CLI command.
 let office;
+let deskScene;
+export function setDeskScene(scene) {
+  deskScene = scene;
+}
 let scope = "";
 export async function openDesk(view, target, mount) {
   if (!office?.canBind || office.demo) return;
   const { open } = await import("./desk.js");
-  if (!mount || mount.ready()) open(() => office, view, target, mount);
+  if (!mount || mount.ready()) open(() => office, view, target, mount, deskScene);
 }
 let initialized = false;
 export function preferenceKey(key, id) {
   return key + (scope ? scope + ":" : "") + id;
+}
+export function workspaceOffline() {
+  if (office) office = { ...office, stale: true };
 }
 export function workspaceStatus(data) {
   const binding = data.binding;
@@ -172,4 +179,16 @@ function mountPicker(status) {
   };
   update();
   if (!box.parentElement.hidden && box.closest("dialog")?.open) refresh();
+}
+
+// Keep ordinary Return and IME candidate selection inside the composer.
+export function chatShortcut(input, send) {
+  send.setAttribute("aria-keyshortcuts", "Meta+Enter");
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || !event.metaKey || event.isComposing ||
+        event.keyCode === 229 || event.shiftKey || event.altKey || event.ctrlKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat && !send.disabled) send.click();
+  });
 }

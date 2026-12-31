@@ -3,7 +3,8 @@ import * as T from "three";
 import { figure, animate } from "./island.js";
 import { currentStyle } from "./cast.js";
 import { speakingMouth, reactFace } from "./face.js";
-import { mouthLevel, replyMood } from "./speech-motion.js";
+import { mouthLevel, replyMood, waitingPose } from "./speech-motion.js";
+import { reach, resetHands } from "./arm-contact.js";
 import { labels } from "./villa-life.js";
 
 // A second lens on the same scene keeps OrbitControls and the player's
@@ -40,6 +41,7 @@ export function dialogueView({
     mood,
     fadeTimer,
     duration = 1600,
+    waitStart,
     responseAt = -Infinity,
     original;
   const dimensions = new T.Vector2();
@@ -60,6 +62,7 @@ export function dialogueView({
       remote = null;
       start = performance.now();
       lastFrame = start;
+      waitStart = null;
       responseAt = -Infinity;
       pointer.set(0, 0);
       look.set(0, 0);
@@ -145,7 +148,13 @@ export function dialogueView({
     const expression = age >= 0 && age < duration / 1000 + 0.45 ? mood : null;
     const originalMood = v.head.userData.mood;
     reactFace(v.head, speaking && !v.cast ? null : expression);
-    const nod = speaking ? 0.08 * Math.sin(age * 9) * Math.exp(-age * 1.7) : 0;
+    const waiting = !still && !speaking && panel.dataset.waiting;
+    if (!waiting) waitStart = null;
+    else waitStart ??= ms;
+    const pose = waiting ? waitingPose((ms - waitStart) / 1000, waiting === "working") : null;
+    const nod = speaking ? 0.08 * Math.sin(age * 9) * Math.exp(-age * 1.7) : (pose?.nod ?? 0);
+    const tilt = pose?.tilt ?? 0;
+    const raise = pose?.raise ?? 0;
     const label = villa
       ? (labels[v.motion.phase] ?? tr("别墅"))
       : local
@@ -189,23 +198,31 @@ export function dialogueView({
       lastFrame = ms;
       if (still) look.set(0, 0);
       else look.lerp(pointer, 1 - Math.exp(-6 * elapsed));
+      const x = look.x * (waiting ? 0.25 : 1) + (pose?.x ?? 0);
+      const y = look.y * (waiting ? 0.25 : 1) + (pose?.y ?? 0);
       const angle = 0.23 + (1 - enter) * 0.19;
       v.spine.rotation.set(0.014 * Math.sin(t * 2.2), angle * 0.27, 0);
       v.head.rotation.set(
-        0.058 + nod + 0.014 * Math.sin(t * 2) - look.y * 0.052,
-        angle * 0.73 + look.x * 0.075,
-        0.028 * Math.sin(t * 1.4),
+        0.058 + nod + 0.014 * Math.sin(t * 2) - y * 0.052,
+        angle * 0.73 + x * 0.075,
+        0.028 * Math.sin(t * 1.4) + tilt,
       );
       if (speaking && !v.cast) speakingMouth(v.head, speech);
       v.body.getWorldQuaternion(rotation);
       if (v.cast) {
         v.cast.pose(t, {
           mode: "talk",
-          look: { x: look.x * 0.58, y: look.y * 0.56, angle, nod },
+          look: { x: x * 0.58, y: y * 0.56, angle, nod, tilt, raise },
           speech,
         });
         v.cast.head.getWorldPosition(center);
       } else v.body.localToWorld(center.set(0, 1.34, 0));
+      if (raise) {
+        const offset = v.cast
+          ? new T.Vector3(0.011, -0.155, -0.172)
+          : new T.Vector3(0.018, -0.245, -0.46);
+        reach(v, 1, offset.applyQuaternion(rotation).add(center), raise);
+      }
       direction
         .set(-Math.sin(angle), 0.065, -Math.cos(angle))
         .normalize()
@@ -228,6 +245,7 @@ export function dialogueView({
       renderer.shadowMap.autoUpdate = !villa;
       renderer.render(world, lens);
     } finally {
+      if (raise) resetHands(v);
       if (speaking && !v.cast) speakingMouth(v.head);
       reactFace(v.head, originalMood);
       v.head.rotation.copy(head);
